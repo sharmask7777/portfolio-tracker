@@ -4,6 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Portfolio Tracker — Architecture, Domain Core & System Overview</title>
+  <!-- Google Fonts: Diagram Design Editorial Type Ramp -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <!-- Tailwind CDN with standalone CSS variable fallback -->
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
   <style>
@@ -28,6 +32,32 @@
       --code-bg: #030712;
       --inline-code-bg: rgba(99, 102, 241, 0.12);
       --inline-code-text: #a5b4fc;
+
+      /* Diagram Design Editorial Tokens */
+      --dd-paper: #0a0e17;
+      --dd-paper-node: #111827;
+      --dd-paper-card: rgba(17, 24, 39, 0.88);
+      --dd-paper-2: #1e293b;
+      --dd-ink: #f3f4f6;
+      --dd-ink-strong: #ffffff;
+      --dd-muted: #94a3b8;
+      --dd-soft: #64748b;
+      --dd-rule: rgba(255, 255, 255, 0.08);
+      --dd-rule-solid: rgba(255, 255, 255, 0.20);
+      --dd-accent: #f08a59;
+      --dd-accent-tint: rgba(240, 138, 89, 0.12);
+      --dd-accent-border: rgba(240, 138, 89, 0.50);
+      --dd-link: #739fdf;
+      --dd-link-tint: rgba(115, 159, 223, 0.12);
+      --dd-green: #34d399;
+      --dd-green-tint: rgba(52, 211, 153, 0.12);
+      --dd-purple: #c084fc;
+      --dd-purple-tint: rgba(192, 132, 252, 0.12);
+      --dd-dots: rgba(255, 255, 255, 0.07);
+
+      --dd-font-sans: 'Geist', system-ui, -apple-system, sans-serif;
+      --dd-font-serif: 'Instrument Serif', Georgia, serif;
+      --dd-font-mono: 'Geist Mono', ui-monospace, monospace;
     }
 
     html.light {
@@ -50,6 +80,28 @@
       --code-bg: #f1f5f9;
       --inline-code-bg: rgba(79, 70, 229, 0.08);
       --inline-code-text: #4338ca;
+
+      /* Diagram Design Editorial Tokens (Light Mode) */
+      --dd-paper: #f8fafc;
+      --dd-paper-node: #ffffff;
+      --dd-paper-card: rgba(255, 255, 255, 0.94);
+      --dd-paper-2: #f1f5f9;
+      --dd-ink: #2d3142;
+      --dd-ink-strong: #111111;
+      --dd-muted: #4f5d75;
+      --dd-soft: #5a6580;
+      --dd-rule: rgba(45, 49, 66, 0.10);
+      --dd-rule-solid: rgba(45, 49, 66, 0.22);
+      --dd-accent: #bf4520;
+      --dd-accent-tint: rgba(191, 69, 32, 0.08);
+      --dd-accent-border: rgba(191, 69, 32, 0.45);
+      --dd-link: #2e5aa8;
+      --dd-link-tint: rgba(46, 90, 168, 0.08);
+      --dd-green: #059669;
+      --dd-green-tint: rgba(5, 150, 105, 0.08);
+      --dd-purple: #9333ea;
+      --dd-purple-tint: rgba(147, 51, 234, 0.08);
+      --dd-dots: rgba(45, 49, 66, 0.08);
     }
 
     body {
@@ -172,6 +224,47 @@
     .arch-node.selected {
       border-color: #6366f1 !important;
       box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.55);
+    }
+
+    /* Diagram Design Responsive Scroller & Interactive Nodes */
+    .diagram-container {
+      width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      border-radius: 10px;
+    }
+    .diagram-container svg {
+      display: block;
+      user-select: none;
+    }
+    @media print {
+      .diagram-container { overflow-x: visible; }
+      .diagram-container svg { min-width: 0; }
+    }
+    .dd-arch-node, .pipe-node, .tax-node, .gesture-node, .step-node, .xray-node {
+      cursor: pointer;
+      transition: transform 0.15s cubic-bezier(0.16, 1, 0.3, 1), filter 0.15s ease;
+    }
+    .dd-arch-node:hover, .pipe-node:hover, .tax-node:hover, .gesture-node:hover, .step-node:hover, .xray-node:hover {
+      filter: drop-shadow(0 4px 10px rgba(99, 102, 241, 0.35));
+    }
+    .dd-arch-node.selected rect.node-box {
+      stroke: var(--dd-accent) !important;
+      stroke-width: 2 !important;
+      fill: var(--dd-accent-tint) !important;
+    }
+    .pipe-node.active rect.node-box {
+      stroke: var(--dd-accent) !important;
+      stroke-width: 2 !important;
+      fill: var(--dd-accent-tint) !important;
+    }
+    .pipe-node.active circle.step-circle {
+      fill: var(--dd-accent) !important;
+      stroke: var(--dd-accent) !important;
+    }
+    .pipe-node.active text.step-text {
+      fill: #ffffff !important;
+      font-weight: 700 !important;
     }
   </style>
 </head>
@@ -406,6 +499,196 @@
         </p>
       </div>
 
+      <!-- DIAGRAM DESIGN EDITORIAL SYSTEM ARCHITECTURE -->
+      <div class="glass-card p-6 space-y-4">
+        <div class="flex items-center justify-between flex-wrap gap-2 pb-3 border-b border-[var(--border-color)]">
+          <div class="flex items-center gap-2">
+            <span class="badge badge-rust">Diagram Design · Hexagonal Architecture</span>
+            <span class="text-xs text-[var(--text-dim)]">Interactive Multi-Tier Schematic &bull; Click any node to inspect</span>
+          </div>
+          <span class="text-xs font-mono text-indigo-400">#![forbid(unsafe_code)] &bull; Strict Zero-I/O Domain Boundary</span>
+        </div>
+
+        <div class="diagram-container">
+          <svg viewBox="0 0 1080 440" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="arch-title arch-desc" class="diagram-svg">
+            <title id="arch-title">Portfolio Tracker Architecture</title>
+            <desc id="arch-desc">Hexagonal Multi-Tier System Architecture showing Web, Mobile, Shared Core-View, Rust API, Worker, Parity Oracle, Domain Core, and PostgreSQL Database.</desc>
+            <defs>
+              <pattern id="dd-dots" width="22" height="22" patternUnits="userSpaceOnUse">
+                <circle cx="1" cy="1" r="0.9" fill="var(--dd-dots)"/>
+              </pattern>
+              <marker id="dd-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="var(--dd-muted)"/></marker>
+              <marker id="dd-arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="var(--dd-accent)"/></marker>
+              <marker id="dd-arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="var(--dd-link)"/></marker>
+              <marker id="dd-arrow-green" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="var(--dd-green)"/></marker>
+            </defs>
+
+            <rect width="100%" height="100%" fill="var(--dd-paper)" rx="8"/>
+            <rect width="100%" height="100%" fill="url(#dd-dots)" opacity="0.6"/>
+
+            <!-- TIER ZONES (drawn before connectors and nodes) -->
+            <rect x="24" y="30" width="212" height="380" rx="8" fill="rgba(255,255,255,0.02)" stroke="var(--dd-rule-solid)" stroke-width="0.8"/>
+            <rect x="50" y="24" width="160" height="14" rx="2" fill="var(--dd-paper)"/>
+            <text x="130" y="34" fill="var(--dd-muted)" font-size="7.5" font-family="var(--dd-font-mono)" text-anchor="middle" letter-spacing="0.14em">TIER 1 · CLIENT PRESENTATION</text>
+
+            <rect x="256" y="140" width="194" height="160" rx="8" fill="rgba(255,255,255,0.02)" stroke="var(--dd-rule-solid)" stroke-width="0.8"/>
+            <rect x="278" y="134" width="150" height="14" rx="2" fill="var(--dd-paper)"/>
+            <text x="353" y="144" fill="var(--dd-muted)" font-size="7.5" font-family="var(--dd-font-mono)" text-anchor="middle" letter-spacing="0.14em">TIER 2 · CROSS-PLATFORM</text>
+
+            <rect x="470" y="30" width="260" height="380" rx="8" fill="rgba(255,255,255,0.02)" stroke="var(--dd-rule-solid)" stroke-width="0.8"/>
+            <rect x="520" y="24" width="160" height="14" rx="2" fill="var(--dd-paper)"/>
+            <text x="600" y="34" fill="var(--dd-muted)" font-size="7.5" font-family="var(--dd-font-mono)" text-anchor="middle" letter-spacing="0.14em">TIER 3 · RUST SERVICES &amp; ORACLES</text>
+
+            <rect x="765" y="30" width="291" height="380" rx="8" fill="rgba(255,255,255,0.02)" stroke="var(--dd-rule-solid)" stroke-width="0.8"/>
+            <rect x="815" y="24" width="190" height="14" rx="2" fill="var(--dd-paper)"/>
+            <text x="910" y="34" fill="var(--dd-muted)" font-size="7.5" font-family="var(--dd-font-mono)" text-anchor="middle" letter-spacing="0.14em">TIER 4 · DOMAIN CORE &amp; PERSISTENCE</text>
+
+            <!-- CONNECTORS (drawn before nodes) -->
+            <!-- frontend -> coreview -->
+            <path d="M 220,160 H 240 Q 248,160 248,168 V 182 Q 248,190 256,190 H 270" fill="none" stroke="var(--dd-green)" stroke-width="1.2" marker-end="url(#dd-arrow-green)"/>
+            <!-- mobile -> coreview -->
+            <path d="M 220,275 H 240 Q 248,275 248,267 V 258 Q 248,250 256,250 H 270" fill="none" stroke="var(--dd-green)" stroke-width="1.2" marker-end="url(#dd-arrow-green)"/>
+            <!-- frontend -> api -->
+            <path d="M 220,105 H 347 Q 355,105 355,101 V 89 Q 355,85 363,85 H 490" fill="none" stroke="var(--dd-link)" stroke-width="1.2" marker-end="url(#dd-arrow-link)"/>
+            <!-- mobile -> api -->
+            <path d="M 220,330 H 447 Q 455,330 455,322 V 133 Q 455,125 463,125 H 490" fill="none" stroke="var(--dd-link)" stroke-width="1.2" marker-end="url(#dd-arrow-link)"/>
+            <!-- api -> core -->
+            <line x1="720" y1="85" x2="780" y2="85" stroke="var(--dd-accent)" stroke-width="1.3" marker-end="url(#dd-arrow-accent)"/>
+            <!-- api -> db -->
+            <path d="M 720,125 H 742 Q 750,125 750,133 V 277 Q 750,285 758,285 H 780" fill="none" stroke="var(--dd-muted)" stroke-width="1.2" marker-end="url(#dd-arrow)"/>
+            <!-- worker -> core -->
+            <path d="M 720,200 H 746 Q 754,200 754,192 V 153 Q 754,145 762,145 H 780" fill="none" stroke="var(--dd-accent)" stroke-width="1.2" marker-end="url(#dd-arrow-accent)"/>
+            <!-- worker -> db -->
+            <path d="M 720,240 H 738 Q 746,240 746,248 V 307 Q 746,315 754,315 H 780" fill="none" stroke="var(--dd-muted)" stroke-width="1.2" marker-end="url(#dd-arrow)"/>
+            <!-- parity -> core -->
+            <path d="M 720,345 H 822 Q 830,345 830,337 V 225" fill="none" stroke="var(--dd-green)" stroke-width="1.2" marker-end="url(#dd-arrow-green)"/>
+
+            <!-- CONNECTOR LABELS (with paper mask) -->
+            <rect x="224" y="146" width="38" height="12" rx="2" fill="var(--dd-paper)"/>
+            <text x="243" y="155" fill="var(--dd-green)" font-size="7" font-family="var(--dd-font-mono)" text-anchor="middle" letter-spacing="0.06em">HOOKS</text>
+
+            <rect x="224" y="278" width="38" height="12" rx="2" fill="var(--dd-paper)"/>
+            <text x="243" y="287" fill="var(--dd-green)" font-size="7" font-family="var(--dd-font-mono)" text-anchor="middle" letter-spacing="0.06em">SCOPE</text>
+
+            <rect x="305" y="70" width="102" height="12" rx="2" fill="var(--dd-paper)"/>
+            <text x="356" y="79" fill="var(--dd-link)" font-size="7" font-family="var(--dd-font-mono)" text-anchor="middle" letter-spacing="0.08em">HTTPS · ts-rs DTOs</text>
+
+            <rect x="235" y="324" width="94" height="12" rx="2" fill="var(--dd-paper)"/>
+            <text x="282" y="333" fill="var(--dd-link)" font-size="7" font-family="var(--dd-font-mono)" text-anchor="middle" letter-spacing="0.08em">REST · QR Pairing</text>
+
+            <rect x="726" y="70" width="48" height="12" rx="2" fill="var(--dd-paper)"/>
+            <text x="750" y="79" fill="var(--dd-accent)" font-size="7" font-family="var(--dd-font-mono)" text-anchor="middle" letter-spacing="0.08em">ZERO-I/O</text>
+
+            <rect x="726" y="195" width="50" height="12" rx="2" fill="var(--dd-paper)"/>
+            <text x="751" y="204" fill="var(--dd-muted)" font-size="7" font-family="var(--dd-font-mono)" text-anchor="middle" letter-spacing="0.06em">SQLx POOL</text>
+
+            <rect x="728" y="168" width="48" height="12" rx="2" fill="var(--dd-paper)"/>
+            <text x="752" y="177" fill="var(--dd-accent)" font-size="7" font-family="var(--dd-font-mono)" text-anchor="middle" letter-spacing="0.06em">FIFO LOTS</text>
+
+            <rect x="726" y="278" width="48" height="12" rx="2" fill="var(--dd-paper)"/>
+            <text x="750" y="287" fill="var(--dd-muted)" font-size="7" font-family="var(--dd-font-mono)" text-anchor="middle" letter-spacing="0.06em">TX COMMIT</text>
+
+            <rect x="780" y="332" width="76" height="12" rx="2" fill="var(--dd-paper)"/>
+            <text x="818" y="341" fill="var(--dd-green)" font-size="7" font-family="var(--dd-font-mono)" text-anchor="middle" letter-spacing="0.06em">BOUNDS ORACLE</text>
+
+            <!-- NODES -->
+            <!-- frontend -->
+            <g id="svg-node-frontend" class="dd-arch-node" onclick="inspectComponent('frontend')">
+              <rect x="40" y="70" width="180" height="130" rx="6" fill="var(--dd-paper-node)" stroke="var(--dd-rule-solid)" stroke-width="1" class="node-box"/>
+              <rect x="48" y="78" width="48" height="14" rx="2" fill="var(--dd-link-tint)" stroke="var(--dd-link)" stroke-width="0.8"/>
+              <text x="72" y="88" fill="var(--dd-link)" font-size="7" font-family="var(--dd-font-mono)" text-anchor="middle" letter-spacing="0.08em">WEB SPA</text>
+              <text x="130" y="112" fill="var(--dd-ink)" font-size="12" font-weight="600" font-family="var(--dd-font-sans)" text-anchor="middle">React 19 + Vite 8</text>
+              <text x="130" y="128" fill="var(--dd-muted)" font-size="9" font-family="var(--dd-font-mono)" text-anchor="middle">TypeScript · Recharts 3</text>
+              <text x="130" y="150" fill="var(--dd-link)" font-size="8.5" font-family="var(--dd-font-mono)" text-anchor="middle">frontend/</text>
+              <rect x="52" y="165" width="156" height="20" rx="3" fill="var(--dd-paper)" stroke="var(--dd-rule)" stroke-width="0.6"/>
+              <text x="130" y="178" fill="var(--dd-soft)" font-size="7.5" font-family="var(--dd-font-mono)" text-anchor="middle">Zero-Any · Zero-Math</text>
+            </g>
+
+            <!-- mobile -->
+            <g id="svg-node-mobile" class="dd-arch-node" onclick="inspectComponent('mobile')">
+              <rect x="40" y="240" width="180" height="130" rx="6" fill="var(--dd-paper-node)" stroke="var(--dd-rule-solid)" stroke-width="1" class="node-box"/>
+              <rect x="48" y="248" width="46" height="14" rx="2" fill="var(--dd-purple-tint)" stroke="var(--dd-purple)" stroke-width="0.8"/>
+              <text x="71" y="258" fill="var(--dd-purple)" font-size="7" font-family="var(--dd-font-mono)" text-anchor="middle" letter-spacing="0.08em">NATIVE</text>
+              <text x="130" y="282" fill="var(--dd-ink)" font-size="12" font-weight="600" font-family="var(--dd-font-sans)" text-anchor="middle">Expo 58 / RN 0.88</text>
+              <text x="130" y="298" fill="var(--dd-muted)" font-size="9" font-family="var(--dd-font-mono)" text-anchor="middle">expo-sqlite · Keystore</text>
+              <text x="130" y="320" fill="var(--dd-purple)" font-size="8.5" font-family="var(--dd-font-mono)" text-anchor="middle">mobile/</text>
+              <rect x="52" y="335" width="156" height="20" rx="3" fill="var(--dd-paper)" stroke="var(--dd-rule)" stroke-width="0.6"/>
+              <text x="130" y="348" fill="var(--dd-soft)" font-size="7.5" font-family="var(--dd-font-mono)" text-anchor="middle">Offline 9-Table SQLite</text>
+            </g>
+
+            <!-- coreview -->
+            <g id="svg-node-coreview" class="dd-arch-node" onclick="inspectComponent('coreview')">
+              <rect x="270" y="165" width="165" height="110" rx="6" fill="var(--dd-paper-node)" stroke="var(--dd-green)" stroke-width="1" class="node-box"/>
+              <rect x="278" y="173" width="76" height="14" rx="2" fill="var(--dd-green-tint)" stroke="var(--dd-green)" stroke-width="0.8"/>
+              <text x="316" y="183" fill="var(--dd-green)" font-size="7" font-family="var(--dd-font-mono)" text-anchor="middle" letter-spacing="0.08em">SHARED PKG</text>
+              <text x="352" y="207" fill="var(--dd-ink)" font-size="11" font-weight="600" font-family="var(--dd-font-sans)" text-anchor="middle">@portfolio/core-view</text>
+              <text x="352" y="223" fill="var(--dd-muted)" font-size="8.5" font-family="var(--dd-font-mono)" text-anchor="middle">packages/core-view/</text>
+              <rect x="282" y="238" width="141" height="22" rx="3" fill="var(--dd-paper)" stroke="var(--dd-rule)" stroke-width="0.6"/>
+              <text x="352" y="252" fill="var(--dd-green)" font-size="7.5" font-family="var(--dd-font-mono)" text-anchor="middle">Zero Platform Deps</text>
+            </g>
+
+            <!-- api -->
+            <g id="svg-node-api" class="dd-arch-node" onclick="inspectComponent('api')">
+              <rect x="490" y="60" width="230" height="95" rx="6" fill="var(--dd-paper-node)" stroke="var(--dd-rule-solid)" stroke-width="1" class="node-box"/>
+              <rect x="498" y="68" width="68" height="14" rx="2" fill="rgba(249,115,22,0.15)" stroke="var(--accent-rust)" stroke-width="0.8"/>
+              <text x="532" y="78" fill="var(--accent-rust)" font-size="7" font-family="var(--dd-font-mono)" text-anchor="middle" letter-spacing="0.08em">API GATEWAY</text>
+              <text x="605" y="96" fill="var(--dd-ink)" font-size="12" font-weight="600" font-family="var(--dd-font-sans)" text-anchor="middle">portfolio-api</text>
+              <text x="605" y="112" fill="var(--dd-muted)" font-size="9" font-family="var(--dd-font-mono)" text-anchor="middle">Axum 0.8 · JWT / QR Pairing</text>
+              <rect x="502" y="123" width="206" height="20" rx="3" fill="var(--dd-paper)" stroke="var(--dd-rule)" stroke-width="0.6"/>
+              <text x="605" y="136" fill="var(--dd-soft)" font-size="7.5" font-family="var(--dd-font-mono)" text-anchor="middle">50 MiB Upload · NavSyncService</text>
+            </g>
+
+            <!-- worker -->
+            <g id="svg-node-worker" class="dd-arch-node" onclick="inspectComponent('worker')">
+              <rect x="490" y="175" width="230" height="95" rx="6" fill="var(--dd-paper-node)" stroke="var(--dd-rule-solid)" stroke-width="1" class="node-box"/>
+              <rect x="498" y="183" width="92" height="14" rx="2" fill="rgba(245,158,11,0.15)" stroke="var(--accent-amber)" stroke-width="0.8"/>
+              <text x="544" y="193" fill="var(--accent-amber)" font-size="7" font-family="var(--dd-font-mono)" text-anchor="middle" letter-spacing="0.08em">BACKGROUND WORKER</text>
+              <text x="605" y="211" fill="var(--dd-ink)" font-size="12" font-weight="600" font-family="var(--dd-font-sans)" text-anchor="middle">portfolio-worker</text>
+              <text x="605" y="227" fill="var(--dd-muted)" font-size="9" font-family="var(--dd-font-mono)" text-anchor="middle">CAS Parser · Timeline Rebuild</text>
+              <rect x="502" y="238" width="206" height="20" rx="3" fill="var(--dd-paper)" stroke="var(--dd-rule)" stroke-width="0.6"/>
+              <text x="605" y="251" fill="var(--dd-soft)" font-size="7.5" font-family="var(--dd-font-mono)" text-anchor="middle">Python casparser Sandbox</text>
+            </g>
+
+            <!-- parity -->
+            <g id="svg-node-parity" class="dd-arch-node" onclick="inspectComponent('parity')">
+              <rect x="490" y="290" width="230" height="95" rx="6" fill="var(--dd-paper-node)" stroke="var(--dd-rule-solid)" stroke-width="1" class="node-box"/>
+              <rect x="498" y="298" width="76" height="14" rx="2" fill="var(--dd-green-tint)" stroke="var(--dd-green)" stroke-width="0.8"/>
+              <text x="536" y="308" fill="var(--dd-green)" font-size="7" font-family="var(--dd-font-mono)" text-anchor="middle" letter-spacing="0.08em">PARITY ORACLE</text>
+              <text x="605" y="326" fill="var(--dd-ink)" font-size="12" font-weight="600" font-family="var(--dd-font-sans)" text-anchor="middle">portfolio-parity</text>
+              <text x="605" y="342" fill="var(--dd-muted)" font-size="9" font-family="var(--dd-font-mono)" text-anchor="middle">Differential Validation</text>
+              <rect x="502" y="353" width="206" height="20" rx="3" fill="var(--dd-paper)" stroke="var(--dd-rule)" stroke-width="0.6"/>
+              <text x="605" y="366" fill="var(--dd-soft)" font-size="7.5" font-family="var(--dd-font-mono)" text-anchor="middle">10 Synthetic Golden Scenarios</text>
+            </g>
+
+            <!-- core (focal node) -->
+            <g id="svg-node-core" class="dd-arch-node selected" onclick="inspectComponent('core')">
+              <rect x="780" y="60" width="265" height="165" rx="6" fill="var(--dd-accent-tint)" stroke="var(--dd-accent)" stroke-width="1.8" class="node-box"/>
+              <rect x="788" y="68" width="112" height="14" rx="2" fill="var(--dd-accent-tint)" stroke="var(--dd-accent)" stroke-width="0.8"/>
+              <text x="844" y="78" fill="var(--dd-accent)" font-size="7" font-family="var(--dd-font-mono)" text-anchor="middle" letter-spacing="0.08em">ZERO-I/O CORE ENGINE</text>
+              <text x="912" y="100" fill="var(--dd-ink-strong)" font-size="13" font-weight="700" font-family="var(--dd-font-sans)" text-anchor="middle">portfolio-core</text>
+              <text x="912" y="116" fill="var(--dd-accent)" font-size="9.5" font-family="var(--dd-font-mono)" text-anchor="middle">Deterministic Domain Engine</text>
+              <text x="912" y="136" fill="var(--dd-muted)" font-size="8.5" font-family="var(--dd-font-mono)" text-anchor="middle">crates/portfolio-core/</text>
+              <rect x="792" y="148" width="241" height="22" rx="3" fill="var(--dd-paper)" stroke="var(--dd-accent-border)" stroke-width="0.8"/>
+              <text x="912" y="162" fill="var(--dd-green)" font-size="8" font-family="var(--dd-font-mono)" text-anchor="middle">#![forbid(unsafe_code)] · 9 Pure Modules</text>
+              <text x="912" y="196" fill="var(--dd-ink)" font-size="7.5" font-family="var(--dd-font-mono)" text-anchor="middle">Units Δ≤0.0001 · Money Δ≤₹0.01 · XIRR Δ≤10⁻⁶</text>
+              <text x="912" y="210" fill="var(--dd-muted)" font-size="7" font-family="var(--dd-font-mono)" text-anchor="middle">FIFO Lots · Capital Gains Tax · X-Ray Overlap</text>
+            </g>
+
+            <!-- db -->
+            <g id="svg-node-db" class="dd-arch-node" onclick="inspectComponent('db')">
+              <rect x="780" y="255" width="265" height="130" rx="6" fill="var(--dd-paper-node)" stroke="var(--dd-link)" stroke-width="1" class="node-box"/>
+              <rect x="788" y="263" width="94" height="14" rx="2" fill="var(--dd-link-tint)" stroke="var(--dd-link)" stroke-width="0.8"/>
+              <text x="835" y="273" fill="var(--dd-link)" font-size="7" font-family="var(--dd-font-mono)" text-anchor="middle" letter-spacing="0.08em">PERSISTENCE LAYER</text>
+              <text x="912" y="298" fill="var(--dd-ink)" font-size="12" font-weight="600" font-family="var(--dd-font-sans)" text-anchor="middle">portfolio-db</text>
+              <text x="912" y="314" fill="var(--dd-muted)" font-size="9" font-family="var(--dd-font-mono)" text-anchor="middle">SQLx · PostgreSQL 16</text>
+              <text x="912" y="336" fill="var(--dd-link)" font-size="8.5" font-family="var(--dd-font-mono)" text-anchor="middle">crates/portfolio-db/</text>
+              <rect x="792" y="350" width="241" height="22" rx="3" fill="var(--dd-paper)" stroke="var(--dd-rule)" stroke-width="0.6"/>
+              <text x="912" y="364" fill="var(--dd-soft)" font-size="7.5" font-family="var(--dd-font-mono)" text-anchor="middle">8 Repos · Canonical Folio Normalization</text>
+            </g>
+          </svg>
+        </div>
+      </div>
+
       <!-- INTERACTIVE ARCHITECTURE CANVAS -->
       <div class="glass-card p-6 space-y-6">
 
@@ -613,6 +896,110 @@
               ▶ Auto-Play
             </button>
           </div>
+        </div>
+
+        <!-- DIAGRAM DESIGN EDITORIAL INGESTION PIPELINE -->
+        <div class="diagram-container pb-2">
+          <svg viewBox="0 0 1060 140" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="ingest-title ingest-desc" class="diagram-svg">
+            <title id="ingest-title">CAS Ingestion, Clean-Slate and Total-Order Pipeline</title>
+            <desc id="ingest-desc">Seven stage sequential ingestion pipeline from raw CAS PDF upload to authoritative ledger and daily historical valuation.</desc>
+            <defs>
+              <pattern id="dd-dots-ingest" width="22" height="22" patternUnits="userSpaceOnUse">
+                <circle cx="1" cy="1" r="0.9" fill="var(--dd-dots)"/>
+              </pattern>
+              <marker id="dd-arrow-ingest" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="var(--dd-muted)"/></marker>
+              <marker id="dd-arrow-accent-ingest" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="var(--dd-accent)"/></marker>
+            </defs>
+
+            <rect width="100%" height="100%" fill="var(--dd-paper)" rx="8"/>
+            <rect width="100%" height="100%" fill="url(#dd-dots-ingest)" opacity="0.6"/>
+
+            <!-- CONNECTORS -->
+            <line x1="135" y1="67" x2="170" y2="67" stroke="var(--dd-muted)" stroke-width="1.2" marker-end="url(#dd-arrow-ingest)"/>
+            <line x1="285" y1="67" x2="320" y2="67" stroke="var(--dd-muted)" stroke-width="1.2" marker-end="url(#dd-arrow-ingest)"/>
+            <line x1="435" y1="67" x2="470" y2="67" stroke="var(--dd-muted)" stroke-width="1.2" marker-end="url(#dd-arrow-ingest)"/>
+            <line x1="585" y1="67" x2="620" y2="67" stroke="var(--dd-muted)" stroke-width="1.2" marker-end="url(#dd-arrow-ingest)"/>
+            <line x1="735" y1="67" x2="770" y2="67" stroke="var(--dd-accent)" stroke-width="1.3" marker-end="url(#dd-arrow-accent-ingest)"/>
+            <line x1="895" y1="67" x2="930" y2="67" stroke="var(--dd-muted)" stroke-width="1.2" marker-end="url(#dd-arrow-ingest)"/>
+
+            <!-- STAGES -->
+            <!-- Step 1 -->
+            <g id="pipe-node-1" class="pipe-node active" onclick="setIngestStep(1)">
+              <rect x="20" y="20" width="115" height="95" rx="6" fill="var(--dd-paper-node)" stroke="var(--dd-rule-solid)" stroke-width="1" class="node-box"/>
+              <circle cx="36" cy="36" r="10" fill="var(--dd-accent)" class="step-circle"/>
+              <text x="36" y="40" fill="#ffffff" font-size="8.5" font-weight="700" font-family="var(--dd-font-mono)" text-anchor="middle" class="step-text">1</text>
+              <text x="77" y="39" fill="var(--dd-muted)" font-size="7.5" font-family="var(--dd-font-mono)" letter-spacing="0.08em">UPLOAD</text>
+              <text x="77" y="65" fill="var(--dd-ink)" font-size="11" font-weight="600" font-family="var(--dd-font-sans)" text-anchor="middle">CAS PDF</text>
+              <text x="77" y="80" fill="var(--dd-muted)" font-size="8.5" font-family="var(--dd-font-mono)" text-anchor="middle">50 MiB Stream</text>
+              <text x="77" y="98" fill="var(--dd-soft)" font-size="7.5" font-family="var(--dd-font-mono)" text-anchor="middle">Web / Mobile</text>
+            </g>
+
+            <!-- Step 2 -->
+            <g id="pipe-node-2" class="pipe-node" onclick="setIngestStep(2)">
+              <rect x="170" y="20" width="115" height="95" rx="6" fill="var(--dd-paper-node)" stroke="var(--dd-rule-solid)" stroke-width="1" class="node-box"/>
+              <circle cx="186" cy="36" r="10" fill="var(--dd-paper-2)" class="step-circle"/>
+              <text x="186" y="40" fill="var(--dd-muted)" font-size="8.5" font-weight="700" font-family="var(--dd-font-mono)" text-anchor="middle" class="step-text">2</text>
+              <text x="227" y="39" fill="var(--dd-muted)" font-size="7.5" font-family="var(--dd-font-mono)" letter-spacing="0.08em">SECURITY</text>
+              <text x="227" y="65" fill="var(--dd-ink)" font-size="11" font-weight="600" font-family="var(--dd-font-sans)" text-anchor="middle">Path Verify</text>
+              <text x="227" y="80" fill="var(--dd-muted)" font-size="8.5" font-family="var(--dd-font-mono)" text-anchor="middle">Sandboxed File</text>
+              <text x="227" y="98" fill="var(--dd-soft)" font-size="7.5" font-family="var(--dd-font-mono)" text-anchor="middle">Traversal Guard</text>
+            </g>
+
+            <!-- Step 3 -->
+            <g id="pipe-node-3" class="pipe-node" onclick="setIngestStep(3)">
+              <rect x="320" y="20" width="115" height="95" rx="6" fill="var(--dd-paper-node)" stroke="var(--dd-rule-solid)" stroke-width="1" class="node-box"/>
+              <circle cx="336" cy="36" r="10" fill="var(--dd-paper-2)" class="step-circle"/>
+              <text x="336" y="40" fill="var(--dd-muted)" font-size="8.5" font-weight="700" font-family="var(--dd-font-mono)" text-anchor="middle" class="step-text">3</text>
+              <text x="377" y="39" fill="var(--dd-muted)" font-size="7.5" font-family="var(--dd-font-mono)" letter-spacing="0.08em">PARSER</text>
+              <text x="377" y="65" fill="var(--dd-ink)" font-size="11" font-weight="600" font-family="var(--dd-font-sans)" text-anchor="middle">casparser</text>
+              <text x="377" y="80" fill="var(--dd-muted)" font-size="8.5" font-family="var(--dd-font-mono)" text-anchor="middle">Python Subproc</text>
+              <text x="377" y="98" fill="var(--dd-soft)" font-size="7.5" font-family="var(--dd-font-mono)" text-anchor="middle">Tx Normalizer</text>
+            </g>
+
+            <!-- Step 4 -->
+            <g id="pipe-node-4" class="pipe-node" onclick="setIngestStep(4)">
+              <rect x="470" y="20" width="115" height="95" rx="6" fill="var(--dd-paper-node)" stroke="var(--dd-rule-solid)" stroke-width="1" class="node-box"/>
+              <circle cx="486" cy="36" r="10" fill="var(--dd-paper-2)" class="step-circle"/>
+              <text x="486" y="40" fill="var(--dd-muted)" font-size="8.5" font-weight="700" font-family="var(--dd-font-mono)" text-anchor="middle" class="step-text">4</text>
+              <text x="527" y="39" fill="var(--dd-muted)" font-size="7.5" font-family="var(--dd-font-mono)" letter-spacing="0.08em">MULTI-PAN</text>
+              <text x="527" y="65" fill="var(--dd-ink)" font-size="11" font-weight="600" font-family="var(--dd-font-sans)" text-anchor="middle">Profile Split</text>
+              <text x="527" y="80" fill="var(--dd-muted)" font-size="8.5" font-family="var(--dd-font-mono)" text-anchor="middle">PAN Isolation</text>
+              <text x="527" y="98" fill="var(--dd-soft)" font-size="7.5" font-family="var(--dd-font-mono)" text-anchor="middle">₹1.25L Cap/PAN</text>
+            </g>
+
+            <!-- Step 5 -->
+            <g id="pipe-node-5" class="pipe-node" onclick="setIngestStep(5)">
+              <rect x="620" y="20" width="115" height="95" rx="6" fill="var(--dd-paper-node)" stroke="var(--dd-rule-solid)" stroke-width="1" class="node-box"/>
+              <circle cx="636" cy="36" r="10" fill="var(--dd-paper-2)" class="step-circle"/>
+              <text x="636" y="40" fill="var(--dd-muted)" font-size="8.5" font-weight="700" font-family="var(--dd-font-mono)" text-anchor="middle" class="step-text">5</text>
+              <text x="677" y="39" fill="var(--dd-accent)" font-size="7.5" font-family="var(--dd-font-mono)" letter-spacing="0.08em">ATOMIC</text>
+              <text x="677" y="65" fill="var(--dd-ink)" font-size="11" font-weight="600" font-family="var(--dd-font-sans)" text-anchor="middle">Clean-Slate</text>
+              <text x="677" y="80" fill="var(--dd-muted)" font-size="8.5" font-family="var(--dd-font-mono)" text-anchor="middle">Reset Folio</text>
+              <text x="677" y="98" fill="var(--dd-soft)" font-size="7.5" font-family="var(--dd-font-mono)" text-anchor="middle">Zero Ghost Lots</text>
+            </g>
+
+            <!-- Step 6 -->
+            <g id="pipe-node-6" class="pipe-node" onclick="setIngestStep(6)">
+              <rect x="770" y="20" width="125" height="95" rx="6" fill="var(--dd-paper-node)" stroke="var(--dd-accent-border)" stroke-width="1" class="node-box"/>
+              <circle cx="786" cy="36" r="10" fill="var(--dd-paper-2)" class="step-circle"/>
+              <text x="786" y="40" fill="var(--dd-muted)" font-size="8.5" font-weight="700" font-family="var(--dd-font-mono)" text-anchor="middle" class="step-text">6</text>
+              <text x="832" y="39" fill="var(--dd-green)" font-size="7.5" font-family="var(--dd-font-mono)" letter-spacing="0.08em">TOTAL-ORDER</text>
+              <text x="832" y="65" fill="var(--dd-ink)" font-size="11" font-weight="600" font-family="var(--dd-font-sans)" text-anchor="middle">4-Tier &amp; FIFO</text>
+              <text x="832" y="80" fill="var(--dd-muted)" font-size="8.5" font-family="var(--dd-font-mono)" text-anchor="middle">Date/Inflow/Bal</text>
+              <text x="832" y="98" fill="var(--dd-soft)" font-size="7.5" font-family="var(--dd-font-mono)" text-anchor="middle">Units Δ≤0.0001</text>
+            </g>
+
+            <!-- Step 7 -->
+            <g id="pipe-node-7" class="pipe-node" onclick="setIngestStep(7)">
+              <rect x="930" y="20" width="115" height="95" rx="6" fill="var(--dd-paper-node)" stroke="var(--dd-rule-solid)" stroke-width="1" class="node-box"/>
+              <circle cx="946" cy="36" r="10" fill="var(--dd-paper-2)" class="step-circle"/>
+              <text x="946" y="40" fill="var(--dd-muted)" font-size="8.5" font-weight="700" font-family="var(--dd-font-mono)" text-anchor="middle" class="step-text">7</text>
+              <text x="987" y="39" fill="var(--dd-link)" font-size="7.5" font-family="var(--dd-font-mono)" letter-spacing="0.08em">LEDGER</text>
+              <text x="987" y="65" fill="var(--dd-ink)" font-size="11" font-weight="600" font-family="var(--dd-font-sans)" text-anchor="middle">Valuation</text>
+              <text x="987" y="80" fill="var(--dd-muted)" font-size="8.5" font-family="var(--dd-font-mono)" text-anchor="middle">Daily Timeline</text>
+              <text x="987" y="98" fill="var(--dd-soft)" font-size="7.5" font-family="var(--dd-font-mono)" text-anchor="middle">AMFI Rebuild</text>
+            </g>
+          </svg>
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-3 gap-6 items-start">
@@ -913,6 +1300,164 @@ assert!(lib_rs_content.contains("#![forbid(unsafe_code)]"));</div>
 
       </div>
 
+            <!-- STATUTORY DECISION TREE DIAGRAM -->
+      <div class="glass-card p-6 space-y-4">
+        <div class="flex items-center justify-between flex-wrap gap-2">
+          <div>
+            <h3 class="text-base font-bold text-[var(--text-main)]">Statutory Classification &amp; Rate Decision Tree (Finance Act 2024)</h3>
+            <p class="text-xs text-[var(--text-muted)]">Codified rules for Section 112A, Section 111A, Section 55(2)(ac) grandfathering, and Section 50AA debt funds</p>
+          </div>
+          <span class="badge badge-green">Budget 2024 Cutoff: 23-Jul-2024</span>
+        </div>
+        <div class="diagram-container">
+<svg viewBox="0 0 1060 380" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="tax-diag-title tax-diag-desc">
+  <title id="tax-diag-title">Indian Statutory Capital Gains Tax Decision Tree</title>
+  <desc id="tax-diag-desc">Statutory capital gains classification and rate decision tree under Finance (No. 2) Act 2024 for Equity, Grandfathered 55(2)(ac) lots, and Section 50AA Debt funds.</desc>
+  <defs>
+    <pattern id="dd-dots" width="22" height="22" patternUnits="userSpaceOnUse">
+      <circle cx="1" cy="1" r="0.9" fill="rgba(255,255,255,0.08)"/>
+    </pattern>
+    <marker id="dd-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#94a3b8"/></marker>
+    <marker id="dd-arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#f08a59"/></marker>
+    <marker id="dd-arrow-green" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#34d399"/></marker>
+  </defs>
+
+  <rect width="100%" height="100%" fill="#0a0e17"/>
+  <rect width="100%" height="100%" fill="url(#dd-dots)" opacity="0.6"/>
+
+  <!-- CONNECTORS -->
+  <!-- Root -> Equity -->
+  <path d="M 170,160 H 190 Q 198,160 198,152 V 100 Q 198,92 206,92 H 225" fill="none" stroke="#34d399" stroke-width="1.2" marker-end="url(#dd-arrow-green)"/>
+  <!-- Root -> Debt -->
+  <path d="M 170,195 H 190 Q 198,195 198,203 V 274 Q 198,282 206,282 H 225" fill="none" stroke="#94a3b8" stroke-width="1.2" marker-end="url(#dd-arrow)"/>
+  <!-- Equity -> STCG -->
+  <path d="M 400,77 H 417 Q 425,77 425,69 V 60 Q 425,52 433,52 H 450" fill="none" stroke="#94a3b8" stroke-width="1.2" marker-end="url(#dd-arrow)"/>
+  <!-- Equity -> LTCG -->
+  <path d="M 400,107 H 417 Q 425,107 425,115 V 124 Q 425,132 433,132 H 450" fill="none" stroke="#f08a59" stroke-width="1.3" marker-end="url(#dd-arrow-accent)"/>
+  <!-- STCG -> Pre -->
+  <path d="M 600,42 H 617 Q 625,42 625,39 V 39 Q 625,36 633,36 H 650" fill="none" stroke="#94a3b8" stroke-width="1.2" marker-end="url(#dd-arrow)"/>
+  <!-- Pre STCG -> Post STCG -->
+  <line x1="825" y1="36" x2="855" y2="36" stroke="#f08a59" stroke-width="1.3" marker-end="url(#dd-arrow-accent)"/>
+  <!-- LTCG -> Pre -->
+  <path d="M 600,122 H 617 Q 625,122 625,114 V 110 Q 625,102 633,102 H 650" fill="none" stroke="#94a3b8" stroke-width="1.2" marker-end="url(#dd-arrow)"/>
+  <!-- Pre LTCG -> Post LTCG -->
+  <line x1="825" y1="102" x2="855" y2="102" stroke="#f08a59" stroke-width="1.3" marker-end="url(#dd-arrow-accent)"/>
+  <!-- LTCG -> Grandfathering -->
+  <path d="M 525,160 V 175" fill="none" stroke="#f08a59" stroke-width="1.2" marker-end="url(#dd-arrow-accent)"/>
+  <!-- Debt -> 50AA -->
+  <line x1="400" y1="272" x2="450" y2="272" stroke="#94a3b8" stroke-width="1.2" marker-end="url(#dd-arrow)"/>
+  <!-- Debt -> Old Debt -->
+  <path d="M 370,315 H 417 Q 425,315 425,322 V 324 Q 425,332 433,332 H 450" fill="none" stroke="#94a3b8" stroke-width="1.2" marker-end="url(#dd-arrow)"/>
+
+  <!-- LABELS -->
+  <rect x="174" y="146" width="46" height="12" rx="2" fill="#0a0e17"/>
+  <text x="197" y="155" fill="#34d399" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">EQUITY</text>
+
+  <rect x="174" y="183" width="40" height="12" rx="2" fill="#0a0e17"/>
+  <text x="194" y="192" fill="#94a3b8" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">DEBT</text>
+
+  <rect x="404" y="44" width="38" height="12" rx="2" fill="#0a0e17"/>
+  <text x="423" y="53" fill="#94a3b8" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">&lt;12 MOS</text>
+
+  <rect x="404" y="124" width="38" height="12" rx="2" fill="#0a0e17"/>
+  <text x="423" y="133" fill="#f08a59" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">&ge;12 MOS</text>
+
+  <rect x="606" y="24" width="38" height="12" rx="2" fill="#0a0e17"/>
+  <text x="625" y="33" fill="#94a3b8" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">PRE-23J</text>
+
+  <rect x="606" y="94" width="38" height="12" rx="2" fill="#0a0e17"/>
+  <text x="625" y="103" fill="#94a3b8" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">PRE-23J</text>
+
+  <rect x="827" y="24" width="24" height="12" rx="2" fill="#0a0e17"/>
+  <text x="839" y="33" fill="#f08a59" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">POST</text>
+
+  <rect x="827" y="94" width="24" height="12" rx="2" fill="#0a0e17"/>
+  <text x="839" y="103" fill="#f08a59" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">POST</text>
+
+  <!-- NODES -->
+  <!-- Root -->
+  <g id="tax-node-root" class="tax-node">
+    <rect x="20" y="140" width="150" height="75" rx="6" fill="#111827" stroke="rgba(255,255,255,0.20)" stroke-width="1" class="node-box"/>
+    <rect x="28" y="148" width="82" height="14" rx="2" fill="rgba(255,255,255,0.06)" stroke="rgba(255,255,255,0.20)" stroke-width="0.8"/>
+    <text x="69" y="158" fill="#94a3b8" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">TRANSFER EVENT</text>
+    <text x="95" y="180" fill="#f3f4f6" font-size="11" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Capital Asset Sale</text>
+    <text x="95" y="196" fill="#64748b" font-size="8.5" font-family="'Geist Mono', monospace" text-anchor="middle">Redemption / Switch</text>
+  </g>
+
+  <!-- Equity MF -->
+  <g id="tax-node-equity" class="tax-node">
+    <rect x="225" y="60" width="175" height="65" rx="6" fill="#111827" stroke="rgba(52,211,153,0.30)" stroke-width="1" class="node-box"/>
+    <rect x="233" y="68" width="80" height="14" rx="2" fill="rgba(52,211,153,0.15)" stroke="rgba(52,211,153,0.40)" stroke-width="0.8"/>
+    <text x="273" y="78" fill="#34d399" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">EQUITY-ORIENTED</text>
+    <text x="312" y="98" fill="#f3f4f6" font-size="11" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Equity MF &ge;65% / Stocks</text>
+    <text x="312" y="112" fill="#94a3b8" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle">STT Paid u/s 112A/111A</text>
+  </g>
+
+  <!-- Debt MF -->
+  <g id="tax-node-debt" class="tax-node">
+    <rect x="225" y="250" width="175" height="75" rx="6" fill="#111827" stroke="rgba(244,63,94,0.30)" stroke-width="1" class="node-box"/>
+    <rect x="233" y="258" width="70" height="14" rx="2" fill="rgba(244,63,94,0.15)" stroke="rgba(244,63,94,0.40)" stroke-width="0.8"/>
+    <text x="268" y="268" fill="#fb7185" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">DEBT-ORIENTED</text>
+    <text x="312" y="288" fill="#f3f4f6" font-size="11" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Debt / Pure Liquid</text>
+    <text x="312" y="302" fill="#94a3b8" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle">&lt;65% Equity u/s 50AA</text>
+  </g>
+
+  <!-- STCG Node -->
+  <g id="tax-node-stcg" class="tax-node">
+    <rect x="450" y="25" width="150" height="55" rx="6" fill="#111827" stroke="rgba(255,255,255,0.20)" stroke-width="1" class="node-box"/>
+    <text x="525" y="47" fill="#f3f4f6" font-size="11" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">STCG (&lt;12 Mos)</text>
+    <text x="525" y="63" fill="#94a3b8" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle">Section 111A</text>
+  </g>
+
+  <!-- LTCG Node -->
+  <g id="tax-node-ltcg" class="tax-node">
+    <rect x="450" y="105" width="150" height="55" rx="6" fill="#111827" stroke="rgba(240,138,89,0.35)" stroke-width="1" class="node-box"/>
+    <text x="525" y="127" fill="#f08a59" font-size="11" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">LTCG (&ge;12 Mos)</text>
+    <text x="525" y="143" fill="#94a3b8" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle">Section 112A</text>
+  </g>
+
+  <!-- STCG Pre Rate -->
+  <rect x="650" y="20" width="175" height="38" rx="4" fill="#111827" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+  <text x="737" y="35" fill="#f3f4f6" font-size="9.5" font-weight="600" font-family="'Geist Mono', monospace" text-anchor="middle">15% + 4% = 15.60%</text>
+  <text x="737" y="48" fill="#64748b" font-size="7.5" font-family="'Geist Mono', monospace" text-anchor="middle">Pre-23-Jul-2024</text>
+
+  <!-- STCG Post Rate -->
+  <rect x="855" y="20" width="185" height="38" rx="4" fill="#111827" stroke="rgba(240,138,89,0.40)" stroke-width="1"/>
+  <text x="947" y="35" fill="#f08a59" font-size="10" font-weight="700" font-family="'Geist Mono', monospace" text-anchor="middle">20% + 4% = 20.80%</text>
+  <text x="947" y="48" fill="#34d399" font-size="7.5" font-family="'Geist Mono', monospace" text-anchor="middle">Post-23-Jul-2024 (Budget 2024)</text>
+
+  <!-- LTCG Pre Rate -->
+  <rect x="650" y="85" width="175" height="38" rx="4" fill="#111827" stroke="rgba(255,255,255,0.18)" stroke-width="0.8"/>
+  <text x="737" y="100" fill="#f3f4f6" font-size="9.5" font-weight="600" font-family="'Geist Mono', monospace" text-anchor="middle">10% + 4% = 10.40%</text>
+  <text x="737" y="113" fill="#64748b" font-size="7.5" font-family="'Geist Mono', monospace" text-anchor="middle">Pre-23-Jul · ₹1.00L Exemption</text>
+
+  <!-- LTCG Post Rate -->
+  <rect x="855" y="85" width="185" height="38" rx="4" fill="rgba(240,138,89,0.10)" stroke="#f08a59" stroke-width="1.6"/>
+  <text x="947" y="100" fill="#ffffff" font-size="10" font-weight="700" font-family="'Geist Mono', monospace" text-anchor="middle">12.5% + 4% = 13.00%</text>
+  <text x="947" y="113" fill="#f08a59" font-size="7.5" font-family="'Geist Mono', monospace" text-anchor="middle">Post-23-Jul · ₹1.25L Exemption</text>
+
+  <!-- Grandfathering Box -->
+  <rect x="450" y="175" width="590" height="55" rx="6" fill="#111827" stroke="rgba(245,158,11,0.35)" stroke-width="1"/>
+  <rect x="458" y="183" width="118" height="14" rx="2" fill="rgba(245,158,11,0.15)" stroke="rgba(245,158,11,0.40)" stroke-width="0.8"/>
+  <text x="517" y="193" fill="#fbbf24" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">SECTION 55(2)(ac)</text>
+  <text x="745" y="200" fill="#f3f4f6" font-size="9.5" font-weight="600" font-family="'Geist Mono', monospace" text-anchor="middle">Grandfathering: Deemed Cost = max(Actual Cost, min(FMV on 31-Jan-2018, Sale Consideration))</text>
+  <text x="745" y="218" fill="#94a3b8" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle">Applies to equity units acquired prior to 31 January 2018 · Guaranteed zero artificial loss generation</text>
+
+  <!-- Debt 50AA Box -->
+  <rect x="450" y="250" width="590" height="45" rx="6" fill="#111827" stroke="rgba(244,63,94,0.30)" stroke-width="1"/>
+  <rect x="458" y="258" width="94" height="14" rx="2" fill="rgba(244,63,94,0.15)" stroke="rgba(244,63,94,0.40)" stroke-width="0.8"/>
+  <text x="505" y="268" fill="#fb7185" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">SECTION 50AA</text>
+  <text x="745" y="274" fill="#f3f4f6" font-size="9.5" font-weight="600" font-family="'Geist Mono', monospace" text-anchor="middle">Acquired &ge; 01-Apr-2023: Deemed STCG · Taxed at Investor Marginal Slab (Zero Indexation)</text>
+
+  <!-- Old Debt Box -->
+  <rect x="450" y="310" width="590" height="50" rx="6" fill="#111827" stroke="rgba(59,130,246,0.30)" stroke-width="1"/>
+  <rect x="458" y="318" width="118" height="14" rx="2" fill="rgba(59,130,246,0.15)" stroke="rgba(59,130,246,0.40)" stroke-width="0.8"/>
+  <text x="517" y="328" fill="#38bdf8" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">GRANDFATHERED DEBT</text>
+  <text x="745" y="334" fill="#f3f4f6" font-size="9.5" font-weight="600" font-family="'Geist Mono', monospace" text-anchor="middle">Acquired &lt; 01-Apr-2023: &lt;36m Slab STCG | &ge;36m LTCG: Pre-23-Jul 20% + Indexation &bull; Post-23-Jul 12.5%</text>
+</svg>
+        </div>
+      </div>
+
       <!-- STATUTORY REGIME REFERENCE CARDS -->
       <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
 
@@ -996,6 +1541,145 @@ assert!(lib_rs_content.contains("#![forbid(unsafe_code)]"));</div>
           <p class="text-xs text-[var(--text-muted)] leading-relaxed">
             <code>AssetCategory::Arbitrage</code> and <code>compute_ex_arbitrage_summary</code> separate hedged arbitrage capital (<code>arbitrage_value</code>) from true directional equity exposure (<code>ex_arbitrage_value</code>), surfaced in both Web (<code>XRayView.tsx</code>) and Mobile (<code>exposures_ex_arb_json</code>).
           </p>
+        </div>
+      </div>
+
+            <!-- INSTITUTIONAL X-RAY & ARBITRAGE SEGREGATION DIAGRAM -->
+      <div class="glass-card p-6 space-y-4">
+        <div class="flex items-center justify-between flex-wrap gap-2">
+          <div>
+            <h3 class="text-base font-bold text-[var(--text-main)]">Institutional X-Ray Look-Through &amp; Arbitrage Segregation</h3>
+            <p class="text-xs text-[var(--text-muted)]">Constituent decomposition hierarchy, Hare-Niemeyer exact-basis-point balancing, and futures hedge isolation</p>
+          </div>
+          <span class="badge badge-amber">Ex-Arbitrage Purity</span>
+        </div>
+        <div class="diagram-container">
+<svg viewBox="0 0 1020 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="xray-diag-title xray-diag-desc">
+  <title id="xray-diag-title">Institutional X-Ray Look-Through and Arbitrage Segregation</title>
+  <desc id="xray-diag-desc">Decomposition hierarchy of mutual fund holdings into sector and stock constituents with segregated cash-futures arbitrage capital.</desc>
+  <defs>
+    <pattern id="dd-dots" width="22" height="22" patternUnits="userSpaceOnUse">
+      <circle cx="1" cy="1" r="0.9" fill="rgba(255,255,255,0.08)"/>
+    </pattern>
+    <marker id="dd-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#94a3b8"/></marker>
+    <marker id="dd-arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#f08a59"/></marker>
+    <marker id="dd-arrow-green" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#34d399"/></marker>
+  </defs>
+
+  <rect width="100%" height="100%" fill="#0a0e17"/>
+  <rect width="100%" height="100%" fill="url(#dd-dots)" opacity="0.6"/>
+
+  <!-- TIER ZONES -->
+  <rect x="24" y="30" width="190" height="240" rx="8" fill="rgba(255,255,255,0.02)" stroke="rgba(255,255,255,0.12)" stroke-width="0.8"/>
+  <rect x="45" y="24" width="148" height="14" rx="2" fill="#0a0e17"/>
+  <text x="119" y="34" fill="#94a3b8" font-size="7.5" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.14em">1. PORTFOLIO HOLDINGS</text>
+
+  <rect x="238" y="30" width="252" height="240" rx="8" fill="rgba(255,255,255,0.02)" stroke="rgba(255,255,255,0.12)" stroke-width="0.8"/>
+  <rect x="279" y="24" width="170" height="14" rx="2" fill="#0a0e17"/>
+  <text x="364" y="34" fill="#94a3b8" font-size="7.5" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.14em">2. ASSET CATEGORIZATION</text>
+
+  <rect x="514" y="30" width="482" height="240" rx="8" fill="rgba(255,255,255,0.02)" stroke="rgba(255,255,255,0.12)" stroke-width="0.8"/>
+  <rect x="659" y="24" width="192" height="14" rx="2" fill="#0a0e17"/>
+  <text x="755" y="34" fill="#94a3b8" font-size="7.5" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.14em">3. LOOK-THROUGH CONSTITUENTS</text>
+
+  <!-- CONNECTORS -->
+  <!-- Holdings -> Equity -->
+  <path d="M 200,95 H 223 Q 227,95 227,91 V 86 Q 227,82 231,82 H 254" fill="none" stroke="#34d399" stroke-width="1.2" marker-end="url(#dd-arrow-green)"/>
+  <!-- Holdings -> Arbitrage -->
+  <path d="M 200,125 H 223 Q 227,125 227,133 V 150 Q 227,158 231,158 H 254" fill="none" stroke="#f08a59" stroke-width="1.2" marker-end="url(#dd-arrow-accent)"/>
+  <!-- AMFI -> Debt -->
+  <path d="M 200,205 H 223 Q 227,205 227,213 V 222 Q 227,230 231,230 H 254" fill="none" stroke="#94a3b8" stroke-width="1.2" marker-end="url(#dd-arrow)"/>
+  <!-- Equity -> Sectors -->
+  <line x1="476" y1="82" x2="530" y2="82" stroke="#34d399" stroke-width="1.2" marker-end="url(#dd-arrow-green)"/>
+  <!-- Sectors -> Stocks -->
+  <line x1="745" y1="82" x2="765" y2="82" stroke="#34d399" stroke-width="1.2" marker-end="url(#dd-arrow-green)"/>
+  <!-- Stocks -> Overlap -->
+  <line x1="872" y1="120" x2="872" y2="135" stroke="#94a3b8" stroke-width="1.2" marker-end="url(#dd-arrow)"/>
+
+  <!-- LABELS -->
+  <rect x="204" y="80" width="22" height="12" rx="2" fill="#0a0e17"/>
+  <text x="215" y="89" fill="#34d399" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle">&ge;65%</text>
+
+  <rect x="204" y="146" width="22" height="12" rx="2" fill="#0a0e17"/>
+  <text x="215" y="155" fill="#f08a59" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle">ARB</text>
+
+  <rect x="480" y="70" width="46" height="12" rx="2" fill="#0a0e17"/>
+  <text x="503" y="79" fill="#34d399" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle">UNHEDGED</text>
+
+  <rect x="746" y="70" width="18" height="12" rx="2" fill="#0a0e17"/>
+  <text x="755" y="79" fill="#34d399" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle">BPS</text>
+
+  <!-- NODES -->
+  <!-- Holdings -->
+  <g id="xray-node-holdings" class="xray-node">
+    <rect x="38" y="65" width="162" height="75" rx="6" fill="#111827" stroke="rgba(255,255,255,0.20)" stroke-width="1" class="node-box"/>
+    <text x="119" y="88" fill="#f3f4f6" font-size="11.5" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Folios &amp; Schemes</text>
+    <text x="119" y="104" fill="#94a3b8" font-size="8.5" font-family="'Geist Mono', monospace" text-anchor="middle">Consolidated Ledgers</text>
+    <text x="119" y="122" fill="#64748b" font-size="7.5" font-family="'Geist Mono', monospace" text-anchor="middle">Multi-PAN Aggregation</text>
+  </g>
+
+  <!-- AMFI Classification -->
+  <g id="xray-node-amfi" class="xray-node">
+    <rect x="38" y="165" width="162" height="75" rx="6" fill="#111827" stroke="rgba(255,255,255,0.20)" stroke-width="1" class="node-box"/>
+    <text x="119" y="188" fill="#f3f4f6" font-size="11.5" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">AMFI Scheme Map</text>
+    <text x="119" y="204" fill="#94a3b8" font-size="8.5" font-family="'Geist Mono', monospace" text-anchor="middle">Statutory SEBI Labels</text>
+    <text x="119" y="222" fill="#64748b" font-size="7.5" font-family="'Geist Mono', monospace" text-anchor="middle">Equity / Debt / Hybrid</text>
+  </g>
+
+  <!-- Directional Equity -->
+  <g id="xray-node-equity" class="xray-node">
+    <rect x="254" y="55" width="222" height="55" rx="6" fill="#111827" stroke="rgba(52,211,153,0.35)" stroke-width="1" class="node-box"/>
+    <rect x="262" y="63" width="76" height="14" rx="2" fill="rgba(52,211,153,0.15)" stroke="rgba(52,211,153,0.40)" stroke-width="0.8"/>
+    <text x="300" y="73" fill="#34d399" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">DIRECTIONAL</text>
+    <text x="365" y="86" fill="#f3f4f6" font-size="11" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Directional Equity</text>
+    <text x="365" y="99" fill="#94a3b8" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle">Ex-Arbitrage Exposure (True Beta)</text>
+  </g>
+
+  <!-- Arbitrage (Segregated) -->
+  <g id="xray-node-arbitrage" class="xray-node">
+    <rect x="254" y="120" width="222" height="75" rx="6" fill="rgba(240,138,89,0.08)" stroke="#f08a59" stroke-width="1.6" class="node-box"/>
+    <rect x="262" y="128" width="98" height="14" rx="2" fill="rgba(240,138,89,0.20)" stroke="#f08a59" stroke-width="0.8"/>
+    <text x="311" y="138" fill="#f08a59" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">EX-ARB BOUNDARY</text>
+    <text x="365" y="157" fill="#ffffff" font-size="11.5" font-weight="700" font-family="'Geist', sans-serif" text-anchor="middle">Cash-Futures Arbitrage</text>
+    <text x="365" y="172" fill="#f08a59" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle">100% Futures Hedged u/s 112A</text>
+    <text x="365" y="185" fill="#34d399" font-size="7.5" font-family="'Geist Mono', monospace" text-anchor="middle">Isolated from directional X-Ray</text>
+  </g>
+
+  <!-- Debt & Cash -->
+  <g id="xray-node-debt" class="xray-node">
+    <rect x="254" y="205" width="222" height="50" rx="6" fill="#111827" stroke="rgba(255,255,255,0.20)" stroke-width="1" class="node-box"/>
+    <text x="365" y="225" fill="#f3f4f6" font-size="11" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Fixed Income &amp; Gold</text>
+    <text x="365" y="241" fill="#64748b" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle">Bonds · SGBs · Liquid Cash</text>
+  </g>
+
+  <!-- Sector Decomposition -->
+  <g id="xray-node-sectors" class="xray-node">
+    <rect x="530" y="55" width="215" height="65" rx="6" fill="#111827" stroke="rgba(255,255,255,0.20)" stroke-width="1" class="node-box"/>
+    <text x="637" y="78" fill="#f3f4f6" font-size="11" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Sector Decomposition</text>
+    <text x="637" y="93" fill="#94a3b8" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle">Financials · Tech · Industrials</text>
+    <text x="637" y="107" fill="#64748b" font-size="7.5" font-family="'Geist Mono', monospace" text-anchor="middle">Normalized Sector Taxonomy</text>
+  </g>
+
+  <!-- Stock Weights -->
+  <g id="xray-node-stocks" class="xray-node">
+    <rect x="765" y="55" width="215" height="65" rx="6" fill="#111827" stroke="rgba(52,211,153,0.30)" stroke-width="1" class="node-box"/>
+    <text x="872" y="78" fill="#f3f4f6" font-size="11" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Stock Look-Through</text>
+    <text x="872" y="93" fill="#34d399" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle">Hare-Niemeyer Normalizer</text>
+    <text x="872" y="107" fill="#64748b" font-size="7.5" font-family="'Geist Mono', monospace" text-anchor="middle">Sum = 10,000 bps exact</text>
+  </g>
+
+  <!-- Pairwise Overlap -->
+  <g id="xray-node-overlap" class="xray-node">
+    <rect x="530" y="135" width="450" height="115" rx="6" fill="#111827" stroke="rgba(99,102,241,0.35)" stroke-width="1" class="node-box"/>
+    <rect x="538" y="143" width="94" height="14" rx="2" fill="rgba(99,102,241,0.15)" stroke="rgba(99,102,241,0.40)" stroke-width="0.8"/>
+    <text x="585" y="153" fill="#818cf8" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">OVERLAP MATRIX</text>
+    <text x="755" y="172" fill="#f3f4f6" font-size="11.5" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Pairwise Fund Overlap: &sum; min(wA(c), wB(c))</text>
+    <text x="755" y="190" fill="#94a3b8" font-size="8.5" font-family="'Geist Mono', monospace" text-anchor="middle">Direct Stock Stripping: LTD, LIMITED, CORP, INC, PVT normalized</text>
+    <text x="755" y="208" fill="#cbd5e1" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle">TER Drag Analysis: Direct vs Regular Expense Ratio Alpha Leakage</text>
+    <rect x="548" y="222" width="414" height="20" rx="3" fill="#0a0e17" stroke="rgba(255,255,255,0.08)" stroke-width="0.6"/>
+    <text x="755" y="235" fill="#34d399" font-size="7.5" font-family="'Geist Mono', monospace" text-anchor="middle">Zero Phantom Concentration from Hedged Arbitrage</text>
+  </g>
+</svg>
         </div>
       </div>
 
@@ -1107,6 +1791,107 @@ assert!(lib_rs_content.contains("#![forbid(unsafe_code)]"));</div>
           </div>
           <span class="badge badge-mobile">Dual-Emulator Verified</span>
         </div>
+                <div class="diagram-container">
+<svg viewBox="0 0 1000 270" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="gesture-title gesture-desc">
+  <title id="gesture-title">Mobile 4-State Chart Gesture State Machine</title>
+  <desc id="gesture-desc">State machine governing mobile chart interactions, provisional probes, scroll locking, and pinch-to-zoom cooldown debouncing.</desc>
+  <defs>
+    <pattern id="dd-dots" width="22" height="22" patternUnits="userSpaceOnUse">
+      <circle cx="1" cy="1" r="0.9" fill="rgba(255,255,255,0.08)"/>
+    </pattern>
+    <marker id="dd-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#94a3b8"/></marker>
+    <marker id="dd-arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#f08a59"/></marker>
+    <marker id="dd-arrow-purple" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#c084fc"/></marker>
+  </defs>
+
+  <rect width="100%" height="100%" fill="#0a0e17"/>
+  <rect width="100%" height="100%" fill="url(#dd-dots)" opacity="0.6"/>
+
+  <!-- CONNECTORS -->
+  <!-- IDLE -> PROVISIONAL -->
+  <line x1="180" y1="135" x2="245" y2="135" stroke="#94a3b8" stroke-width="1.2" marker-end="url(#dd-arrow)"/>
+  <!-- PROVISIONAL -> SCRUBBING -->
+  <path d="M 425,120 H 452 Q 460,120 460,112 V 75 Q 460,67 468,67 H 495" fill="none" stroke="#739fdf" stroke-width="1.2" marker-end="url(#dd-arrow)"/>
+  <!-- PROVISIONAL -> PINCHING -->
+  <path d="M 425,150 H 452 Q 460,150 460,158 V 195 Q 460,203 468,203 H 495" fill="none" stroke="#c084fc" stroke-width="1.2" marker-end="url(#dd-arrow-purple)"/>
+  <!-- SCRUBBING -> IDLE (return) -->
+  <path d="M 590,30 V 20 Q 590,12 582,12 H 118 Q 110,12 110,20 V 95" fill="none" stroke="#94a3b8" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#dd-arrow)"/>
+  <!-- PINCHING -> COOLDOWN -->
+  <path d="M 685,202 H 717 Q 725,202 725,194 V 143 Q 725,135 733,135 H 760" fill="none" stroke="#f08a59" stroke-width="1.2" marker-end="url(#dd-arrow-accent)"/>
+  <!-- COOLDOWN -> IDLE (return) -->
+  <path d="M 850,175 V 250 Q 850,258 842,258 H 118 Q 110,258 110,250 V 175" fill="none" stroke="#94a3b8" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#dd-arrow)"/>
+
+  <!-- LABELS -->
+  <rect x="187" y="123" width="52" height="12" rx="2" fill="#0a0e17"/>
+  <text x="213" y="132" fill="#94a3b8" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">1ST TOUCH</text>
+
+  <rect x="424" y="86" width="68" height="12" rx="2" fill="#0a0e17"/>
+  <text x="458" y="95" fill="#739fdf" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">FINGER MOVES</text>
+
+  <rect x="426" y="170" width="64" height="12" rx="2" fill="#0a0e17"/>
+  <text x="458" y="179" fill="#c084fc" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">2ND FINGER</text>
+
+  <rect x="316" y="6" width="76" height="12" rx="2" fill="#0a0e17"/>
+  <text x="354" y="15" fill="#94a3b8" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">TOUCH RELEASE</text>
+
+  <rect x="696" y="160" width="56" height="12" rx="2" fill="#0a0e17"/>
+  <text x="724" y="169" fill="#f08a59" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">PINCH END</text>
+
+  <rect x="435" y="252" width="80" height="12" rx="2" fill="#0a0e17"/>
+  <text x="475" y="261" fill="#94a3b8" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">150MS TIMEOUT</text>
+
+  <!-- NODES -->
+  <!-- IDLE -->
+  <g id="gesture-node-idle" class="gesture-node">
+    <rect x="40" y="95" width="140" height="80" rx="6" fill="#111827" stroke="rgba(255,255,255,0.20)" stroke-width="1" class="node-box"/>
+    <rect x="48" y="103" width="52" height="14" rx="2" fill="rgba(255,255,255,0.06)" stroke="rgba(255,255,255,0.20)" stroke-width="0.8"/>
+    <text x="74" y="113" fill="#94a3b8" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">STATE 0</text>
+    <text x="110" y="138" fill="#f3f4f6" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">IDLE</text>
+    <text x="110" y="156" fill="#64748b" font-size="8.5" font-family="'Geist Mono', monospace" text-anchor="middle">Touch listener active</text>
+  </g>
+
+  <!-- PROVISIONAL_PROBE -->
+  <g id="gesture-node-probe" class="gesture-node">
+    <rect x="245" y="95" width="180" height="80" rx="6" fill="#111827" stroke="rgba(99,102,241,0.40)" stroke-width="1" class="node-box"/>
+    <rect x="253" y="103" width="52" height="14" rx="2" fill="rgba(99,102,241,0.15)" stroke="rgba(99,102,241,0.40)" stroke-width="0.8"/>
+    <text x="279" y="113" fill="#818cf8" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">STATE 1</text>
+    <text x="335" y="136" fill="#f3f4f6" font-size="11.5" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">PROVISIONAL_PROBE</text>
+    <text x="335" y="152" fill="#818cf8" font-size="8.5" font-family="'Geist Mono', monospace" text-anchor="middle">provisionalProbe = true</text>
+    <text x="335" y="165" fill="#64748b" font-size="7.5" font-family="'Geist Mono', monospace" text-anchor="middle">Multi-touch disambiguation</text>
+  </g>
+
+  <!-- SCRUBBING -->
+  <g id="gesture-node-scrub" class="gesture-node">
+    <rect x="495" y="30" width="190" height="75" rx="6" fill="#111827" stroke="rgba(59,130,246,0.40)" stroke-width="1" class="node-box"/>
+    <rect x="503" y="38" width="58" height="14" rx="2" fill="rgba(59,130,246,0.15)" stroke="rgba(59,130,246,0.40)" stroke-width="0.8"/>
+    <text x="532" y="48" fill="#38bdf8" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">STATE 2A</text>
+    <text x="590" y="68" fill="#f3f4f6" font-size="11.5" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">SCRUBBING</text>
+    <text x="590" y="84" fill="#38bdf8" font-size="8.5" font-family="'Geist Mono', monospace" text-anchor="middle">scrollEnabled={false}</text>
+    <text x="590" y="96" fill="#64748b" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle">Parent ScrollView locked</text>
+  </g>
+
+  <!-- PINCHING -->
+  <g id="gesture-node-pinch" class="gesture-node">
+    <rect x="495" y="165" width="190" height="75" rx="6" fill="#111827" stroke="rgba(168,85,247,0.40)" stroke-width="1" class="node-box"/>
+    <rect x="503" y="173" width="58" height="14" rx="2" fill="rgba(168,85,247,0.15)" stroke="rgba(168,85,247,0.40)" stroke-width="0.8"/>
+    <text x="532" y="183" fill="#c084fc" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">STATE 2B</text>
+    <text x="590" y="203" fill="#f3f4f6" font-size="11.5" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">PINCHING (ZOOM)</text>
+    <text x="590" y="219" fill="#c084fc" font-size="8.5" font-family="'Geist Mono', monospace" text-anchor="middle">MIN_WINDOW_MS = 7d</text>
+    <text x="590" y="231" fill="#64748b" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle">Bracketing neighbor points</text>
+  </g>
+
+  <!-- COOLDOWN -->
+  <g id="gesture-node-cooldown" class="gesture-node">
+    <rect x="760" y="95" width="180" height="80" rx="6" fill="#111827" stroke="rgba(240,138,89,0.40)" stroke-width="1" class="node-box"/>
+    <rect x="768" y="103" width="52" height="14" rx="2" fill="rgba(240,138,89,0.15)" stroke="rgba(240,138,89,0.40)" stroke-width="0.8"/>
+    <text x="794" y="113" fill="#f08a59" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">STATE 3</text>
+    <text x="850" y="136" fill="#f3f4f6" font-size="11.5" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">COOLDOWN</text>
+    <text x="850" y="152" fill="#f08a59" font-size="8.5" font-family="'Geist Mono', monospace" text-anchor="middle">150ms Debounce Timer</text>
+    <text x="850" y="165" fill="#64748b" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle">Suppresses trailing finger jumps</text>
+  </g>
+</svg>
+        </div>
+
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
           <div class="p-3 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-color)]">
             <div class="font-bold text-indigo-400">1. Provisional Probe</div>
@@ -1264,6 +2049,139 @@ assert!(lib_rs_content.contains("#![forbid(unsafe_code)]"));</div>
       <!-- COVERAGE GATES TABLE -->
       <div class="glass-card p-6 space-y-4">
         <h3 class="text-base font-bold text-[var(--text-main)]">12-Stage Hermetic Verification &amp; Blocking Coverage Gates</h3>
+                <div class="diagram-container">
+<svg viewBox="0 0 1020 180" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="ci-diag-title ci-diag-desc">
+  <title id="ci-diag-title">12-Stage Hermetic Verification Pipeline</title>
+  <desc id="ci-diag-desc">Twelve stage mandatory verification sequence from static privacy guardrails to diff coverage verification.</desc>
+  <defs>
+    <pattern id="dd-dots" width="22" height="22" patternUnits="userSpaceOnUse">
+      <circle cx="1" cy="1" r="0.9" fill="rgba(255,255,255,0.08)"/>
+    </pattern>
+    <marker id="dd-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#94a3b8"/></marker>
+    <marker id="dd-arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#f08a59"/></marker>
+    <marker id="dd-arrow-left" markerWidth="8" markerHeight="6" refX="1" refY="3" orient="auto"><polygon points="8 0, 0 3, 8 6" fill="#94a3b8"/></marker>
+  </defs>
+
+  <rect width="100%" height="100%" fill="#0a0e17"/>
+  <rect width="100%" height="100%" fill="url(#dd-dots)" opacity="0.6"/>
+
+  <!-- CONNECTORS (Row 1 Left to Right) -->
+  <line x1="165" y1="47" x2="185" y2="47" stroke="#94a3b8" stroke-width="1.2" marker-end="url(#dd-arrow)"/>
+  <line x1="330" y1="47" x2="350" y2="47" stroke="#94a3b8" stroke-width="1.2" marker-end="url(#dd-arrow)"/>
+  <line x1="495" y1="47" x2="515" y2="47" stroke="#94a3b8" stroke-width="1.2" marker-end="url(#dd-arrow)"/>
+  <line x1="660" y1="47" x2="680" y2="47" stroke="#94a3b8" stroke-width="1.2" marker-end="url(#dd-arrow)"/>
+  <line x1="825" y1="47" x2="845" y2="47" stroke="#94a3b8" stroke-width="1.2" marker-end="url(#dd-arrow)"/>
+
+  <!-- Row 1 to Row 2 turn -->
+  <line x1="922" y1="75" x2="922" y2="105" stroke="#94a3b8" stroke-width="1.2" marker-end="url(#dd-arrow)"/>
+
+  <!-- CONNECTORS (Row 2 Right to Left) -->
+  <line x1="845" y1="132" x2="825" y2="132" stroke="#94a3b8" stroke-width="1.2" marker-end="url(#dd-arrow-left)"/>
+  <line x1="680" y1="132" x2="660" y2="132" stroke="#94a3b8" stroke-width="1.2" marker-end="url(#dd-arrow-left)"/>
+  <line x1="515" y1="132" x2="495" y2="132" stroke="#94a3b8" stroke-width="1.2" marker-end="url(#dd-arrow-left)"/>
+  <line x1="350" y1="132" x2="330" y2="132" stroke="#94a3b8" stroke-width="1.2" marker-end="url(#dd-arrow-left)"/>
+  <line x1="185" y1="132" x2="165" y2="132" stroke="#f08a59" stroke-width="1.3" marker-end="url(#dd-arrow-left)"/>
+
+  <!-- NODES ROW 1 -->
+  <!-- Stage 0 -->
+  <g class="step-node">
+    <rect x="20" y="20" width="145" height="55" rx="6" fill="#111827" stroke="rgba(255,255,255,0.20)" stroke-width="1" class="node-box"/>
+    <text x="32" y="38" fill="#38bdf8" font-size="8" font-weight="700" font-family="'Geist Mono', monospace">STAGE 0</text>
+    <text x="92" y="52" fill="#f3f4f6" font-size="10.5" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Privacy &amp; VBL</text>
+    <text x="92" y="65" fill="#64748b" font-size="7.5" font-family="'Geist Mono', monospace" text-anchor="middle">Anti-PII · Zero-Math</text>
+  </g>
+
+  <!-- Stage 1 -->
+  <g class="step-node">
+    <rect x="185" y="20" width="145" height="55" rx="6" fill="#111827" stroke="rgba(255,255,255,0.20)" stroke-width="1" class="node-box"/>
+    <text x="197" y="38" fill="#94a3b8" font-size="8" font-weight="700" font-family="'Geist Mono', monospace">STAGE 1</text>
+    <text x="257" y="52" fill="#f3f4f6" font-size="10.5" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">cargo fmt</text>
+    <text x="257" y="65" fill="#64748b" font-size="7.5" font-family="'Geist Mono', monospace" text-anchor="middle">Formatting Strictness</text>
+  </g>
+
+  <!-- Stage 2 -->
+  <g class="step-node">
+    <rect x="350" y="20" width="145" height="55" rx="6" fill="#111827" stroke="rgba(255,255,255,0.20)" stroke-width="1" class="node-box"/>
+    <text x="362" y="38" fill="#94a3b8" font-size="8" font-weight="700" font-family="'Geist Mono', monospace">STAGE 2</text>
+    <text x="422" y="52" fill="#f3f4f6" font-size="10.5" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">cargo check</text>
+    <text x="422" y="65" fill="#64748b" font-size="7.5" font-family="'Geist Mono', monospace" text-anchor="middle">Workspace Types</text>
+  </g>
+
+  <!-- Stage 3 -->
+  <g class="step-node">
+    <rect x="515" y="20" width="145" height="55" rx="6" fill="#111827" stroke="rgba(255,255,255,0.20)" stroke-width="1" class="node-box"/>
+    <text x="527" y="38" fill="#94a3b8" font-size="8" font-weight="700" font-family="'Geist Mono', monospace">STAGE 3</text>
+    <text x="587" y="52" fill="#f3f4f6" font-size="10.5" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">cargo clippy</text>
+    <text x="587" y="65" fill="#64748b" font-size="7.5" font-family="'Geist Mono', monospace" text-anchor="middle">-D warnings</text>
+  </g>
+
+  <!-- Stage 4 -->
+  <g class="step-node">
+    <rect x="680" y="20" width="145" height="55" rx="6" fill="#111827" stroke="rgba(255,255,255,0.20)" stroke-width="1" class="node-box"/>
+    <text x="692" y="38" fill="#94a3b8" font-size="8" font-weight="700" font-family="'Geist Mono', monospace">STAGE 4</text>
+    <text x="752" y="52" fill="#f3f4f6" font-size="10.5" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">cargo doc</text>
+    <text x="752" y="65" fill="#64748b" font-size="7.5" font-family="'Geist Mono', monospace" text-anchor="middle">Documentation Rigor</text>
+  </g>
+
+  <!-- Stage 5 -->
+  <g class="step-node">
+    <rect x="845" y="20" width="155" height="55" rx="6" fill="#111827" stroke="rgba(240,138,89,0.35)" stroke-width="1" class="node-box"/>
+    <text x="857" y="38" fill="#f08a59" font-size="8" font-weight="700" font-family="'Geist Mono', monospace">STAGE 5</text>
+    <text x="922" y="52" fill="#f3f4f6" font-size="10.5" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">cargo test</text>
+    <text x="922" y="65" fill="#34d399" font-size="7.5" font-family="'Geist Mono', monospace" text-anchor="middle">Core &ge;93% Coverage</text>
+  </g>
+
+  <!-- NODES ROW 2 (Right to Left) -->
+  <!-- Stage 6 -->
+  <g class="step-node">
+    <rect x="845" y="105" width="155" height="55" rx="6" fill="#111827" stroke="rgba(255,255,255,0.20)" stroke-width="1" class="node-box"/>
+    <text x="857" y="123" fill="#94a3b8" font-size="8" font-weight="700" font-family="'Geist Mono', monospace">STAGE 6</text>
+    <text x="922" y="137" fill="#f3f4f6" font-size="10.5" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">cargo deny</text>
+    <text x="922" y="150" fill="#64748b" font-size="7.5" font-family="'Geist Mono', monospace" text-anchor="middle">Licenses &amp; Advisories</text>
+  </g>
+
+  <!-- Stage 7 -->
+  <g class="step-node">
+    <rect x="680" y="105" width="145" height="55" rx="6" fill="#111827" stroke="rgba(255,255,255,0.20)" stroke-width="1" class="node-box"/>
+    <text x="692" y="123" fill="#94a3b8" font-size="8" font-weight="700" font-family="'Geist Mono', monospace">STAGE 7</text>
+    <text x="752" y="137" fill="#f3f4f6" font-size="10.5" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">ts-rs codegen</text>
+    <text x="752" y="150" fill="#64748b" font-size="7.5" font-family="'Geist Mono', monospace" text-anchor="middle">Zero Contract Drift</text>
+  </g>
+
+  <!-- Stage 8 -->
+  <g class="step-node">
+    <rect x="515" y="105" width="145" height="55" rx="6" fill="#111827" stroke="rgba(52,211,153,0.30)" stroke-width="1" class="node-box"/>
+    <text x="527" y="123" fill="#34d399" font-size="8" font-weight="700" font-family="'Geist Mono', monospace">STAGE 8</text>
+    <text x="587" y="137" fill="#f3f4f6" font-size="10.5" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">portfolio-parity</text>
+    <text x="587" y="150" fill="#34d399" font-size="7.5" font-family="'Geist Mono', monospace" text-anchor="middle">Rust vs TS Parity</text>
+  </g>
+
+  <!-- Stage 9 -->
+  <g class="step-node">
+    <rect x="350" y="105" width="145" height="55" rx="6" fill="#111827" stroke="rgba(59,130,246,0.30)" stroke-width="1" class="node-box"/>
+    <text x="362" y="123" fill="#38bdf8" font-size="8" font-weight="700" font-family="'Geist Mono', monospace">STAGE 9</text>
+    <text x="422" y="137" fill="#f3f4f6" font-size="10.5" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Web Verify &amp; Unit</text>
+    <text x="422" y="150" fill="#64748b" font-size="7.5" font-family="'Geist Mono', monospace" text-anchor="middle">Lines &ge;89% · Knip</text>
+  </g>
+
+  <!-- Stage 10 -->
+  <g class="step-node">
+    <rect x="185" y="105" width="145" height="55" rx="6" fill="#111827" stroke="rgba(168,85,247,0.30)" stroke-width="1" class="node-box"/>
+    <text x="197" y="123" fill="#c084fc" font-size="8" font-weight="700" font-family="'Geist Mono', monospace">STAGE 10</text>
+    <text x="257" y="137" fill="#f3f4f6" font-size="10.5" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Mobile Verify</text>
+    <text x="257" y="150" fill="#64748b" font-size="7.5" font-family="'Geist Mono', monospace" text-anchor="middle">Lines &ge;89% · Maestro</text>
+  </g>
+
+  <!-- Stage 11 (Terminal Gate) -->
+  <g class="step-node">
+    <rect x="20" y="105" width="145" height="55" rx="6" fill="rgba(240,138,89,0.12)" stroke="#f08a59" stroke-width="1.8" class="node-box"/>
+    <text x="32" y="123" fill="#f08a59" font-size="8" font-weight="700" font-family="'Geist Mono', monospace">STAGE 11</text>
+    <text x="92" y="137" fill="#ffffff" font-size="10.5" font-weight="700" font-family="'Geist', sans-serif" text-anchor="middle">Diff Coverage</text>
+    <text x="92" y="150" fill="#f08a59" font-size="7.5" font-weight="600" font-family="'Geist Mono', monospace" text-anchor="middle">&ge; 85% On PR Diff</text>
+  </g>
+</svg>
+        </div>
+
         <div class="overflow-x-auto">
           <table class="w-full text-xs text-left border-collapse">
             <thead>
@@ -1766,6 +2684,10 @@ pub async fn init_schema(pool: &PgPool) -> Result<(), sqlx::Error> {
       const activeNode = document.getElementById('node-' + compId);
       if (activeNode) activeNode.classList.add('selected');
 
+      document.querySelectorAll('.dd-arch-node').forEach(n => n.classList.remove('selected'));
+      const activeSvgNode = document.getElementById('svg-node-' + compId);
+      if (activeSvgNode) activeSvgNode.classList.add('selected');
+
       document.getElementById('inspect-badge').textContent = data.badge;
       document.getElementById('inspect-badge').className = 'badge ' + data.badgeClass;
       document.getElementById('inspect-title').textContent = data.title;
@@ -1909,9 +2831,25 @@ pub async fn init_schema(pool: &PgPool) -> Result<(), sqlx::Error> {
         consoleBox.appendChild(div);
       });
 
+      for (let i = 1; i <= 7; i++) {
+        const node = document.getElementById('pipe-node-' + i);
+        if (node) {
+          node.classList.toggle('active', i === index + 1);
+          const circle = node.querySelector('.step-circle');
+          const text = node.querySelector('.step-text');
+          if (circle) circle.setAttribute('fill', i === index + 1 ? 'var(--dd-accent)' : 'var(--dd-paper-2)');
+          if (text) text.setAttribute('fill', i === index + 1 ? '#ffffff' : 'var(--dd-muted)');
+        }
+      }
+
       document.getElementById('prevStepBtn').disabled = (index === 0);
       document.getElementById('nextStepBtn').disabled = (index === ingestSteps.length - 1);
     }
+
+    window.setIngestStep = function(num) {
+      currentIngestStep = num - 1;
+      renderIngestStep(currentIngestStep);
+    };
 
     function nextIngestStep() {
       if (currentIngestStep < ingestSteps.length - 1) renderIngestStep(currentIngestStep + 1);
