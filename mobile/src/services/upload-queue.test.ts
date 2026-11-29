@@ -830,5 +830,82 @@ describe('upload-queue service & CAS upload workflow', () => {
         text: 'Synced 1 statement(s) successfully!',
       });
     });
+
+    it('runOutboxSync surfaces server error details when upload is rejected', async () => {
+      await saveStoredCredentials('https://api.test.org', 'token-test', {
+        id: 'u2',
+        email: 'u2@example.com',
+      });
+      await enqueueCasUpload({ filePath: '/bad.pdf', fileName: 'bad.pdf' }, db);
+
+      mockFetch.mockResolvedValueOnce({ status: 200 }); // health
+      mockFetch.mockResolvedValueOnce({
+        status: 400,
+        ok: false,
+        text: async () => JSON.stringify({ message: 'Invalid PDF header' }),
+      });
+
+      const onStatus = vi.fn();
+      await runOutboxSync(onStatus);
+      expect(onStatus).toHaveBeenCalledWith({
+        type: 'error',
+        text: 'Sync failed for 1 item(s). Upload rejected with HTTP 400: Invalid PDF header',
+      });
+    });
+
+    it('uses XMLHttpRequest in React Native environment for multipart file uploads', async () => {
+      const originalNavigator = globalThis.navigator;
+      const originalXhr = globalThis.XMLHttpRequest;
+
+      const sentForms: unknown[] = [];
+      class MockXmlHttpRequest {
+        status = 202;
+        responseText = JSON.stringify({ jobId: 'xhr-job-1' });
+        onload: (() => void) | null = null;
+        onerror: (() => void) | null = null;
+        ontimeout: (() => void) | null = null;
+        open = vi.fn();
+        setRequestHeader = vi.fn();
+        send = vi.fn((body: unknown) => {
+          sentForms.push(body);
+          this.onload?.();
+        });
+      }
+
+      Object.defineProperty(globalThis, 'navigator', {
+        value: { product: 'ReactNative' },
+        configurable: true,
+      });
+      Object.defineProperty(globalThis, 'XMLHttpRequest', {
+        value: MockXmlHttpRequest,
+        configurable: true,
+      });
+
+      try {
+        await enqueueCasUpload({ filePath: 'file:///device/cas.pdf', fileName: 'cas.pdf' }, db);
+        mockFetch.mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({ status: 'COMPLETED' }),
+        });
+
+        const res = await flushUploadQueue('https://api.test.org', 'token-test', {
+          db,
+          pollIntervalMs: 0,
+        });
+
+        expect(res.succeeded).toBe(1);
+        expect(res.failed).toBe(0);
+        expect(sentForms).toHaveLength(1);
+      } finally {
+        Object.defineProperty(globalThis, 'navigator', {
+          value: originalNavigator,
+          configurable: true,
+        });
+        Object.defineProperty(globalThis, 'XMLHttpRequest', {
+          value: originalXhr,
+          configurable: true,
+        });
+      }
+    });
   });
 });

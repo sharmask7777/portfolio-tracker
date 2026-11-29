@@ -12,6 +12,7 @@ import {
 import type { SyncQueueItem, SyncQueueStatus } from '../db/schema';
 import { getStoredCredentials, normalizeServerUrl } from './auth-service';
 import { checkServerReachable } from './portfolio-service';
+import { postMultipartUpload, type UploadTransportResult } from './upload-transport';
 
 export type { SyncQueueItem, SyncQueueStatus };
 
@@ -87,7 +88,7 @@ async function executeUploadRequest(
   item: SyncQueueItem,
   auth: ServerUploadAuth,
   password: string,
-): Promise<{ status: number; ok: boolean; jobId?: string | undefined }> {
+): Promise<UploadTransportResult> {
   const formData = new FormData();
   formData.append('file', {
     uri: item.file_path,
@@ -104,21 +105,8 @@ async function executeUploadRequest(
     headers['Authorization'] = `Bearer ${auth.token}`;
   }
 
-  const endpoint = auth.endpoint ?? DEFAULT_UPLOAD_ENDPOINT;
-  const url = buildUploadUrl(auth.serverUrl, endpoint);
-  const res = await fetch(url, {
-    method: 'POST',
-    headers,
-    body: formData,
-  });
-
-  let jobId: string | undefined;
-  if (res.status === 202 && typeof res.json === 'function') {
-    const body = (await res.json().catch(() => null)) as { jobId?: string; job_id?: string } | null;
-    jobId = body?.jobId ?? body?.job_id;
-  }
-
-  return { status: res.status, ok: res.status >= 200 && res.status < 300, jobId };
+  const url = buildUploadUrl(auth.serverUrl, auth.endpoint ?? DEFAULT_UPLOAD_ENDPOINT);
+  return postMultipartUpload(url, headers, formData);
 }
 
 async function fetchPollStatus(
@@ -163,6 +151,10 @@ async function markCompleted(item: SyncQueueItem, db: SQLiteDatabase): Promise<I
   return { success: true };
 }
 
+function formatRejectionError(status: number, error?: string): string {
+  return error ? `Upload rejected with HTTP ${status}: ${error}` : `Upload rejected with HTTP ${status}`;
+}
+
 async function uploadSingleItem(
   item: SyncQueueItem,
   auth: ServerUploadAuth,
@@ -184,7 +176,10 @@ async function uploadSingleItem(
 
     const nextStatus = res.status >= 400 && res.status < 500 ? 'FAILED' : 'PENDING';
     await updateQueueStatus(db, item.id, { status: nextStatus, incrementRetry: true });
-    return { success: false, error: `Upload rejected with HTTP ${res.status}` };
+    return {
+      success: false,
+      error: formatRejectionError(res.status, res.error),
+    };
   } catch (err) {
     await updateQueueStatus(db, item.id, { status: 'PENDING', incrementRetry: true });
     const msg = err instanceof Error ? err.message : 'Upload network error';
