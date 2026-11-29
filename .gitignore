@@ -6,6 +6,10 @@ dist/
 *.log
 uploads/
 venv/
+*.pyc
+__pycache__/
+*.egg-info/
+.agents/
 *.json
 !package.json
 !package-lock.json
