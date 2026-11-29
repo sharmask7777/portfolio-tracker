@@ -114,8 +114,9 @@ export async function runOutboxSync(
     return;
   }
 
+  const detail = res.errors[0] ? ` ${res.errors[0]}` : '';
   onStatus({
     type: 'error',
-    text: `Sync failed for ${res.failed} item(s).`,
+    text: `Sync failed for ${res.failed} item(s).${detail}`,
   });
 }
