@@ -1701,3 +1701,61 @@ async fn test_cas_upload_succeeds_when_pan_in_folios_not_investor_info() {
         .expect("Managed profile for ABCDE1234F must be created");
     assert_eq!(profile.pan, "ABCDE1234F");
 }
+
+#[tokio::test]
+async fn test_cas_upload_succeeds_when_pan_only_in_schemes() {
+    let db = InMemoryDatabase::new();
+    let user = db.create_user("aarav.schemepan@example.com", "hashed_secret");
+    let job_id = Uuid::new_v4();
+
+    let mut temp_file = NamedTempFile::new().expect("Failed to create temp file");
+
+    let cas_json = r#"{
+        "investor_info": {
+            "name": "Aarav Sharma"
+        },
+        "folios": [
+            {
+                "folio": "91049704502",
+                "amc": "Axis Mutual Fund",
+                "schemes": [
+                    {
+                        "scheme": "Axis Focused Fund Direct Growth",
+                        "isin": "INF209K01165",
+                        "pan": "ABCDE1234F",
+                        "transactions": [
+                            {
+                                "date": "2024-01-15",
+                                "type": "PURCHASE",
+                                "units": 100.0,
+                                "amount": 5000.0,
+                                "nav": 50.0,
+                                "balance": 100.0
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    }"#;
+
+    temp_file
+        .write_all(cas_json.as_bytes())
+        .expect("write test cas json");
+    let temp_path = temp_file.path().to_path_buf();
+
+    db.create_upload_job(job_id, user.id, &temp_path.to_string_lossy());
+    let job_data =
+        ProcessPdfUploadJobData::new(user.id, temp_path.to_string_lossy().to_string(), job_id);
+
+    let res = process_pdf_job_with_pool(&job_data, &db, None).await;
+    assert!(
+        res.is_ok(),
+        "Upload must succeed by resolving investor PAN from schemes"
+    );
+
+    let profile = db
+        .find_profile_by_pan(user.id, "ABCDE1234F")
+        .expect("Managed profile for ABCDE1234F must be created");
+    assert_eq!(profile.pan, "ABCDE1234F");
+}

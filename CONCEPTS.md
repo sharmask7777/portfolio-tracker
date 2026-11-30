@@ -48,6 +48,12 @@ The process of stripping trailing whitespace, check digits, and delimiter format
 
 Under Canonical Folio Normalization, folio lookup queries and transaction external ID generation match base account numbers and collapse duplicate twin folios automatically on upload.
 
+### Hierarchical Investor PAN Resolution
+The multi-tier deterministic fallback order used during statement ingestion to discover an investor's tax identity without fabricating synthetic data.
+*Avoid: Default PAN injection, synthetic identity fallback*
+
+Because registrar statements from different agencies structure investor metadata inconsistently—often omitting tax identifiers from demographic header blocks and attaching them exclusively to individual folio or scheme records—ingestion searches top-level demographics first, then folios, and finally schemes before rejecting a statement.
+
 ### Total Order Invariant
 The mathematical property requiring comparison functions used in sorting algorithms to satisfy reflexivity, antisymmetry, and transitivity across all elements without forming cycles.
 *Avoid: Partial equality, conditional sorting*
@@ -62,13 +68,19 @@ The annualized internal rate of return calculated from an irregular schedule of 
 
 XIRR treats purchases as capital outflows and redemptions along with terminal valuation as capital inflows. Duplicate or misplaced redemption entries artificially magnify early capital inflows, causing root-finding solvers to converge on severely distorted return figures.
 
+### Purchasing Power SSoT Deflator
+The backend single-source-of-truth valuation adjustment that discounts nominal post-tax portfolio value by compound CPI inflation over a statutory 3-year horizon ($\text{deflator} = (1 + \text{CPI})^3$), isolating real purchasing power preservation without client-side calculations.
+*Avoid: Client inflation discount, arbitrary horizon deflation*
+
+Under Purchasing Power SSoT Deflator, `purchasing_power_value` and `purchasing_power_loss` are emitted directly by `backend-rs` within `DragDecompositionDto`, ensuring that web and mobile rendering layers adhere strictly to zero-business-logic boundaries.
+
 ## Mobile & Distributed Client Concepts
 
 ### Active Portfolio Scope
 The active viewing boundary determining whether portfolio metrics, valuation cards, and asset lists reflect the aggregated family corpus (`consolidated`) or are filtered strictly to a single tax-identity profile (`member`).
 *Avoid: Active profile, selected account*
 
-Under Active Portfolio Scope, selection state is managed uniformly across client platforms and persisted via platform-specific storage adapters. In consolidated scope, member PAN badges reflect percentage corpus contributions derived from backend PAN breakdowns; in member scope, positions and realized gain schedules isolate to the selected member.
+Under Active Portfolio Scope, selection state is managed uniformly across client platforms and persisted via platform-specific storage adapters. On mobile, tab navigators synchronize scope state immediately through a module-level subscriber store (`useSharedPortfolioScope`), ensuring instant cross-tab reactivity while persisting asynchronously to hardware keystores (`expo-secure-store`). In consolidated scope, member PAN badges reflect percentage corpus contributions derived from backend PAN breakdowns; in member scope, positions and realized gain schedules isolate to the selected member.
 
 ### Decoupled Daily Valuation
 A client-side evaluation pattern where a mobile or edge client recomputes asset valuations and day's returns directly from public financial feeds without requiring an active network connection to the self-hosted portfolio server.
