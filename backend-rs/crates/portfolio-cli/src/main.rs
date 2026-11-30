@@ -170,6 +170,13 @@ enum CasSubcommand {
         #[arg(long, help = "Path to CAS transactions JSON")]
         input: PathBuf,
     },
+    /// Parse and validate CAS statement file (PDF or JSON) with investor PAN resolution
+    Parse {
+        #[arg(long, help = "Path to CAS statement PDF or JSON")]
+        file: PathBuf,
+        #[arg(long, help = "Password for protected PDF")]
+        password: Option<String>,
+    },
 }
 
 #[derive(Subcommand, Debug)]
@@ -305,6 +312,9 @@ fn main() -> ExitCode {
                 cas::handle_cas_anonymize(&input, &output, json)
             }
             CasSubcommand::Validate { input } => cas::handle_cas_validate(&input, json),
+            CasSubcommand::Parse { file, password } => {
+                cas::handle_cas_parse(&file, password.as_deref(), json)
+            }
         },
         Commands::Mock { sub } => match sub {
             MockSubcommand::List => mock::handle_mock_list(json),

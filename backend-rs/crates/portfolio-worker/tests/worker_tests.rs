@@ -1636,3 +1636,68 @@ async fn test_cas_upload_idempotent_across_folio_format_perturbations() {
         "Total active units must equal 150.0 after incremental upload"
     );
 }
+
+#[tokio::test]
+async fn test_cas_upload_succeeds_when_pan_in_folios_not_investor_info() {
+    let db = InMemoryDatabase::new();
+    let user = db.create_user("aarav.pan@example.com", "hashed_secret");
+    let job_id = Uuid::new_v4();
+
+    let mut temp_file = NamedTempFile::new().expect("Failed to create temp file");
+
+    // Standard real-world statement (e.g. KFintech/CAMS) where investor_info only has name/email/address/mobile,
+    // and PAN is present on the folios:
+    let cas_json = r#"{
+        "investor_info": {
+            "name": "Aarav Sharma",
+            "email": "aarav.sharma@example.com",
+            "address": "123 Main St",
+            "mobile": "9876543210"
+        },
+        "folios": [
+            {
+                "folio": "91049704502",
+                "amc": "Axis Mutual Fund",
+                "PAN": "ABCDE1234F",
+                "schemes": [
+                    {
+                        "scheme": "Axis Focused Fund Direct Growth",
+                        "isin": "INF209K01165",
+                        "close": 100.0,
+                        "valuation": { "nav": 50.0, "cost": 5000.0 },
+                        "transactions": [
+                            {
+                                "date": "2024-01-15",
+                                "type": "PURCHASE",
+                                "units": 100.0,
+                                "amount": 5000.0,
+                                "nav": 50.0,
+                                "balance": 100.0
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    }"#;
+
+    temp_file
+        .write_all(cas_json.as_bytes())
+        .expect("write test cas json");
+    let temp_path = temp_file.path().to_path_buf();
+
+    db.create_upload_job(job_id, user.id, &temp_path.to_string_lossy());
+    let job_data =
+        ProcessPdfUploadJobData::new(user.id, temp_path.to_string_lossy().to_string(), job_id);
+
+    let res = process_pdf_job_with_pool(&job_data, &db, None).await;
+    assert!(
+        res.is_ok(),
+        "Upload must succeed by resolving investor PAN from folios"
+    );
+
+    let profile = db
+        .find_profile_by_pan(user.id, "ABCDE1234F")
+        .expect("Managed profile for ABCDE1234F must be created");
+    assert_eq!(profile.pan, "ABCDE1234F");
+}

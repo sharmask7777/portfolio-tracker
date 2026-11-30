@@ -138,6 +138,85 @@ fn test_cas_normalize_anonymize_validate() {
     fs::write(&invalid, r#"[{"units":"-5.0"}]"#).unwrap();
     assert_eq!(cas::handle_cas_validate(&invalid, true).unwrap(), 1);
 
+    // Test full CAS statement validation with PAN resolution
+    let full_statement = dir.join("full_statement.json");
+    fs::write(
+        &full_statement,
+        r#"{
+            "investor_info": { "name": "Aarav Sharma" },
+            "folios": [{
+                "folio": "12345",
+                "PAN": "ABCDE1234F",
+                "schemes": [{
+                    "scheme": "Parag Parikh Flexi Cap",
+                    "transactions": [{ "date": "2024-01-01", "type": "PURCHASE", "units": 10.0 }]
+                }]
+            }]
+        }"#,
+    )
+    .unwrap();
+    assert_eq!(cas::handle_cas_validate(&full_statement, true).unwrap(), 0);
+    assert_eq!(cas::handle_cas_validate(&full_statement, false).unwrap(), 0);
+
+    // Test handle_cas_parse on JSON
+    assert_eq!(
+        cas::handle_cas_parse(&full_statement, None, true).unwrap(),
+        0
+    );
+    assert_eq!(
+        cas::handle_cas_parse(&full_statement, None, false).unwrap(),
+        0
+    );
+
+    // Test handle_cas_validate and parse with investor_info PAN and file_type
+    let with_investor_pan = dir.join("investor_pan.json");
+    fs::write(
+        &with_investor_pan,
+        r#"{
+            "investor_info": { "name": "Aarav Sharma", "PAN": "ABCDE1234F" },
+            "file_type": "CAMS",
+            "folios": [{
+                "folio": "12345",
+                "schemes": [{
+                    "scheme": "Parag Parikh Flexi Cap",
+                    "transactions": [{ "date": "2024-01-01", "type": "PURCHASE", "units": 10.0 }]
+                }]
+            }]
+        }"#,
+    )
+    .unwrap();
+    assert_eq!(
+        cas::handle_cas_validate(&with_investor_pan, true).unwrap(),
+        0
+    );
+    assert_eq!(
+        cas::handle_cas_parse(&with_investor_pan, None, true).unwrap(),
+        0
+    );
+
+    // Test statement without any PAN (breached invariant)
+    let no_pan = dir.join("no_pan.json");
+    fs::write(
+        &no_pan,
+        r#"{
+            "investor_info": { "name": "Aarav Sharma" },
+            "folios": [{
+                "folio": "12345",
+                "schemes": [{
+                    "scheme": "Parag Parikh Flexi Cap",
+                    "transactions": [{ "date": "2024-01-01", "type": "PURCHASE", "units": 10.0 }]
+                }]
+            }]
+        }"#,
+    )
+    .unwrap();
+    assert_eq!(cas::handle_cas_validate(&no_pan, true).unwrap(), 1);
+
+    // Test handle_cas_parse on dummy non-JSON file (triggers python branch error handling)
+    let dummy_pdf = dir.join("dummy.pdf");
+    fs::write(&dummy_pdf, b"not a real pdf").unwrap();
+    assert!(cas::handle_cas_parse(&dummy_pdf, Some("pwd"), false).is_err());
+
     let _ = fs::remove_dir_all(&dir);
 }
 

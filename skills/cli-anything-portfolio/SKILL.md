@@ -22,8 +22,10 @@ cli-anything-portfolio --json tax compute --golden-vector gf_01_sale_gt_fmv_gt_c
 # 3. High-Precision XIRR Root-Finding
 cli-anything-portfolio --json calc xirr --flows '[{"date": "2023-01-01", "amount": "-100000"}, {"date": "2024-01-01", "amount": "115000"}]'
 
-# 4. CAS Statement Normalization
+# 4. CAS Statement Normalization & Invariant Validation
 cli-anything-portfolio --json cas normalize --desc "SIP REVERSAL - NIPPON INDIA SMALL CAP"
+cli-anything-portfolio --json cas parse --file /path/to/statement.pdf --password "secret"
+cli-anything-portfolio --json cas validate --input statement.json
 
 # 5. Inspect 10 Synthetic Mock Portfolios
 cli-anything-portfolio --json mock list

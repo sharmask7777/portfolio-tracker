@@ -423,6 +423,11 @@ async fn process_cas_file_internal(
         .map_err(|e| WorkerError::ParseError(format!("Failed to parse CAS statement JSON: {e}")))?;
 
     // Determine default investor PAN (must be present; never fabricate a synthetic PAN)
+    // Resolution order:
+    // 1. investor_info.pan or investor_info.PAN
+    // 2. investor.pan or investor.PAN
+    // 3. First non-empty PAN found across statement folios (pan or PAN)
+    // 4. First non-empty PAN found across statement schemes (pan or PAN)
     let investor_pan = statement
         .investor_info
         .as_ref()
@@ -432,6 +437,26 @@ async fn process_cas_file_internal(
                 .investor
                 .as_ref()
                 .and_then(|i| i.pan.as_deref().or(i.pan_upper.as_deref()))
+        })
+        .or_else(|| {
+            statement.folios.iter().find_map(|f| {
+                f.pan
+                    .as_deref()
+                    .or(f.pan_upper.as_deref())
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+            })
+        })
+        .or_else(|| {
+            statement.folios.iter().find_map(|f| {
+                f.schemes.iter().find_map(|s| {
+                    s.pan
+                        .as_deref()
+                        .or(s.pan_upper.as_deref())
+                        .map(str::trim)
+                        .filter(|p| !p.is_empty())
+                })
+            })
         })
         .map(str::trim)
         .filter(|s| !s.is_empty())

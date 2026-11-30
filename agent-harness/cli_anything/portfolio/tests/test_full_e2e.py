@@ -118,3 +118,36 @@ class TestCLISubprocess:
         finally:
             if os.path.exists(session_file):
                 os.remove(session_file)
+
+    def test_e2e_cas_validate_statement_pan(self):
+        """E2E test verifying cas validate on structured statement JSON with folio-level PAN."""
+        with tempfile.NamedTemporaryFile("w+", suffix=".json", delete=False) as f:
+            cas_data = {
+                "investor_info": {"name": "Aarav Sharma"},
+                "folios": [
+                    {
+                        "folio": "987654",
+                        "PAN": "ABCDE1234F",
+                        "schemes": [
+                            {
+                                "scheme": "Parag Parikh Flexi Cap",
+                                "transactions": [
+                                    {"date": "2024-01-01", "type": "PURCHASE", "units": 50.0}
+                                ]
+                            }
+                        ]
+                    }
+                ]
+            }
+            json.dump(cas_data, f)
+            temp_path = f.name
+
+        try:
+            proc = self._run_cli(["--json", "cas", "validate", "--input", temp_path])
+            assert proc.returncode == 0
+            res = json.loads(proc.stdout)
+            assert res["status"] == "VALID_TRANSACTION_STREAM"
+            assert res["total_transactions"] == 1
+        finally:
+            if os.path.exists(temp_path):
+                os.remove(temp_path)
