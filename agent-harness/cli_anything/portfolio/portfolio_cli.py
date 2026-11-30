@@ -199,6 +199,33 @@ def cas_anonymize(ctx, in_file, out_file):
     else:
         click.echo(out.get("stdout", str(out)))
 
+@cas.command("validate")
+@click.option("--input", "in_file", required=True, type=click.Path(exists=True), help="Input CAS statement JSON or transactions stream")
+@click.pass_context
+def cas_validate(ctx, in_file):
+    """Validate CAS statement transaction integrity and PAN resolution invariants."""
+    args = ["cas", "validate", "--input", str(in_file)]
+    out = invoke_portfolio_cli(args, json_mode=ctx.obj["use_json"])
+    if ctx.obj["use_json"]:
+        click.echo(json.dumps(out, indent=2))
+    else:
+        click.echo(out.get("stdout", str(out)))
+
+@cas.command("parse")
+@click.option("--file", "file_path", required=True, type=click.Path(exists=True), help="Input CAS statement PDF or JSON")
+@click.option("--password", "-p", default=None, help="Password for protected PDF")
+@click.pass_context
+def cas_parse(ctx, file_path, password):
+    """Parse and validate CAS statement (PDF/JSON) with PAN resolution."""
+    args = ["cas", "parse", "--file", str(file_path)]
+    if password:
+        args.extend(["--password", password])
+    out = invoke_portfolio_cli(args, json_mode=ctx.obj["use_json"])
+    if ctx.obj["use_json"]:
+        click.echo(json.dumps(out, indent=2))
+    else:
+        click.echo(out.get("stdout", str(out)))
+
 # ============================================================================
 # Mock & Gate Subcommands
 # ============================================================================

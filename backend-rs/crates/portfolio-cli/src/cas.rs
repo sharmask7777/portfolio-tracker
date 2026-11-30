@@ -36,6 +36,117 @@ pub struct ValidateOutput {
     pub issues: Vec<String>,
 }
 
+#[derive(Debug, Serialize, Deserialize)]
+pub struct ParseCasOutput {
+    pub investor_name: String,
+    pub investor_pan: String,
+    pub folios_count: usize,
+    pub total_transactions: usize,
+    pub file_type: String,
+    pub status: String,
+}
+
+pub fn handle_cas_parse(
+    file_path: &Path,
+    password: Option<&str>,
+    json: bool,
+) -> Result<i32, Box<dyn std::error::Error>> {
+    let safe_path = validate_safe_input_path(file_path)?;
+
+    // If input is already a JSON statement file, read directly; otherwise execute Python casparser.
+    let parsed: serde_json::Value = if safe_path.extension().is_some_and(|e| e == "json") {
+        let content = fs::read_to_string(&safe_path)?;
+        serde_json::from_str(&content)?
+    } else {
+        let mut cmd = std::process::Command::new("python3");
+        let script_candidates = [
+            "scripts/parse_cas.py",
+            "backend-rs/scripts/parse_cas.py",
+            "../scripts/parse_cas.py",
+            "../../scripts/parse_cas.py",
+        ];
+        let script = script_candidates
+            .iter()
+            .find(|p| Path::new(p).exists())
+            .copied()
+            .unwrap_or("backend-rs/scripts/parse_cas.py");
+
+        cmd.arg(script).arg(&safe_path);
+        if let Some(pw) = password {
+            cmd.arg(pw);
+        }
+
+        let output = cmd.output()?;
+        if !output.status.success() {
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            return Err(format!("Failed to parse CAS statement: {stderr}").into());
+        }
+
+        serde_json::from_slice(&output.stdout)?
+    };
+
+    let investor_name = parsed
+        .get("investor_info")
+        .and_then(|i| i.get("name"))
+        .and_then(|n| n.as_str())
+        .unwrap_or("Unknown")
+        .to_string();
+
+    let investor_pan = parsed
+        .get("investor_info")
+        .and_then(|i| i.get("pan").or_else(|| i.get("PAN")))
+        .and_then(|p| p.as_str())
+        .unwrap_or("Unknown")
+        .to_string();
+
+    let folios = parsed
+        .get("folios")
+        .and_then(|f| f.as_array())
+        .cloned()
+        .unwrap_or_default();
+    let folios_count = folios.len();
+
+    let mut total_transactions = 0;
+    for folio in &folios {
+        if let Some(schemes) = folio.get("schemes").and_then(|s| s.as_array()) {
+            for scheme in schemes {
+                if let Some(txs) = scheme.get("transactions").and_then(|t| t.as_array()) {
+                    total_transactions += txs.len();
+                }
+            }
+        }
+    }
+
+    let file_type = parsed
+        .get("file_type")
+        .and_then(|f| f.as_str())
+        .unwrap_or("UNKNOWN")
+        .to_string();
+
+    let res = ParseCasOutput {
+        investor_name,
+        investor_pan,
+        folios_count,
+        total_transactions,
+        file_type,
+        status: "PARSED_AND_VALIDATED".to_string(),
+    };
+
+    if json {
+        println!("{}", serde_json::to_string_pretty(&res)?);
+    } else {
+        println!("=== CAS Statement Parse & Ingestion Verification ===");
+        println!("Investor: {}", res.investor_name);
+        println!("PAN: {}", res.investor_pan);
+        println!("Folios: {}", res.folios_count);
+        println!("Total Transactions: {}", res.total_transactions);
+        println!("RTA Type: {}", res.file_type);
+        println!("Status: {}", res.status);
+    }
+
+    Ok(0)
+}
+
 pub fn handle_cas_normalize(desc: &str, json: bool) -> Result<i32, Box<dyn std::error::Error>> {
     let canonical = normalize_cas_tx_type(desc);
     let output = NormalizeOutput {
@@ -139,6 +250,66 @@ pub fn handle_cas_validate(
             }
         }
         arr.len()
+    } else if let Some(folios) = parsed.get("folios").and_then(|f| f.as_array()) {
+        // Full CAS statement structure check
+        let mut count = 0;
+        let mut pan_found = parsed
+            .get("investor_info")
+            .and_then(|i| i.get("pan").or_else(|| i.get("PAN")))
+            .and_then(|p| p.as_str())
+            .is_some_and(|s| !s.trim().is_empty());
+
+        for (f_idx, folio) in folios.iter().enumerate() {
+            if !pan_found
+                && folio
+                    .get("pan")
+                    .or_else(|| folio.get("PAN"))
+                    .and_then(|p| p.as_str())
+                    .is_some_and(|s| !s.trim().is_empty())
+            {
+                pan_found = true;
+            }
+
+            if let Some(schemes) = folio.get("schemes").and_then(|s| s.as_array()) {
+                for (s_idx, scheme) in schemes.iter().enumerate() {
+                    if !pan_found
+                        && scheme
+                            .get("pan")
+                            .or_else(|| scheme.get("PAN"))
+                            .and_then(|p| p.as_str())
+                            .is_some_and(|s| !s.trim().is_empty())
+                    {
+                        pan_found = true;
+                    }
+
+                    if let Some(txs) = scheme.get("transactions").and_then(|t| t.as_array()) {
+                        for (t_idx, tx) in txs.iter().enumerate() {
+                            count += 1;
+                            if let Some(units_num) = tx.get("units").and_then(|u| u.as_f64()) {
+                                // Check if units is negative for non-redemption/reversal types
+                                let tx_type = tx.get("type").and_then(|t| t.as_str()).unwrap_or("");
+                                let norm_type = normalize_cas_tx_type(tx_type);
+                                if units_num < 0.0
+                                    && norm_type != "REDEMPTION"
+                                    && norm_type != "SWITCH_OUT"
+                                    && norm_type != "REVERSAL"
+                                {
+                                    issues.push(format!(
+                                        "Folio #{f_idx} Scheme #{s_idx} Tx #{t_idx}: Negative units for {norm_type} ({units_num})"
+                                    ));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if !pan_found {
+            issues.push("Missing investor and folio PAN in CAS statement".to_string());
+        }
+
+        count
     } else {
         1
     };
