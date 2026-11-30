@@ -305,9 +305,9 @@ impl From<portfolio_core::performance::metrics::DragDecomposition> for DragDecom
             total_overall_drag: core.total_overall_drag,
             real_post_tax_xirr: core.real_post_tax_xirr,
             benchmark_spread: core.benchmark_spread,
-            post_tax_value: Some(Decimal::ZERO),
-            purchasing_power_value: Some(Decimal::ZERO),
-            purchasing_power_loss: Some(Decimal::ZERO),
+            post_tax_value: None,
+            purchasing_power_value: None,
+            purchasing_power_loss: None,
             stages,
         }
     }
@@ -2084,7 +2084,7 @@ pub async fn get_portfolio_summary(
 
     // Default risk-free benchmark: 6.5% nominal (e.g. 1-year T-Bill/FD)
     let risk_free_nominal = Some(Decimal::new(65, 3));
-    let drags = portfolio_core::performance::metrics::calculate_drag_attribution(
+    let mut drags = portfolio_core::performance::metrics::calculate_drag_attribution(
         opt_nominal_xirr,
         opt_post_tax_xirr,
         Money::new(debt_tax),
@@ -2095,6 +2095,29 @@ pub async fn get_portfolio_summary(
     )
     .ok()
     .map(DragDecompositionDto::from);
+
+    if let Some(ref mut d) = drags {
+        let horizon_years = 3.0_f64;
+        let cpi_f64 = cpi_rate.to_string().parse::<f64>().unwrap_or(0.06);
+        let deflator = (1.0 + cpi_f64).powf(horizon_years);
+        let post_tax_f64 = post_tax_total_value
+            .to_string()
+            .parse::<f64>()
+            .unwrap_or(0.0);
+        let total_f64 = total_current_value
+            .to_string()
+            .parse::<f64>()
+            .unwrap_or(0.0);
+        let pp_val = if deflator > 0.0 {
+            post_tax_f64 / deflator
+        } else {
+            post_tax_f64
+        };
+        let pp_loss = (total_f64 - pp_val).max(0.0);
+        d.post_tax_value = Some(post_tax_total_value);
+        d.purchasing_power_value = Decimal::from_f64_retain((pp_val * 100.0).round() / 100.0);
+        d.purchasing_power_loss = Decimal::from_f64_retain((pp_loss * 100.0).round() / 100.0);
+    }
 
     // Compute display-ready per-PAN breakdowns
     let user_profiles = fetch_user_managed_profiles(&state, auth_user.user_id)

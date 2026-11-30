@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Target, Plus } from 'lucide-react-native';
-import { usePortfolioScope } from '@portfolio/core-view';
+import { useSharedPortfolioScope } from '../../src/context/PortfolioScopeContext';
 import {
   getStoredGoals,
   syncGoalsForScope,
@@ -29,7 +29,6 @@ import {
   fetchInsightsForScope,
   getCachedInsightsForScope,
 } from '../../src/services/insights-generator';
-import { secureStoreScopeStorageAdapter } from '../../src/services/scope-storage-adapter';
 import {
   getEnrichedHoldings,
   type EnrichedHolding,
@@ -198,7 +197,7 @@ function GoalsSection({ items, onEdit, onDelete }: GoalsSectionProps) {
  * @returns React Native tab screen
  */
 export default function InsightsScreen(): React.ReactElement {
-  const scopeState = usePortfolioScope({ storageAdapter: secureStoreScopeStorageAdapter });
+  const scopeState = useSharedPortfolioScope();
   const scopeId = scopeState.activeProfileId ?? 'consolidated';
   const { goals, serverInsights, holdings, refreshing, setRefreshing, loadData } = useInsightsData(scopeId);
   const [modalVisible, setModalVisible] = useState(false);

@@ -15,14 +15,13 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import {
-  usePortfolioScope,
   type SchemeSortField,
   type ConsolidatedSchemeGroup,
   type PerformanceMode,
   type FolioInput,
 } from '@portfolio/core-view';
+import { useSharedPortfolioScope as usePortfolioScope } from '../../src/context/PortfolioScopeContext';
 import { type EnrichedHolding } from '../../src/services/portfolio-service';
-import { secureStoreScopeStorageAdapter } from '../../src/services/scope-storage-adapter';
 import { ScopeSelectorHeader } from '../../src/components/Navigation';
 import {
   SchemeGroupCard,
@@ -245,7 +244,7 @@ export default function HoldingsScreen(): React.ReactElement {
   const { holdings, closedHoldings, profiles, folios, isLoading, isRefreshing, handleRefresh, loadData } = useHoldingsData();
   const [addAssetModalOpen, setAddAssetModalOpen] = useState(false);
   const [simTarget, setSimTarget] = useState<SimulationTarget | null>(null);
-  const scopeState = usePortfolioScope({ storageAdapter: secureStoreScopeStorageAdapter });
+  const scopeState = usePortfolioScope();
   const { handleDeleteClosedFolio, handleAddManualAsset } = useManualAssetMutations(loadData, scopeState.scope);
   const filters = useHoldingsFilters(holdings, folios, scopeState.scope);
 
