@@ -8,7 +8,7 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import { Calculator } from 'lucide-react-native';
-import { usePortfolioScope } from '@portfolio/core-view';
+import { useSharedPortfolioScope } from '../../src/context/PortfolioScopeContext';
 import {
   TaxSummaryCard,
   AdvanceTaxMatrixCard,
@@ -42,7 +42,6 @@ import {
   type FamilyProfile,
   type FolioEntity,
 } from '../../src/services/family-service';
-import { secureStoreScopeStorageAdapter } from '../../src/services/scope-storage-adapter';
 import { ScopeSelectorHeader } from '../../src/components/Navigation';
 
 const styles = StyleSheet.create({
@@ -243,7 +242,7 @@ function resolveSimDefaults(simTarget: ActiveSimulationTarget | null) {
  */
 export default function TaxScreen(): React.ReactElement {
   const [selectedFY, setSelectedFY] = useState<string>('2024-25');
-  const scopeState = usePortfolioScope({ storageAdapter: secureStoreScopeStorageAdapter });
+  const scopeState = useSharedPortfolioScope();
   const scopeId = scopeState.activeProfileId ?? 'consolidated';
   const { simModalOpen, setSimModalOpen, simTarget, handleSimulateHarvest, openBlankSimulate } = useTaxSimulation();
   const { refreshing, onRefresh, profiles, folios, cachedAnalytics } = useTaxData(scopeId, selectedFY);

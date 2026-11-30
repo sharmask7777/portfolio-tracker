@@ -6,7 +6,7 @@ import {
   ScrollView,
   RefreshControl,
 } from 'react-native';
-import { usePortfolioScope } from '@portfolio/core-view';
+import { useSharedPortfolioScope } from '../../src/context/PortfolioScopeContext';
 import {
   SvgTreemap,
   StockOverlapTable,
@@ -34,7 +34,6 @@ import {
   type FamilyProfile,
   type FolioEntity,
 } from '../../src/services/family-service';
-import { secureStoreScopeStorageAdapter } from '../../src/services/scope-storage-adapter';
 import { ScopeSelectorHeader } from '../../src/components/Navigation';
 import {
   buildPortfolioHierarchy,
@@ -281,7 +280,7 @@ function useAnalyticsDerivedData(input: AnalyticsStateInput, excludeArbitrage: b
  * @returns React Native screen component element
  */
 export default function AnalyticsScreen(): React.ReactElement {
-  const scopeState = usePortfolioScope({ storageAdapter: secureStoreScopeStorageAdapter });
+  const scopeState = useSharedPortfolioScope();
   const scopeId = scopeState.activeProfileId ?? 'consolidated';
   const { refreshing, onRefresh, holdings, profiles, folios, cachedAnalytics } = useAnalyticsData(scopeId);
   const [excludeArbitrage, setExcludeArbitrage] = useState(false);

@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import { StyleSheet, Text, View, ScrollView, RefreshControl, ActivityIndicator } from 'react-native';
-import { usePortfolioScope, type PerformanceMode } from '@portfolio/core-view';
+import { type PerformanceMode } from '@portfolio/core-view';
+import { useSharedPortfolioScope } from '../../src/context/PortfolioScopeContext';
 import {
   getEnrichedHoldings,
   refreshPortfolio,
@@ -22,7 +23,6 @@ import {
   type FolioEntity,
 } from '../../src/services/family-service';
 import { getCachedPortfolioHistory } from '../../src/services/history-service';
-import { secureStoreScopeStorageAdapter } from '../../src/services/scope-storage-adapter';
 import { ScopeSelectorHeader } from '../../src/components/Navigation';
 import { DEFAULT_ASSUMPTIONS, type RealityCheckAssumptions } from '../../src/services/reality-check-service';
 import { NetWorthCard } from '../../src/components/NetWorthCard';
@@ -237,7 +237,7 @@ function useFilteredSummary({ activeProfileId, holdings, profiles, folios, serve
  * @returns React Native dashboard tab element
  */
 export default function DashboardScreen(): React.ReactElement {
-  const scopeState = usePortfolioScope({ storageAdapter: secureStoreScopeStorageAdapter });
+  const scopeState = useSharedPortfolioScope();
   const dash = useDashboardData(scopeState.activeProfileId);
   const summary = useFilteredSummary({
     activeProfileId: scopeState.activeProfileId, holdings: dash.holdings,
