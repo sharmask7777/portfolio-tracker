@@ -9,6 +9,19 @@ interface DragWaterfallProps {
   formatPercent: (val: unknown) => string;
 }
 
+/**
+ * Formats a waterfall drag magnitude into a signed display string.
+ *
+ * @param drag Non-negative drag magnitude from DragWaterfallStageDto
+ * @param formatPercent Percentage formatter from Dashboard context
+ * @returns Signed percentage string
+ */
+function formatStageDrag(drag: number, formatPercent: (val: unknown) => string): string {
+  if (drag > 0) return `-${formatPercent(drag)}`;
+  if (drag < 0) return `+${formatPercent(Math.abs(drag))}`;
+  return formatPercent(0);
+}
+
 export const DragWaterfall: React.FC<DragWaterfallProps> = ({
   metrics,
   drags,
@@ -38,11 +51,7 @@ export const DragWaterfall: React.FC<DragWaterfallProps> = ({
           const bgColor = isReal ? 'rgba(4, 120, 87, 0.08)' : 'var(--bg-secondary)';
           const borderColor = isReal ? 'rgba(4, 120, 87, 0.3)' : 'var(--border-color)';
           const displayValue = isDrag
-            ? stage.drag > 0
-              ? `-${formatPercent(stage.drag)}`
-              : stage.drag < 0
-              ? `+${formatPercent(Math.abs(stage.drag))}`
-              : formatPercent(0)
+            ? formatStageDrag(stage.drag, formatPercent)
             : formatPercent(stage.rate);
 
           return (
