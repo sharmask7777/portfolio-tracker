@@ -167,7 +167,9 @@ export function RealityCheckBanner({
 
       <View style={styles.benchmarkBox}>
         <ShieldAlert size={14} color="#3b82f6" />
-        <Text style={styles.benchmarkText}>Safe-Asset Spread (vs 6.5% FD minus tax & CPI):</Text>
+        <Text style={styles.benchmarkText}>
+          {`Safe-Asset Spread (vs 6.5% FD minus ${(assumptions.taxRate * 100).toFixed(0)}% tax & ${(assumptions.inflationRate * 100).toFixed(0)}% CPI):`}
+        </Text>
         <Text style={[styles.benchmarkSpread, { color: spreadColor }]}>{formatPct(result.benchmarkSpread)}</Text>
       </View>
     </View>

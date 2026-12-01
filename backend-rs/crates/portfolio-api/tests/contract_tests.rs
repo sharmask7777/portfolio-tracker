@@ -2364,6 +2364,47 @@ async fn test_portfolio_summary_reality_check_metrics_and_query_validation() {
     let alias_res = app.clone().oneshot(alias_req).await.unwrap();
     assert_eq!(alias_res.status(), StatusCode::OK);
 
+    // 6b. Test validation error for horizonYears < 1.0 or > 30.0
+    for bad_horizon in ["0.5", "31"] {
+        let bad_horizon_req = Request::builder()
+            .uri(format!("/api/portfolio/summary?horizonYears={bad_horizon}"))
+            .method("GET")
+            .header(header::AUTHORIZATION, format!("Bearer {token}"))
+            .body(Body::empty())
+            .unwrap();
+        let bad_horizon_res = app.clone().oneshot(bad_horizon_req).await.unwrap();
+        assert_eq!(bad_horizon_res.status(), StatusCode::BAD_REQUEST);
+        let bad_horizon_json = parse_json(bad_horizon_res.into_body()).await;
+        assert_eq!(bad_horizon_json["code"], "INVALID_HORIZON_YEARS");
+        assert!(bad_horizon_json.get("details").is_some());
+    }
+
+    // 6c. Test horizonYears changes purchasingPowerValue/Loss and marginalTaxBracket changes benchmarkSpread
+    let horizon_10_req = Request::builder()
+        .uri("/api/portfolio/summary?cpiInflationRate=0.06&marginalTaxBracket=0.0&horizonYears=10")
+        .method("GET")
+        .header(header::AUTHORIZATION, format!("Bearer {token}"))
+        .body(Body::empty())
+        .unwrap();
+    let horizon_10_res = app.clone().oneshot(horizon_10_req).await.unwrap();
+    assert_eq!(horizon_10_res.status(), StatusCode::OK);
+    let horizon_10_json = parse_json(horizon_10_res.into_body()).await;
+    let drags_10 = &horizon_10_json["metrics"]["drags"];
+    assert!(
+        drags_10["purchasingPowerValue"].as_f64().unwrap()
+            < drags["purchasingPowerValue"].as_f64().unwrap(),
+        "10-year horizon should deflate purchasingPowerValue more than 3-year default"
+    );
+    assert!(
+        drags_10["purchasingPowerLoss"].as_f64().unwrap()
+            > drags["purchasingPowerLoss"].as_f64().unwrap(),
+        "10-year horizon should produce larger purchasingPowerLoss than 3-year default"
+    );
+    assert!(
+        drags_10["benchmarkSpread"].as_f64().unwrap() < drags["benchmarkSpread"].as_f64().unwrap(),
+        "0% tax slab yields higher real benchmark rate and therefore lower spread than 30% slab"
+    );
+
     // 7. Test Tax Harvesting Endpoint returns typed HarvestTicketResponse
     let harvest_req = Request::builder()
         .uri("/api/tax/harvesting")

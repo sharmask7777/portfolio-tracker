@@ -84,6 +84,8 @@ pub struct SummaryParams {
     pub marginal_tax_bracket: Option<Decimal>,
     #[serde(alias = "cpi_inflation_rate", alias = "cpi")]
     pub cpi_inflation_rate: Option<Decimal>,
+    #[serde(alias = "horizon_years")]
+    pub horizon_years: Option<Decimal>,
     pub family_group_id: Option<String>,
 }
 
@@ -131,6 +133,26 @@ impl SummaryParams {
                     "context": {
                         "allowed": [0.0, 0.10, 0.15, 0.20, 0.30, 0.39],
                         "received": slab.to_string(),
+                    }
+                }),
+            });
+        }
+
+        if let Some(horizon) = self.horizon_years
+            && (horizon < Decimal::ONE || horizon > Decimal::from(30))
+        {
+            return Err(ApiError::BadRequestWithDetails {
+                message: format!("Invalid horizonYears: {horizon}. Must be between 1.0 and 30.0"),
+                code: "INVALID_HORIZON_YEARS".to_string(),
+                details: serde_json::json!({
+                    "what": format!("horizonYears={horizon}"),
+                    "fix": "Pass horizonYears between 1.0 and 30.0 (e.g., 3.0 for a 3-year purchasing-power horizon)",
+                    "recovery": "fix_and_retry",
+                    "sideEffects": "none",
+                    "context": {
+                        "min": 1.0,
+                        "max": 30.0,
+                        "received": horizon.to_string(),
                     }
                 }),
             });
@@ -2084,7 +2106,7 @@ pub async fn get_portfolio_summary(
 
     // Default risk-free benchmark: 6.5% nominal (e.g. 1-year T-Bill/FD)
     let risk_free_nominal = Some(Decimal::new(65, 3));
-    let mut drags = portfolio_core::performance::metrics::calculate_drag_attribution(
+    let mut drags = portfolio_core::performance::metrics::calculate_drag_attribution_with_slab(
         opt_nominal_xirr,
         opt_post_tax_xirr,
         Money::new(debt_tax),
@@ -2092,12 +2114,16 @@ pub async fn get_portfolio_summary(
         Money::ZERO,
         cpi_rate,
         risk_free_nominal,
+        params.tax_slab().unwrap_or_else(|| Decimal::new(30, 2)),
     )
     .ok()
     .map(DragDecompositionDto::from);
 
     if let Some(ref mut d) = drags {
-        let horizon_years = 3.0_f64;
+        let horizon_years = params
+            .horizon_years
+            .and_then(|h| h.to_f64())
+            .unwrap_or(3.0_f64);
         let cpi_f64 = cpi_rate.to_string().parse::<f64>().unwrap_or(0.06);
         let deflator = (1.0 + cpi_f64).powf(horizon_years);
         let post_tax_f64 = post_tax_total_value
@@ -2801,4 +2827,96 @@ pub fn routes() -> Router<AppState> {
         .route("/{id}/history", get(history::get_history))
         .route("/{id}/stats", get(history::get_stats))
         .route("/{id}/summary", get(get_summary))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use portfolio_core::performance::metrics::calculate_drag_attribution_with_slab;
+
+    #[test]
+    fn test_summary_params_validate_horizon_years() {
+        let make_params = |horizon_years: Option<Decimal>| SummaryParams {
+            profile_id: None,
+            marginal_tax_bracket: None,
+            cpi_inflation_rate: None,
+            horizon_years,
+            family_group_id: None,
+        };
+
+        assert!(make_params(None).validate().is_ok());
+        assert!(make_params(Some(Decimal::ONE)).validate().is_ok());
+        assert!(make_params(Some(Decimal::from(3))).validate().is_ok());
+        assert!(make_params(Some(Decimal::from(30))).validate().is_ok());
+
+        for invalid in [
+            Decimal::new(99, 2),
+            Decimal::ZERO,
+            Decimal::from(-1),
+            Decimal::new(3001, 2),
+        ] {
+            let err = make_params(Some(invalid)).validate().unwrap_err();
+            assert!(
+                matches!(
+                    &err,
+                    ApiError::BadRequestWithDetails { code, .. } if code == "INVALID_HORIZON_YEARS"
+                ),
+                "Expected BadRequestWithDetails(INVALID_HORIZON_YEARS), got {err:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn test_summary_params_deserializes_horizon_aliases() {
+        let camel: SummaryParams = serde_json::from_str(r#"{"horizonYears": 10}"#).unwrap();
+        assert_eq!(camel.horizon_years, Some(Decimal::from(10)));
+
+        let snake: SummaryParams = serde_json::from_str(r#"{"horizon_years": 5.5}"#).unwrap();
+        assert_eq!(snake.horizon_years, Some(Decimal::new(55, 1)));
+    }
+
+    #[test]
+    fn test_drag_decomposition_dto_from_produces_six_consistent_stages() {
+        let core = calculate_drag_attribution_with_slab(
+            Some(Decimal::new(15, 2)),
+            Some(Decimal::new(125, 3)),
+            Money::new(Decimal::from(1000)),
+            Money::new(Decimal::from(4000)),
+            Money::new(Decimal::from(200)),
+            Decimal::new(6, 2),
+            Some(Decimal::new(65, 3)),
+            Decimal::new(30, 2),
+        )
+        .expect("drag attribution succeeds");
+
+        let dto = DragDecompositionDto::from(core.clone());
+        assert_eq!(dto.stages.len(), 6);
+
+        assert_eq!(dto.stages[0].step, 1);
+        assert_eq!(dto.stages[0].key, "nominal");
+        assert_eq!(dto.stages[0].rate, core.nominal_xirr.unwrap());
+        assert_eq!(dto.stages[0].drag, Decimal::ZERO);
+
+        for idx in 1..=4 {
+            assert_eq!(dto.stages[idx].step, (idx + 1) as u8);
+            assert!(
+                dto.stages[idx].drag >= Decimal::ZERO,
+                "stage {} drag must be non-negative",
+                dto.stages[idx].step
+            );
+            if idx < 4 {
+                assert_eq!(
+                    dto.stages[idx].rate,
+                    dto.stages[idx - 1].rate - dto.stages[idx].drag
+                );
+            } else {
+                assert_eq!(dto.stages[idx].rate, core.real_post_tax_xirr.unwrap());
+            }
+        }
+
+        assert_eq!(dto.stages[5].step, 6);
+        assert_eq!(dto.stages[5].key, "real");
+        assert_eq!(dto.stages[5].rate, core.real_post_tax_xirr.unwrap());
+        assert_eq!(dto.stages[5].drag, core.total_overall_drag);
+    }
 }

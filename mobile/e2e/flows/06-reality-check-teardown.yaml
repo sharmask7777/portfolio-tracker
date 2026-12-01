@@ -1,0 +1,54 @@
+appId: com.portfolio.mobile
+---
+# Flow 06: Reality Check Teardown & Canonical 6-Stage Drag Waterfall Verification
+- launchApp:
+    clearState: false
+
+# Handle unlock prompt if present
+- runFlow:
+    when:
+      visible: "Unlock Portfolio"
+    commands:
+      - tapOn: "Unlock Portfolio"
+
+# Handle login prompt if run standalone on a fresh state
+- runFlow:
+    when:
+      visible: "Pair with Server"
+    commands:
+      - tapOn:
+          id: "tab-credentials"
+      - tapOn:
+          id: "login-submit-button"
+
+- assertVisible: "Dashboard"
+- assertVisible:
+    id: "reality-check-toggle-reality"
+
+# Toggle Reality Check mode ON
+- tapOn:
+    id: "reality-check-toggle-reality"
+
+# Verify Reality Check Teardown & Drag Waterfall header
+- assertVisible: "Reality Check Teardown"
+- assertVisible: "Drag Waterfall"
+
+# Verify all 6 canonical backend waterfall steps and labels
+- assertVisible: "1."
+- assertVisible: "Nominal Gross XIRR"
+- assertVisible: "2."
+- assertVisible: "Sec 50AA Debt Tax"
+- assertVisible: "3."
+- assertVisible: "Sec 112A / 111A Equity Tax"
+- assertVisible: "4."
+- assertVisible: "Cess & Overheads"
+- assertVisible: "5."
+- assertVisible: "CPI Inflation"
+- scrollUntilVisible:
+    element: "Real Post-Tax XIRR"
+    direction: DOWN
+- assertVisible: "6."
+- assertVisible: "Real Post-Tax XIRR"
+
+# Capture Reality Check Teardown screenshot
+- takeScreenshot: "06-reality-check-teardown"

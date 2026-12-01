@@ -148,7 +148,7 @@ export const RealityCheckDragBanner: React.FC<RealityCheckDragBannerProps> = ({
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
           <ShieldAlert size={15} color="var(--accent-color)" aria-hidden="true" />
           <span>
-            <strong>Safe-Asset Benchmark Comparison:</strong> Real risk-free rate (~6.5% FD minus 30% slab & {(cpiInflationRate * 100).toFixed(0)}% CPI).
+            <strong>Safe-Asset Benchmark Comparison:</strong> Real risk-free rate (~6.5% FD minus {(marginalTaxBracket * 100).toFixed(0)}% slab & {(cpiInflationRate * 100).toFixed(0)}% CPI).
           </span>
         </div>
         <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>

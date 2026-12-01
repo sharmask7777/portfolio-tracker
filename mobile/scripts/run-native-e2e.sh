@@ -106,6 +106,12 @@ maestro test "${MOBILE_DIR}/e2e/flows/05-interactive-chart.yaml"
 # Capture Mobile Interactive Chart Screenshot
 adb exec-out screencap -p > "${SCREENSHOTS_DIR}/mobile-interactive-chart.png"
 
+echo "==> Executing Flow 06: Reality Check Teardown..."
+maestro test "${MOBILE_DIR}/e2e/flows/06-reality-check-teardown.yaml"
+
+# Capture Mobile Reality Check Teardown Screenshot
+adb exec-out screencap -p > "${SCREENSHOTS_DIR}/mobile-reality-check-teardown.png"
+
 echo "=========================================================================="
 echo "🎉 Native Maestro UI Tests PASSED on live Android Emulator!"
 echo "   Screenshots captured in: ${SCREENSHOTS_DIR}"

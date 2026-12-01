@@ -14,6 +14,7 @@ import {
   calculateRealityCheckMetrics,
   DEFAULT_ASSUMPTIONS,
 } from '../services/reality-check-service';
+import { RealityCheckBanner } from '../components/Dashboard/RealityCheckBanner';
 
 const { mockStorage, mockRouter } = vi.hoisted(() => ({
   mockStorage: new Map<string, string>(),
@@ -333,5 +334,80 @@ describe('Maestro Flow 07: Reality Check & Historical Valuation Simulation', () 
     expect(result.postTaxReturn).toBeLessThanOrEqual(result.nominalReturn);
     expect(result.inflationDrag).toBeGreaterThan(0);
     expect(result.taxDrag).toBeGreaterThan(0);
+  });
+
+  it('renders canonical backend DragDecompositionDto stages for positive, zero-drag, and negative real XIRR', () => {
+    render(() => (
+      <RealityCheckBanner
+        nominalValue={1200000}
+        investedCost={1000000}
+        nominalReturnPct={0.18}
+        assumptions={DEFAULT_ASSUMPTIONS}
+        drags={{
+          nominalXirr: 0.18,
+          postTaxXirr: 0.1488,
+          debtDrag: 0,
+          equityDrag: 0.03,
+          cessAndOtherDrag: 0.0012,
+          inflationDrag: 0.0588,
+          totalTaxDrag: 0.0312,
+          totalOverallDrag: 0.09,
+          realPostTaxXirr: 0.09,
+          benchmarkSpread: 0.045,
+          postTaxValue: 1160000,
+          purchasingPowerValue: 975000,
+          purchasingPowerLoss: 225000,
+          stages: [
+            { step: 1, key: 'nominal', label: 'Gross Nominal', rate: 0.18, drag: 0, description: 'Nominal' },
+            { step: 2, key: 'debt_tax', label: 'Sec 50AA Debt Drag', rate: 0.18, drag: 0, description: 'Debt' },
+            { step: 3, key: 'equity_tax', label: 'Sec 112A/111A Equity Drag', rate: 0.15, drag: 0.03, description: 'Equity' },
+            { step: 4, key: 'cess', label: '4% Cess Drag', rate: 0.1488, drag: 0.0012, description: 'Cess' },
+            { step: 5, key: 'inflation', label: 'CPI Inflation Drag', rate: 0.09, drag: 0.0588, description: 'CPI' },
+            { step: 6, key: 'real', label: 'Real Purchasing XIRR', rate: 0.09, drag: 0.09, description: 'Real' },
+          ],
+        }}
+      />
+    ));
+
+    expect(screen.getByText('+18.00%')).toBeDefined();
+    expect(screen.getByText('0.00%')).toBeDefined();
+    expect(screen.getByText('-3.00%')).toBeDefined();
+    expect(screen.getByText('-5.88%')).toBeDefined();
+    expect(screen.getByText('+9.00%')).toBeDefined();
+    expect(screen.getByText('Safe-Asset Spread (vs 6.5% FD minus 30% tax & 6% CPI):')).toBeDefined();
+
+    render(() => (
+      <RealityCheckBanner
+        nominalValue={1020000}
+        investedCost={1000000}
+        nominalReturnPct={0.04}
+        assumptions={DEFAULT_ASSUMPTIONS}
+        drags={{
+          nominalXirr: 0.04,
+          postTaxXirr: 0.035,
+          debtDrag: 0.005,
+          equityDrag: 0,
+          cessAndOtherDrag: 0,
+          inflationDrag: 0.06,
+          totalTaxDrag: 0.005,
+          totalOverallDrag: 0.065,
+          realPostTaxXirr: -0.025,
+          benchmarkSpread: -0.04,
+          postTaxValue: 1015000,
+          purchasingPowerValue: 850000,
+          purchasingPowerLoss: 170000,
+          stages: [
+            { step: 1, key: 'nominal', label: 'Gross Nominal', rate: 0.04, drag: 0, description: 'Nominal' },
+            { step: 2, key: 'debt_tax', label: 'Sec 50AA Debt Drag', rate: 0.035, drag: 0.005, description: 'Debt' },
+            { step: 3, key: 'equity_tax', label: 'Sec 112A/111A Equity Drag', rate: 0.035, drag: 0, description: 'Equity' },
+            { step: 4, key: 'cess', label: '4% Cess Drag', rate: 0.035, drag: 0, description: 'Cess' },
+            { step: 5, key: 'inflation', label: 'CPI Inflation Drag', rate: -0.025, drag: 0.06, description: 'CPI' },
+            { step: 6, key: 'real', label: 'Real Purchasing XIRR', rate: -0.025, drag: 0.065, description: 'Real' },
+          ],
+        }}
+      />
+    ));
+
+    expect(screen.getByText('-2.50%')).toBeDefined();
   });
 });

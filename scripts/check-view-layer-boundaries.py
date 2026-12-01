@@ -80,6 +80,11 @@ BANNED_MATH_PATTERNS = [
         ),
         "Forbidden client-side return percentage arithmetic in view. Use backend return rates (nominalXirr, absoluteReturn, gainPercentage).",
     ),
+    (
+        "VBL006_DRAG_SIGN_MISINTERPRETATION",
+        re.compile(r"\.drag\s*<\s*0"),
+        "Forbidden drag sign misinterpretation (.drag < 0). DragWaterfallStageDto.drag is non-negative; identify drag stages by step (2..5).",
+    ),
 ]
 
 # Multi-line and single-line import block regex
@@ -274,6 +279,13 @@ def run_self_tests() -> int:
         v = scan_file(test_file)
         assert any(x.rule_id == "VBL005_RAW_GAIN_RETURN_PCT" for x in v), "Failed to detect VBL005"
 
+        # Test VBL006
+        test_file.write_text("const isDrag = item.drag < 0;")
+        v = scan_file(test_file)
+        assert any(x.rule_id == "VBL006_DRAG_SIGN_MISINTERPRETATION" for x in v), (
+            "Failed to detect VBL006"
+        )
+
         # Test VBL101
         test_file.write_text("import { getPortfolioHoldings } from '../db/repository';")
         v = scan_file(test_file)
@@ -302,7 +314,7 @@ def run_self_tests() -> int:
         v = scan_file(test_file)
         assert len(v) == 0, f"Clean component flagged falsely: {v}"
 
-    print("✅ All 8 self-test scenarios passed successfully.")
+    print("✅ All 9 self-test scenarios passed successfully.")
     return 0
 
 
