@@ -92,7 +92,7 @@ function useDashboardData(activeProfileId: string | null) {
     setIsRefreshing(true);
     try {
       const opts = {
-        ...(assumptions ? { cpi: assumptions.inflationRate, taxBracket: assumptions.taxRate } : {}),
+        ...(assumptions ? { cpi: assumptions.inflationRate, taxBracket: assumptions.taxRate, horizonYears: assumptions.horizonYears } : {}),
         ...(activeProfileId ? { profileId: activeProfileId } : {}),
       };
       await refreshPortfolio(undefined, opts);

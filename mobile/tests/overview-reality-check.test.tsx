@@ -95,7 +95,7 @@ import {
 } from '../src/components/Dashboard';
 import { NetWorthCard } from '../src/components/NetWorthCard';
 
-import { BannerHeader } from '../src/components/Dashboard/RealityCheckRow';
+import { BannerHeader, WaterfallRow } from '../src/components/Dashboard/RealityCheckRow';
 import { ModalHeader } from '../src/components/Dashboard/AssumptionsModal';
 import {
   ChartHeader,
@@ -223,12 +223,12 @@ describe('Task 5: Reality Check & Historical Checkpoints Suite', () => {
         nominalReturn: 0.12,
         drags: {
           nominalXirr: 0.18,
-          postTaxXirr: 0.15,
+          postTaxXirr: 0.1488,
           debtDrag: 0.01,
           equityDrag: 0.02,
           cessAndOtherDrag: 0.0012,
-          inflationDrag: 0.06,
-          totalTaxDrag: 0.03,
+          inflationDrag: 0.0588,
+          totalTaxDrag: 0.0312,
           totalOverallDrag: 0.09,
           realPostTaxXirr: 0.09,
           benchmarkSpread: 0.045,
@@ -236,25 +236,54 @@ describe('Task 5: Reality Check & Historical Checkpoints Suite', () => {
           purchasingPowerValue: 975000,
           purchasingPowerLoss: 225000,
           stages: [
-            { step: 1, key: 'gross_nominal', label: 'Gross Nominal', rate: 0.18, drag: 0, description: 'Pre-tax annualized IRR' },
-            { step: 2, key: 'debt_drag', label: 'Sec 50AA Debt Drag', rate: 0.01, drag: -0.01, description: 'Slab rate debt fund taxation' },
-            { step: 3, key: 'equity_drag', label: 'Sec 112A/111A Equity', rate: 0.02, drag: -0.02, description: '12.5% LTCG / 20% STCG' },
-            { step: 4, key: 'cess_drag', label: 'Cess & Overheads', rate: 0.0012, drag: -0.0012, description: '4% health & edu cess' },
-            { step: 5, key: 'inflation_drag', label: 'CPI Inflation Drag', rate: 0.06, drag: -0.06, description: 'Purchasing power deflator' },
-            { step: 6, key: 'real_xirr', label: 'Real Purchasing XIRR', rate: 0.09, drag: 0, description: 'True real compounding' },
+            { step: 1, key: 'nominal', label: 'Gross Nominal', rate: 0.18, drag: 0, description: 'Pre-tax annualized IRR' },
+            { step: 2, key: 'debt_tax', label: 'Sec 50AA Debt Drag', rate: 0.17, drag: 0.01, description: 'Slab rate debt fund taxation' },
+            { step: 3, key: 'equity_tax', label: 'Sec 112A/111A Equity', rate: 0.15, drag: 0.02, description: '12.5% LTCG / 20% STCG' },
+            { step: 4, key: 'cess', label: 'Cess & Overheads', rate: 0.1488, drag: 0.0012, description: '4% health & edu cess' },
+            { step: 5, key: 'inflation', label: 'CPI Inflation Drag', rate: 0.09, drag: 0.0588, description: 'Purchasing power deflator' },
+            { step: 6, key: 'real', label: 'Real Purchasing XIRR', rate: 0.09, drag: 0.09, description: 'True real compounding' },
           ],
         },
       });
 
       expect(result.nominalReturn).toBe(0.18);
-      expect(result.postTaxReturn).toBe(0.15);
+      expect(result.postTaxReturn).toBe(0.1488);
       expect(result.realPostTaxReturn).toBe(0.09);
       expect(result.dragWaterfall.length).toBe(6);
-      expect(result.dragWaterfall[0]?.label).toBe('Gross Nominal');
-      expect(result.dragWaterfall[1]?.label).toBe('Sec 50AA Debt Drag');
+      expect(result.dragWaterfall[0]?.key).toBe('nominal');
+      expect(result.dragWaterfall[1]?.key).toBe('debt_tax');
+      expect(result.dragWaterfall[1]?.drag).toBe(0.01);
+      expect(result.dragWaterfall[1]?.rate).toBe(0.17);
+      expect(result.dragWaterfall[5]?.key).toBe('real');
+      expect(result.dragWaterfall[5]?.drag).toBe(0.09);
       expect(result.benchmarkSpread).toBe(0.045);
       expect(result.postTaxValue).toBe(1160000);
       expect(result.purchasingPowerValue).toBe(975000);
+    });
+
+    it('builds offline fallback waterfall stages with canonical keys, cumulative rates, and non-negative drags', () => {
+      const result = calculateRealityCheckMetrics({
+        currentValue: 1200000,
+        investedCost: 1000000,
+        nominalReturn: 0.15,
+        assumptions: { inflationRate: 0.06, taxRate: 0.20, horizonYears: 3 },
+      });
+
+      expect(result.dragWaterfall[0]?.key).toBe('nominal');
+      expect(result.dragWaterfall[0]?.rate).toBe(0.15);
+      expect(result.dragWaterfall[0]?.drag).toBe(0);
+
+      expect(result.dragWaterfall[1]?.key).toBe('debt_tax');
+      expect(result.dragWaterfall[1]?.drag).toBeGreaterThan(0);
+      expect(result.dragWaterfall[1]?.rate).toBeLessThan(0.15);
+
+      expect(result.dragWaterfall[4]?.key).toBe('inflation');
+      expect(result.dragWaterfall[4]?.rate).toBe(result.realPostTaxReturn);
+      expect(result.dragWaterfall[4]?.drag).toBe(result.inflationDrag);
+
+      expect(result.dragWaterfall[5]?.key).toBe('real');
+      expect(result.dragWaterfall[5]?.rate).toBe(result.realPostTaxReturn);
+      expect(result.dragWaterfall[5]?.drag).toBeCloseTo(0.15 - result.realPostTaxReturn, 5);
     });
   });
 
@@ -389,6 +418,33 @@ describe('Task 5: Reality Check & Historical Checkpoints Suite', () => {
       expect(element).toBeDefined();
       const props = getProps(element);
       expect(props['testID']).toBe('reality-check-banner');
+      const serialized = JSON.stringify(element);
+      expect(serialized).toContain('Safe-Asset Spread (vs 6.5% FD minus 30% tax & 6% CPI):');
+    });
+
+    it('renders WaterfallRow with canonical drag values, zero drags, and positive/negative real XIRR colors', () => {
+      const dragRow = WaterfallRow({
+        item: { step: 2, key: 'debt_tax', label: 'Sec 50AA Debt Drag', rate: 0.14, drag: 0.01, description: 'Debt drag' },
+      });
+      expect(JSON.stringify(dragRow)).toContain('-1.00%');
+      expect(JSON.stringify(dragRow)).toContain('#ef4444');
+
+      const zeroDragRow = WaterfallRow({
+        item: { step: 3, key: 'equity_tax', label: 'Sec 112A/111A Equity Drag', rate: 0.14, drag: 0, description: 'Equity drag' },
+      });
+      expect(JSON.stringify(zeroDragRow)).toContain('0.00%');
+
+      const positiveRealRow = WaterfallRow({
+        item: { step: 6, key: 'real', label: 'Real Purchasing XIRR', rate: 0.052, drag: 0.098, description: 'Real XIRR' },
+      });
+      expect(JSON.stringify(positiveRealRow)).toContain('+5.20%');
+      expect(JSON.stringify(positiveRealRow)).toContain('#10b981');
+
+      const negativeRealRow = WaterfallRow({
+        item: { step: 6, key: 'real', label: 'Real Purchasing XIRR', rate: -0.025, drag: 0.125, description: 'Real XIRR' },
+      });
+      expect(JSON.stringify(negativeRealRow)).toContain('-2.50%');
+      expect(JSON.stringify(negativeRealRow)).toContain('#ef4444');
     });
 
     it('renders BannerHeader and handles onOpenAssumptions click', () => {

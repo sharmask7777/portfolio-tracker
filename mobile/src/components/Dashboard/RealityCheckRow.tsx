@@ -8,6 +8,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 8,
     borderBottomWidth: 1,
     borderBottomColor: '#27272a',
     paddingBottom: 12,
@@ -16,6 +18,8 @@ const styles = StyleSheet.create({
   headerLeft: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexShrink: 1,
+    marginRight: 8,
   },
   title: {
     fontSize: 15,
@@ -83,6 +87,12 @@ function formatPct(rate: number): string {
   return `${sign}${(rate * 100).toFixed(2)}%`;
 }
 
+function formatDragPct(drag: number): string {
+  if (drag > 0) return `-${(drag * 100).toFixed(2)}%`;
+  if (drag < 0) return `+${(Math.abs(drag) * 100).toFixed(2)}%`;
+  return '0.00%';
+}
+
 /**
  * Renders an individual waterfall step row.
  *
@@ -90,9 +100,10 @@ function formatPct(rate: number): string {
  * @returns React Native element
  */
 export function WaterfallRow({ item }: { item: DragWaterfallStage }): React.ReactElement {
-  const isDrag = item.drag < 0;
+  const isDrag = item.step >= 2 && item.step <= 5;
   const isReal = item.step === 6;
   const isNominal = item.step === 1;
+  const realColorStyle = item.rate >= 0 ? styles.waterfallRateReal : styles.waterfallRateDrag;
 
   return (
     <View key={item.step} style={styles.waterfallRow}>
@@ -104,11 +115,11 @@ export function WaterfallRow({ item }: { item: DragWaterfallStage }): React.Reac
         style={[
           styles.waterfallRate,
           isDrag && styles.waterfallRateDrag,
-          isReal && styles.waterfallRateReal,
+          isReal && realColorStyle,
           isNominal && styles.waterfallRateNominal,
         ]}
       >
-        {isDrag ? `-${(item.rate * 100).toFixed(2)}%` : formatPct(item.rate)}
+        {isDrag ? formatDragPct(item.drag) : formatPct(item.rate)}
       </Text>
     </View>
   );

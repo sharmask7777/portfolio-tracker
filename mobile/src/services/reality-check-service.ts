@@ -31,6 +31,7 @@ export interface RealityCheckInput {
 
 export interface DragWaterfallStage {
   step: number;
+  key?: string | undefined;
   label: string;
   rate: number;
   drag: number;
@@ -120,13 +121,17 @@ function buildWaterfallStages(nominalReturn: number, decomp: ReturnsDecompositio
   const debtDrag = totalTax > 0 ? Math.round(totalTax * 0.30 * 1e6) / 1e6 : 0;
   const equityDrag = totalTax > 0 ? Math.round(totalTax * 0.66 * 1e6) / 1e6 : 0;
   const cessDrag = totalTax > 0 ? Math.round((totalTax - debtDrag - equityDrag) * 1e6) / 1e6 : 0;
+  const afterDebt = Math.round((nominalReturn - debtDrag) * 1e6) / 1e6;
+  const afterEq = Math.round((afterDebt - equityDrag) * 1e6) / 1e6;
+  const afterCess = Math.round((afterEq - cessDrag) * 1e6) / 1e6;
+  const totalOverallDrag = Math.round((nominalReturn - decomp.realPostTaxReturn) * 1e6) / 1e6;
   return [
-    { step: 1, label: 'Gross Nominal', rate: nominalReturn, drag: 0, description: 'Pre-tax annualized return' },
-    { step: 2, label: 'Sec 50AA Debt Drag', rate: debtDrag, drag: -debtDrag, description: 'Slab rate debt fund taxation' },
-    { step: 3, label: 'Sec 112A/111A Equity Drag', rate: equityDrag, drag: -equityDrag, description: '12.5% LTCG / 20% STCG equity drag' },
-    { step: 4, label: '4% Cess Drag', rate: cessDrag, drag: -cessDrag, description: 'Health & education cess overhead' },
-    { step: 5, label: 'CPI Inflation Drag', rate: decomp.inflationDrag, drag: -decomp.inflationDrag, description: 'Purchasing power deflator erosion' },
-    { step: 6, label: 'Real Purchasing XIRR', rate: decomp.realPostTaxReturn, drag: 0, description: 'True wealth compounding over inflation' },
+    { step: 1, key: 'nominal', label: 'Gross Nominal', rate: nominalReturn, drag: 0, description: 'Pre-tax annualized return' },
+    { step: 2, key: 'debt_tax', label: 'Sec 50AA Debt Drag', rate: afterDebt, drag: debtDrag, description: 'Slab rate debt fund taxation' },
+    { step: 3, key: 'equity_tax', label: 'Sec 112A/111A Equity Drag', rate: afterEq, drag: equityDrag, description: '12.5% LTCG / 20% STCG equity drag' },
+    { step: 4, key: 'cess', label: '4% Cess Drag', rate: afterCess, drag: cessDrag, description: 'Health & education cess overhead' },
+    { step: 5, key: 'inflation', label: 'CPI Inflation Drag', rate: decomp.realPostTaxReturn, drag: decomp.inflationDrag, description: 'Purchasing power deflator erosion' },
+    { step: 6, key: 'real', label: 'Real Purchasing XIRR', rate: decomp.realPostTaxReturn, drag: totalOverallDrag, description: 'True wealth compounding over inflation' },
   ];
 }
 
@@ -134,6 +139,7 @@ function resolveBackendStages(d: DragDecompositionDto): DragWaterfallStage[] {
   if (d.stages && d.stages.length > 0) {
     return d.stages.map((s) => ({
       step: s.step,
+      key: s.key,
       label: s.label,
       rate: s.rate,
       drag: s.drag,

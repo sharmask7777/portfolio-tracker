@@ -191,6 +191,7 @@ async function syncFamilyProfilesFromServer(profilesUrl: string, token: string):
 export interface SyncServerOptions {
   cpi?: number | undefined;
   taxBracket?: number | undefined;
+  horizonYears?: number | undefined;
   profileId?: string | undefined;
 }
 
@@ -198,17 +199,22 @@ function isValidNum(val: number | undefined): val is number {
   return typeof val === 'number' && !Number.isNaN(val);
 }
 
+function appendNumericParam(params: URLSearchParams, key: string, val: number | undefined): void {
+  if (isValidNum(val)) {
+    params.set(key, String(val));
+  }
+}
+
 function buildSummaryUrl(trimmedBase: string, options?: SyncServerOptions): string {
   const params = new URLSearchParams();
-  if (isValidNum(options?.cpi)) {
-    params.set('cpiInflationRate', String(options.cpi));
-  }
-  if (isValidNum(options?.taxBracket)) {
-    params.set('marginalTaxBracket', String(options.taxBracket));
-  }
-  const pid = options?.profileId?.trim();
-  if (pid) {
-    params.set('profileId', pid);
+  if (options) {
+    appendNumericParam(params, 'cpiInflationRate', options.cpi);
+    appendNumericParam(params, 'marginalTaxBracket', options.taxBracket);
+    appendNumericParam(params, 'horizonYears', options.horizonYears);
+    const pid = options.profileId?.trim();
+    if (pid) {
+      params.set('profileId', pid);
+    }
   }
   const qs = params.toString();
   return qs ? `${trimmedBase}/api/portfolio/summary?${qs}` : `${trimmedBase}/api/portfolio/summary`;
