@@ -9,6 +9,9 @@
 
 set -euo pipefail
 
+# Unset git hook env vars so git commands inside backend-rs resolve the worktree/repo root
+unset GIT_DIR GIT_WORK_TREE
+
 # Ensure standard cargo, homebrew, and developer tools binary paths are included in PATH
 if [ -d "/Library/Developer/CommandLineTools" ]; then
   export DEVELOPER_DIR="/Library/Developer/CommandLineTools"
