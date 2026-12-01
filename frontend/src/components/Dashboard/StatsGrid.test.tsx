@@ -240,4 +240,135 @@ describe('StatsGrid', () => {
     expect(screen.getAllByText('—').length).toBeGreaterThan(0);
     expect(screen.queryByText(/NaN/)).toBeNull();
   });
+
+  it('renders canonical 6-stage drags.stages with positive drag, cumulative rates, and dynamic tax slab', () => {
+    const canonicalMetrics = {
+      ...mockMetrics,
+      drags: {
+        ...mockMetrics.drags,
+        stages: [
+          {
+            step: 1,
+            key: 'nominal',
+            label: 'Nominal Gross XIRR',
+            rate: 0.25,
+            drag: 0,
+            description: 'Gross annualized return before taxes and inflation',
+          },
+          {
+            step: 2,
+            key: 'debt_tax',
+            label: 'Sec 50AA Debt Tax',
+            rate: 0.235,
+            drag: 0.015,
+            description: 'Slab-rate tax drag on debt and non-equity gains',
+          },
+          {
+            step: 3,
+            key: 'equity_tax',
+            label: 'Sec 112A / 111A Equity Tax',
+            rate: 0.2,
+            drag: 0.035,
+            description: 'LTCG/STCG tax drag on equity holdings',
+          },
+          {
+            step: 4,
+            key: 'cess',
+            label: 'Cess & Overheads',
+            rate: 0.195,
+            drag: 0.005,
+            description: '4% Health & Education Cess and surcharge',
+          },
+          {
+            step: 5,
+            key: 'inflation',
+            label: 'CPI Inflation',
+            rate: 0.132,
+            drag: 0.063,
+            description: 'Purchasing-power erosion from annual CPI inflation',
+          },
+          {
+            step: 6,
+            key: 'real',
+            label: 'Real Post-Tax XIRR',
+            rate: 0.132,
+            drag: 0.118,
+            description: 'Net real purchasing-power return',
+          },
+        ],
+      },
+    };
+
+    render(
+      <SettingsProvider>
+        <StatsGrid metrics={canonicalMetrics} performanceMode="XIRR" />
+      </SettingsProvider>
+    );
+
+    act(() => {
+      screen.getByText('Reality Check').click();
+    });
+
+    expect(screen.getByText(/1\. Nominal Gross XIRR/)).toBeDefined();
+    expect(screen.getByText('25.00%')).toBeDefined();
+    expect(screen.getByText(/2\. Sec 50AA Debt Tax/)).toBeDefined();
+    expect(screen.getByText('-1.50%')).toBeDefined();
+    expect(screen.getByText(/3\. Sec 112A \/ 111A Equity Tax/)).toBeDefined();
+    expect(screen.getByText('-3.50%')).toBeDefined();
+    expect(screen.getByText(/4\. Cess & Overheads/)).toBeDefined();
+    expect(screen.getByText('-0.50%')).toBeDefined();
+    expect(screen.getByText(/5\. CPI Inflation/)).toBeDefined();
+    expect(screen.getByText('-6.30%')).toBeDefined();
+    expect(screen.getByText(/6\. Real Post-Tax XIRR/)).toBeDefined();
+    expect(screen.getAllByText('13.20%').length).toBe(2);
+
+    // Benchmark banner reflects dynamic marginalTaxBracket instead of hardcoded 30%
+    expect(screen.getByText(/minus 30% slab & 6% CPI/)).toBeDefined();
+
+    act(() => {
+      screen.getByText(/Assumptions:/).click();
+    });
+    act(() => {
+      screen.getByText('20%').click();
+    });
+
+    expect(screen.getByText(/minus 20% slab & 6% CPI/)).toBeDefined();
+  });
+
+  it('styles negative step-6 real rate with danger color and handles zero or negative drag', () => {
+    const edgeStageMetrics = {
+      ...mockMetrics,
+      realPostTaxXirr: -0.025,
+      drags: {
+        ...mockMetrics.drags,
+        realPostTaxXirr: -0.025,
+        stages: [
+          { step: 1, key: 'nominal', label: 'Nominal Gross XIRR', rate: 0.03, drag: 0, description: 'Gross' },
+          { step: 2, key: 'debt_tax', label: 'Sec 50AA Debt Tax', rate: 0.03, drag: 0, description: 'Debt' },
+          { step: 3, key: 'equity_tax', label: 'Sec 112A / 111A Equity Tax', rate: 0.035, drag: -0.005, description: 'Equity' },
+          { step: 4, key: 'cess', label: 'Cess & Overheads', rate: 0.035, drag: 0, description: 'Cess' },
+          { step: 5, key: 'inflation', label: 'CPI Inflation', rate: -0.025, drag: 0.06, description: 'CPI' },
+          { step: 6, key: 'real', label: 'Real Post-Tax XIRR', rate: -0.025, drag: 0.055, description: 'Real' },
+        ],
+      },
+    };
+
+    render(
+      <SettingsProvider>
+        <StatsGrid metrics={edgeStageMetrics} performanceMode="XIRR" />
+      </SettingsProvider>
+    );
+
+    act(() => {
+      screen.getByText('Reality Check').click();
+    });
+
+    expect(screen.getAllByText('0.00%').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText('+0.50%')).toBeDefined();
+    expect(screen.getByText('-6.00%')).toBeDefined();
+
+    const realStageTitle = screen.getByText(/6\. Real Post-Tax XIRR/);
+    expect(realStageTitle).toHaveStyle({ color: 'var(--danger-color)' });
+    expect(screen.getAllByText('-2.50%').length).toBe(2);
+  });
 });

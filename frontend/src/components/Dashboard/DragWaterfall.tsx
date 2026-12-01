@@ -26,15 +26,24 @@ export const DragWaterfall: React.FC<DragWaterfallProps> = ({
         }}
       >
         {drags.stages.map((stage) => {
-          const isDrag = stage.drag < 0;
+          const isDrag = stage.step >= 2 && stage.step <= 5;
           const isReal = stage.step === 6;
           const color = isReal
-            ? 'var(--success-color)'
+            ? stage.rate >= 0
+              ? 'var(--success-color)'
+              : 'var(--danger-color)'
             : isDrag
             ? 'var(--danger-color)'
             : 'var(--text-primary)';
           const bgColor = isReal ? 'rgba(4, 120, 87, 0.08)' : 'var(--bg-secondary)';
           const borderColor = isReal ? 'rgba(4, 120, 87, 0.3)' : 'var(--border-color)';
+          const displayValue = isDrag
+            ? stage.drag > 0
+              ? `-${formatPercent(stage.drag)}`
+              : stage.drag < 0
+              ? `+${formatPercent(Math.abs(stage.drag))}`
+              : formatPercent(0)
+            : formatPercent(stage.rate);
 
           return (
             <div
@@ -50,7 +59,7 @@ export const DragWaterfall: React.FC<DragWaterfallProps> = ({
                 {stage.step}. {stage.label}
               </div>
               <div style={{ fontSize: '1.125rem', fontWeight: isReal ? 800 : 700, color }}>
-                {isDrag ? `-${formatPercent(stage.rate)}` : formatPercent(stage.rate)}
+                {displayValue}
               </div>
               <div style={{ fontSize: '0.6875rem', color: 'var(--text-secondary)' }}>
                 {stage.description}

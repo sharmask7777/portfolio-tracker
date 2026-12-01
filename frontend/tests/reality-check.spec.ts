@@ -28,12 +28,68 @@ test.describe('True Post-Tax XIRR & Zero-Tax Rebalancing Engine (Reality Check S
             dayChangePercentage: 0.24,
             drags: {
               nominalXirr: 0.182,
+              postTaxXirr: 0.158,
               debtDrag: 0.015,
               equityDrag: 0.008,
-              cessDrag: 0.001,
-              inflationDrag: 0.060,
+              cessAndOtherDrag: 0.001,
+              inflationDrag: 0.06,
+              totalTaxDrag: 0.024,
+              totalOverallDrag: 0.084,
               realPostTaxXirr: 0.098,
               benchmarkSpread: 0.078,
+              postTaxValue: 475000,
+              purchasingPowerValue: 398000,
+              purchasingPowerLoss: 102000,
+              stages: [
+                {
+                  step: 1,
+                  key: 'nominal',
+                  label: 'Nominal Gross XIRR',
+                  rate: 0.182,
+                  drag: 0,
+                  description: 'Gross annualized return before taxes and inflation',
+                },
+                {
+                  step: 2,
+                  key: 'debt_tax',
+                  label: 'Sec 50AA Debt Tax',
+                  rate: 0.167,
+                  drag: 0.015,
+                  description: 'Slab-rate tax drag on debt and non-equity gains',
+                },
+                {
+                  step: 3,
+                  key: 'equity_tax',
+                  label: 'Sec 112A / 111A Equity Tax',
+                  rate: 0.159,
+                  drag: 0.008,
+                  description: 'LTCG/STCG tax drag on equity holdings',
+                },
+                {
+                  step: 4,
+                  key: 'cess',
+                  label: 'Cess & Overheads',
+                  rate: 0.158,
+                  drag: 0.001,
+                  description: '4% Health & Education Cess and surcharge',
+                },
+                {
+                  step: 5,
+                  key: 'inflation',
+                  label: 'CPI Inflation',
+                  rate: 0.098,
+                  drag: 0.06,
+                  description: 'Purchasing-power erosion from annual CPI inflation',
+                },
+                {
+                  step: 6,
+                  key: 'real',
+                  label: 'Real Post-Tax XIRR',
+                  rate: 0.098,
+                  drag: 0.084,
+                  description: 'Net real purchasing-power return',
+                },
+              ],
             },
           },
           folios: [
@@ -248,11 +304,20 @@ test.describe('True Post-Tax XIRR & Zero-Tax Rebalancing Engine (Reality Check S
     await expect(page.getByText(/Gross: ₹5,00,000/i)).toBeVisible();
     await expect(page.getByText(/Nominal: 18.20%/i)).toBeVisible();
 
-    // 4. Verify Stepped Return Drag Teardown Banner is now rendered
+    // 4. Verify Stepped Return Drag Teardown Banner renders canonical 6-stage waterfall
     await expect(page.getByText(/Return Drag Teardown:/i)).toBeVisible();
-    await expect(page.getByText('Inflation Drag')).toBeVisible();
-    await expect(page.getByText(/Real Purchasing XIRR/i)).toBeVisible();
+    await expect(page.getByText('1. Nominal Gross XIRR')).toBeVisible();
+    await expect(page.getByText('2. Sec 50AA Debt Tax')).toBeVisible();
+    await expect(page.getByText('-1.50%')).toBeVisible();
+    await expect(page.getByText('3. Sec 112A / 111A Equity Tax')).toBeVisible();
+    await expect(page.getByText('-0.80%')).toBeVisible();
+    await expect(page.getByText('4. Cess & Overheads')).toBeVisible();
+    await expect(page.getByText('-0.10%')).toBeVisible();
+    await expect(page.getByText('5. CPI Inflation')).toBeVisible();
+    await expect(page.getByText('-6.00%')).toBeVisible();
+    await expect(page.getByText('6. Real Post-Tax XIRR')).toBeVisible();
     await expect(page.getByText(/Safe-Asset Benchmark Comparison/i)).toBeVisible();
+    await expect(page.getByText(/minus 30% slab & 6% CPI/i)).toBeVisible();
   });
 
   test('assumptions popover and navigation bridge to Tax Optimization work seamlessly', async ({
@@ -269,8 +334,12 @@ test.describe('True Post-Tax XIRR & Zero-Tax Rebalancing Engine (Reality Check S
 
     // Popover content should be visible
     await expect(page.getByText('Reality Check Assumptions')).toBeVisible();
-    await expect(page.getByText(/Annual CPI Inflation/i)).toBeVisible();
+    await expect(page.getByText('Annual CPI Inflation', { exact: true })).toBeVisible();
     await expect(page.getByText(/Marginal Income Tax Slab/i)).toBeVisible();
+
+    // Update marginal tax slab and verify banner updates dynamically
+    await page.getByRole('button', { name: '20%' }).click();
+    await expect(page.getByText(/minus 20% slab & 6% CPI/i)).toBeVisible();
 
     // Close popover
     await page.getByRole('button', { name: '✕' }).click();
