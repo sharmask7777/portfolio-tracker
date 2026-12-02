@@ -47,4 +47,5 @@ Lightweight engineering mandates for AI agents working on Portfolio Tracker. For
 - **Domain Glossary:** [CONCEPTS.md](CONCEPTS.md)
 - **Architecture, Domain Internals, Plans, Specs & SOPs:** [docs/README.md](docs/README.md)
 - **Documented Solutions:** [docs/solutions/](docs/solutions/)
+- **Repository Skills:** [UAT-Driven Development](skills/uat-driven-development/SKILL.md) · [UAT Native & Web Testing](skills/uat-native-testing/SKILL.md) · [CLI-Anything Portfolio](skills/cli-anything-portfolio/SKILL.md)
 - **Test Catalogs:** [Backend](backend-rs/crates/portfolio-core/tests/README.md) · [Frontend](frontend/tests/README.md) · [Mobile](mobile/README.md)
