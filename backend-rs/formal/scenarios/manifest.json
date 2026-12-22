@@ -93,7 +93,6 @@
     { "path": "backend-rs/crates/portfolio-db/tests/stock_metadata_test.rs", "reason": "io_integration", "native_tests": 0 },
     { "path": "backend-rs/crates/portfolio-exact/tests/arithmetic_test.rs", "reason": "kernel_unit_tests", "native_tests": 6 },
     { "path": "backend-rs/crates/portfolio-exact/tests/refinement_runner.rs", "reason": "refinement_harness", "native_tests": 7 },
-    { "path": "backend-rs/crates/portfolio-exact/tests/refinement_vectors.rs", "reason": "refinement_harness", "native_tests": 0 },
     { "path": "backend-rs/crates/portfolio-exact/tests/date_tax_test.rs", "reason": "kernel_unit_tests", "native_tests": 12 },
     { "path": "backend-rs/crates/portfolio-exact/tests/decision_test.rs", "reason": "kernel_unit_tests", "native_tests": 3 },
     { "path": "backend-rs/crates/portfolio-exact/tests/fifo_test.rs", "reason": "kernel_unit_tests", "native_tests": 7 },

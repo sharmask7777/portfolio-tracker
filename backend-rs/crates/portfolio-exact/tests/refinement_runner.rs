@@ -12,7 +12,7 @@ use portfolio_exact::performance::{XirrGuardDecision, xirr_guard};
 use portfolio_exact::tax::loss_setoff::apply_capital_loss_set_off_with_slab;
 use portfolio_exact::tax::{HoldingKind, TaxKind, TaxSectionKind, classify, compute_deemed_cost};
 
-include!("refinement_vectors.rs");
+include!("support/refinement_vectors.rs");
 
 #[test]
 #[ignore = "run by verify-formal.sh"]

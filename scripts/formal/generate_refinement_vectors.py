@@ -18,7 +18,13 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 VECTORS_OUTPUT = REPO_ROOT / "backend-rs" / "formal" / "refinement" / "vectors.json"
 RUST_VECTORS_OUTPUT = (
-    REPO_ROOT / "backend-rs" / "crates" / "portfolio-exact" / "tests" / "refinement_vectors.rs"
+    REPO_ROOT
+    / "backend-rs"
+    / "crates"
+    / "portfolio-exact"
+    / "tests"
+    / "support"
+    / "refinement_vectors.rs"
 )
 
 SEED = 0xC0FFEE
@@ -337,42 +343,49 @@ def render() -> dict[Path, str]:
 
 /// Case ids, aligned with [`ARITHMETIC_CASES`].
 #[rustfmt::skip]
+#[allow(missing_docs)]
 pub static ARITHMETIC_IDS: &[&str] = &[
     {arithmetic_ids},
 ];
 
 /// `(numerator, positive denominator)` inputs for `round_div_nearest_even`.
 #[rustfmt::skip]
+#[allow(missing_docs)]
 pub static ARITHMETIC_CASES: &[(i128, i128)] = &[
     {arithmetic_pairs},
 ];
 
 /// Case ids, aligned with [`DATE_CASES`].
 #[rustfmt::skip]
+#[allow(missing_docs)]
 pub static DATE_IDS: &[&str] = &[
     {date_ids},
 ];
 
 /// `(year, month, day, months offset)` inputs for `add_months`.
 #[rustfmt::skip]
+#[allow(missing_docs)]
 pub static DATE_CASES: &[(i32, u8, u8, i32)] = &[
     {date_rows},
 ];
 
 /// Case ids, aligned with [`CLASSIFICATION_CASES`].
 #[rustfmt::skip]
+#[allow(missing_docs)]
 pub static CLASSIFICATION_IDS: &[&str] = &[
     {classification_ids},
 ];
 
 /// `(is_equity, buy, sell, slab)` inputs for `classify`.
 #[rustfmt::skip]
+#[allow(missing_docs, clippy::type_complexity)]
 pub static CLASSIFICATION_CASES: &[(bool, (i32, u8, u8), (i32, u8, u8), (i128, i128))] = &[
     {classification_rows},
 ];
 
 /// Case ids, aligned with [`GRANDFATHERING_CASES`].
 #[rustfmt::skip]
+#[allow(missing_docs)]
 pub static GRANDFATHERING_IDS: &[&str] = &[
     {grandfathering_ids},
 ];
@@ -380,42 +393,49 @@ pub static GRANDFATHERING_IDS: &[&str] = &[
 /// `(is_equity, buy, sell, units, actual_nav, sell_nav, fmv, is_anchor)` inputs
 /// for `compute_deemed_cost`.
 #[rustfmt::skip]
+#[allow(missing_docs, clippy::type_complexity)]
 pub static GRANDFATHERING_CASES: &[(bool, (i32, u8, u8), (i32, u8, u8), i128, i128, i128, Option<i128>, bool)] = &[
     {grandfathering_rows},
 ];
 
 /// Case ids, aligned with [`LOSS_SET_OFF_CASES`].
 #[rustfmt::skip]
+#[allow(missing_docs)]
 pub static LOSS_SET_OFF_IDS: &[&str] = &[
     {loss_set_off_ids},
 ];
 
 /// `(stcg, ltcg, slab)` inputs for `apply_capital_loss_set_off_with_slab`.
 #[rustfmt::skip]
+#[allow(missing_docs)]
 pub static LOSS_SET_OFF_CASES: &[(i128, i128, i128)] = &[
     {loss_set_off_rows},
 ];
 
 /// Case ids, aligned with [`ADVANCE_TAX_CASES`].
 #[rustfmt::skip]
+#[allow(missing_docs)]
 pub static ADVANCE_TAX_IDS: &[&str] = &[
     {advance_tax_ids},
 ];
 
 /// `(year, month, day)` inputs for `advance_tax_quarter`.
 #[rustfmt::skip]
+#[allow(missing_docs)]
 pub static ADVANCE_TAX_CASES: &[(i32, u8, u8)] = &[
     {advance_tax_rows},
 ];
 
 /// Case ids, aligned with [`PERFORMANCE_GUARD_CASES`].
 #[rustfmt::skip]
+#[allow(missing_docs)]
 pub static PERFORMANCE_GUARD_IDS: &[&str] = &[
     {performance_guard_ids},
 ];
 
 /// `(holding_days, total_invested, total_redeemed)` inputs for `xirr_guard`.
 #[rustfmt::skip]
+#[allow(missing_docs)]
 pub static PERFORMANCE_GUARD_CASES: &[(i64, i128, i128)] = &[
     {performance_guard_rows},
 ];
