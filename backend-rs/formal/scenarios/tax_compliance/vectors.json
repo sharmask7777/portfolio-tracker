@@ -1,0 +1,618 @@
+{
+  "version": "1",
+  "description": "Extracted synthetic scenario fixtures for tax compliance and exhaustive coverage tests (Task 3). Existing oracle fixtures in golden_tax_vectors.json remain unchanged.",
+  "loss_set_off_cases": [
+    {
+      "id": "capital_loss_set_off_rules",
+      "asset_name": "Equity Fund",
+      "asset_type": "MutualFund",
+      "tax_slab": "0.30",
+      "transactions": [
+        {
+          "id": "t1",
+          "date": "2023-01-01",
+          "tx_type": "Buy",
+          "units": "100.0000",
+          "nav": "100.0000"
+        },
+        {
+          "id": "t2",
+          "date": "2024-08-01",
+          "tx_type": "Sell",
+          "units": "100.0000",
+          "nav": "200.0000"
+        },
+        {
+          "id": "t3",
+          "date": "2024-05-01",
+          "tx_type": "Buy",
+          "units": "100.0000",
+          "nav": "100.0000"
+        },
+        {
+          "id": "t4",
+          "date": "2024-08-01",
+          "tx_type": "Sell",
+          "units": "100.0000",
+          "nav": "60.0000"
+        }
+      ],
+      "realized_stcg": "-4000.00",
+      "realized_ltcg": "10000.00",
+      "realized_slab": "0.00",
+      "expected_taxable_stcg": "0.00",
+      "expected_taxable_ltcg": "6000.00",
+      "expected_taxable_slab": "0.00",
+      "check_fy_helpers": false
+    },
+    {
+      "id": "tax_setoff_and_fy_helpers",
+      "realized_stcg": "-20000.00",
+      "realized_ltcg": "60000.00",
+      "realized_slab": "10000.00",
+      "expected_taxable_stcg": "0.00",
+      "expected_taxable_ltcg": "50000.00",
+      "expected_taxable_slab": "0.00",
+      "check_fy_helpers": true
+    }
+  ],
+  "advance_tax_cases": [
+    {
+      "id": "advance_tax_quarters_and_table_f",
+      "dates": [
+        "2024-05-15",
+        "2024-06-20",
+        "2024-07-25",
+        "2024-10-15",
+        "2025-01-15",
+        "2025-03-20"
+      ],
+      "expected_quarters": ["Q1", "Q2A", "Q2B", "Q3", "Q4", "Q5"]
+    }
+  ],
+  "itr_cases": [
+    {
+      "id": "itr_invariant_gate_rejects_quarterly_mismatch",
+      "checks": [
+        {
+          "financial_year": "2024-25",
+          "net_realized": "500.00",
+          "quarterly_gains": ["100.00", "0.00", "0.00", "0.00", "0.00", "0.00"],
+          "exempt_ltcg_112a": "50000.00",
+          "taxable_stcg": "0.00",
+          "taxable_ltcg": "500.00",
+          "taxable_slab": "0.00",
+          "expected_result": "quarterly_mismatch",
+          "expected_value": "100.00",
+          "expected_related": "500.00"
+        }
+      ]
+    },
+    {
+      "id": "itr_invariant_gate_rejects_exceeding_112a_exemption",
+      "checks": [
+        {
+          "financial_year": "2024-25",
+          "net_realized": "200000.00",
+          "quarterly_gains": ["200000.00", "0.00", "0.00", "0.00", "0.00", "0.00"],
+          "exempt_ltcg_112a": "130000.00",
+          "taxable_stcg": "0.00",
+          "taxable_ltcg": "70000.00",
+          "taxable_slab": "0.00",
+          "expected_result": "exemption_exceeds_limit",
+          "expected_value": "130000.00",
+          "expected_related": "125000.00"
+        },
+        {
+          "financial_year": "2023-24",
+          "net_realized": "200000.00",
+          "quarterly_gains": ["200000.00", "0.00", "0.00", "0.00", "0.00", "0.00"],
+          "exempt_ltcg_112a": "105000.00",
+          "taxable_stcg": "0.00",
+          "taxable_ltcg": "95000.00",
+          "taxable_slab": "0.00",
+          "expected_result": "exemption_exceeds_limit",
+          "expected_value": "105000.00",
+          "expected_related": "100000.00"
+        }
+      ]
+    },
+    {
+      "id": "itr_invariant_gate_rejects_negative_112a_exemption",
+      "checks": [
+        {
+          "financial_year": "2024-25",
+          "net_realized": "100000.00",
+          "quarterly_gains": ["100000.00", "0.00", "0.00", "0.00", "0.00", "0.00"],
+          "exempt_ltcg_112a": "-5000.00",
+          "taxable_stcg": "0.00",
+          "taxable_ltcg": "100000.00",
+          "taxable_slab": "0.00",
+          "expected_result": "negative_exemption",
+          "expected_value": "-5000.00",
+          "expected_related": "0.00"
+        }
+      ]
+    },
+    {
+      "id": "itr_invariant_gate_rejects_negative_taxable_gain",
+      "checks": [
+        {
+          "financial_year": "2024-25",
+          "net_realized": "100.00",
+          "quarterly_gains": ["100.00", "0.00", "0.00", "0.00", "0.00", "0.00"],
+          "exempt_ltcg_112a": "0.00",
+          "taxable_stcg": "-50.00",
+          "taxable_ltcg": "150.00",
+          "taxable_slab": "0.00",
+          "expected_result": "negative_taxable_gain",
+          "expected_value": "-50.00",
+          "expected_related": "0.00"
+        }
+      ]
+    },
+    {
+      "id": "itr_invariant_gate_accepts_valid_report",
+      "checks": [
+        {
+          "financial_year": "2024-25",
+          "net_realized": "100000.00",
+          "quarterly_gains": [
+            "20000.00",
+            "20000.00",
+            "20000.00",
+            "20000.00",
+            "10000.00",
+            "10000.00"
+          ],
+          "exempt_ltcg_112a": "80000.00",
+          "taxable_stcg": "20000.00",
+          "taxable_ltcg": "0.00",
+          "taxable_slab": "0.00",
+          "expected_result": "ok",
+          "expected_value": "0.00",
+          "expected_related": "0.00"
+        }
+      ]
+    }
+  ],
+  "report_totals_cases": [
+    {
+      "id": "fy_scoped_tax_report_and_schedule_cg_csv_generation",
+      "kind": "gain_report",
+      "asset_name": "Synthetic Equity Fund",
+      "asset_type": "MutualFund",
+      "financial_year": "2024-25",
+      "is_equity": true,
+      "buy_date": "2022-01-10",
+      "sell_date": "2024-08-15",
+      "units": "1000.0000",
+      "buy_nav": "100.0000",
+      "sell_nav": "150.0000",
+      "tax_slab": "0.30",
+      "grandfather_nav": null,
+      "expected_gain": "50000.00",
+      "expected_tax_before_cess": "6250.00",
+      "expected_cess": "250.00",
+      "expected_estimated_tax": "6500.00",
+      "expected_tax_kind": "Ltcg",
+      "expected_section": "Sec112A12_5",
+      "expected_rate": "0.125",
+      "expected_quarter": "Q2B",
+      "expected_table_f_gain": "50000.00",
+      "expected_table_f_tax": "6500.00",
+      "expected_section_total_gain": "50000.00",
+      "expected_section_total_tax": "6500.00"
+    },
+    {
+      "id": "table_f_and_section_totals_serialize_money_as_json_numbers",
+      "kind": "gain_report",
+      "asset_name": "Test Equity Fund - Direct Plan - Growth",
+      "asset_type": "MutualFund",
+      "financial_year": "2024-25",
+      "is_equity": true,
+      "buy_date": "2023-01-01",
+      "sell_date": "2024-08-01",
+      "units": "100.0000",
+      "buy_nav": "100.0000",
+      "sell_nav": "200.0000",
+      "tax_slab": "0.30",
+      "grandfather_nav": null,
+      "expected_gain": "10000.00",
+      "expected_tax_before_cess": "1250.00",
+      "expected_cess": "50.00",
+      "expected_estimated_tax": "1300.00",
+      "expected_tax_kind": "Ltcg",
+      "expected_section": "Sec112A12_5",
+      "expected_rate": "0.125",
+      "expected_quarter": "Q2B",
+      "expected_table_f_gain": "10000.00",
+      "expected_table_f_tax": "1300.00",
+      "expected_section_total_gain": "10000.00",
+      "expected_section_total_tax": "1300.00"
+    }
+  ],
+  "rules_cases": [
+    {
+      "id": "unrealized_tax_equity_stcg_post_budget_2024",
+      "kind": "sell_simulation",
+      "asset_name": "Equity Fund",
+      "asset_type": "MutualFund",
+      "is_equity": true,
+      "buy_date": "2024-08-01",
+      "sell_date": "2024-10-01",
+      "units": "10.0000",
+      "buy_nav": "100.0000",
+      "sell_nav": "150.0000",
+      "tax_slab": "0.30",
+      "grandfather_nav": null,
+      "exit_load_rate": "0.00",
+      "expected_value": "1500.00",
+      "expected_exit_load": "0.00",
+      "expected_deemed_cost": "1000.00",
+      "expected_gain": "500.00",
+      "expected_tax_before_cess": "100.00",
+      "expected_cess": "4.00",
+      "expected_estimated_tax": "104.00",
+      "expected_tax_kind": "Stcg",
+      "expected_section": "Sec111A20",
+      "expected_rate": "0.20"
+    },
+    {
+      "id": "unrealized_tax_equity_ltcg_post_budget_2024",
+      "kind": "sell_simulation",
+      "asset_name": "Equity Fund",
+      "asset_type": "MutualFund",
+      "is_equity": true,
+      "buy_date": "2023-01-01",
+      "sell_date": "2024-10-01",
+      "units": "10.0000",
+      "buy_nav": "100.0000",
+      "sell_nav": "200.0000",
+      "tax_slab": "0.30",
+      "grandfather_nav": null,
+      "exit_load_rate": "0.00",
+      "expected_value": "2000.00",
+      "expected_exit_load": "0.00",
+      "expected_deemed_cost": "1000.00",
+      "expected_gain": "1000.00",
+      "expected_tax_before_cess": "125.00",
+      "expected_cess": "5.00",
+      "expected_estimated_tax": "130.00",
+      "expected_tax_kind": "Ltcg",
+      "expected_section": "Sec112A12_5",
+      "expected_rate": "0.125"
+    },
+    {
+      "id": "unrealized_tax_debt_section_50aa",
+      "kind": "sell_simulation",
+      "asset_name": "Corporate Debt Fund",
+      "asset_type": "MutualFund",
+      "is_equity": false,
+      "buy_date": "2023-04-15",
+      "sell_date": "2024-10-01",
+      "units": "100.0000",
+      "buy_nav": "100.0000",
+      "sell_nav": "120.0000",
+      "tax_slab": "0.30",
+      "grandfather_nav": null,
+      "exit_load_rate": "0.00",
+      "expected_value": "12000.00",
+      "expected_exit_load": "0.00",
+      "expected_deemed_cost": "10000.00",
+      "expected_gain": "2000.00",
+      "expected_tax_before_cess": "600.00",
+      "expected_cess": "24.00",
+      "expected_estimated_tax": "624.00",
+      "expected_tax_kind": "Slab",
+      "expected_section": "Sec50AA",
+      "expected_rate": "0.30"
+    },
+    {
+      "id": "unrealized_tax_loss_yields_zero_tax",
+      "kind": "sell_simulation",
+      "asset_name": "Equity Fund",
+      "asset_type": "MutualFund",
+      "is_equity": true,
+      "buy_date": "2024-01-01",
+      "sell_date": "2024-10-01",
+      "units": "10.0000",
+      "buy_nav": "100.0000",
+      "sell_nav": "80.0000",
+      "tax_slab": "0.30",
+      "grandfather_nav": null,
+      "exit_load_rate": "0.00",
+      "expected_value": "800.00",
+      "expected_exit_load": "0.00",
+      "expected_deemed_cost": "1000.00",
+      "expected_gain": "-200.00",
+      "expected_tax_before_cess": "0.00",
+      "expected_cess": "0.00",
+      "expected_estimated_tax": "0.00",
+      "expected_tax_kind": "Stcg",
+      "expected_section": "Sec111A20",
+      "expected_rate": "0.20"
+    },
+    {
+      "id": "exit_load_calculation_and_metadata_parsing",
+      "kind": "exit_load",
+      "checks": [
+        {
+          "category": "Exempt",
+          "asset_name": "Reliance Industries",
+          "asset_type": "Stock",
+          "buy_date": "2024-01-01",
+          "sell_date": "2024-02-01",
+          "value": "100000.00",
+          "override_rate": null,
+          "metadata": null,
+          "expected_load": "0.00"
+        },
+        {
+          "category": "Exempt",
+          "asset_name": "Axis ELSS Tax Saver Fund",
+          "asset_type": "MutualFund",
+          "buy_date": "2024-01-01",
+          "sell_date": "2024-06-01",
+          "value": "100000.00",
+          "override_rate": null,
+          "metadata": null,
+          "expected_load": "0.00"
+        },
+        {
+          "category": "ParagParikhFlexi",
+          "asset_name": "Parag Parikh Flexi Cap Fund",
+          "asset_type": "MutualFund",
+          "buy_date": "2024-01-01",
+          "sell_date": "2024-06-01",
+          "value": "100000.00",
+          "override_rate": null,
+          "metadata": null,
+          "expected_load": "2000.00"
+        },
+        {
+          "category": "ParagParikhFlexi",
+          "asset_name": "Parag Parikh Flexi Cap Fund",
+          "asset_type": "MutualFund",
+          "buy_date": "2024-01-01",
+          "sell_date": "2025-06-01",
+          "value": "100000.00",
+          "override_rate": null,
+          "metadata": null,
+          "expected_load": "1000.00"
+        },
+        {
+          "category": "ParagParikhFlexi",
+          "asset_name": "Parag Parikh Flexi Cap Fund",
+          "asset_type": "MutualFund",
+          "buy_date": "2024-01-01",
+          "sell_date": "2026-06-01",
+          "value": "100000.00",
+          "override_rate": null,
+          "metadata": null,
+          "expected_load": "0.00"
+        },
+        {
+          "category": "Equity",
+          "asset_name": "HDFC Top 100 Fund",
+          "asset_type": "MutualFund",
+          "buy_date": "2024-01-01",
+          "sell_date": "2024-06-01",
+          "value": "100000.00",
+          "override_rate": null,
+          "metadata": null,
+          "expected_load": "1000.00"
+        },
+        {
+          "category": "Equity",
+          "asset_name": "HDFC Top 100 Fund",
+          "asset_type": "MutualFund",
+          "buy_date": "2024-01-01",
+          "sell_date": "2025-06-01",
+          "value": "100000.00",
+          "override_rate": null,
+          "metadata": null,
+          "expected_load": "0.00"
+        },
+        {
+          "category": "Arbitrage",
+          "asset_name": "Kotak Arbitrage Fund",
+          "asset_type": "MutualFund",
+          "buy_date": "2024-01-01",
+          "sell_date": "2024-01-15",
+          "value": "100000.00",
+          "override_rate": null,
+          "metadata": null,
+          "expected_load": "250.00"
+        },
+        {
+          "category": "Arbitrage",
+          "asset_name": "Kotak Arbitrage Fund",
+          "asset_type": "MutualFund",
+          "buy_date": "2024-01-01",
+          "sell_date": "2024-02-15",
+          "value": "100000.00",
+          "override_rate": null,
+          "metadata": null,
+          "expected_load": "0.00"
+        },
+        {
+          "category": "Exempt",
+          "asset_name": "Custom Fund",
+          "asset_type": "MutualFund",
+          "buy_date": "2024-01-01",
+          "sell_date": "2024-01-15",
+          "value": "100000.00",
+          "override_rate": "0.01",
+          "metadata": "1% if redeemed within 30 days, Nil thereafter",
+          "expected_load": "1000.00"
+        },
+        {
+          "category": "Exempt",
+          "asset_name": "Custom Fund",
+          "asset_type": "MutualFund",
+          "buy_date": "2024-01-01",
+          "sell_date": "2024-02-15",
+          "value": "100000.00",
+          "override_rate": "0.00",
+          "metadata": "1% if redeemed within 30 days, Nil thereafter",
+          "expected_load": "0.00"
+        }
+      ]
+    },
+    {
+      "id": "withdrawal_simulation_ltcg_12_5_and_exit_load",
+      "kind": "sell_simulation",
+      "asset_name": "HDFC Top 100 Fund",
+      "asset_type": "MutualFund",
+      "is_equity": true,
+      "buy_date": "2023-01-01",
+      "sell_date": "2024-08-01",
+      "units": "100.0000",
+      "buy_nav": "100.0000",
+      "sell_nav": "200.0000",
+      "tax_slab": "0.30",
+      "grandfather_nav": null,
+      "exit_load_rate": "0.00",
+      "expected_value": "20000.00",
+      "expected_exit_load": "0.00",
+      "expected_deemed_cost": "10000.00",
+      "expected_gain": "10000.00",
+      "expected_tax_before_cess": "1250.00",
+      "expected_cess": "50.00",
+      "expected_estimated_tax": "1300.00",
+      "expected_tax_kind": "Ltcg",
+      "expected_section": "Sec112A12_5",
+      "expected_rate": "0.125"
+    },
+    {
+      "id": "withdrawal_simulation_stcg_20_and_exit_load",
+      "kind": "sell_simulation",
+      "asset_name": "HDFC Top 100 Fund",
+      "asset_type": "MutualFund",
+      "is_equity": true,
+      "buy_date": "2024-05-01",
+      "sell_date": "2024-08-01",
+      "units": "100.0000",
+      "buy_nav": "100.0000",
+      "sell_nav": "200.0000",
+      "tax_slab": "0.30",
+      "grandfather_nav": null,
+      "exit_load_rate": "0.01",
+      "expected_value": "20000.00",
+      "expected_exit_load": "200.00",
+      "expected_deemed_cost": "10000.00",
+      "expected_gain": "9800.00",
+      "expected_tax_before_cess": "1960.00",
+      "expected_cess": "78.40",
+      "expected_estimated_tax": "2038.40",
+      "expected_tax_kind": "Stcg",
+      "expected_section": "Sec111A20",
+      "expected_rate": "0.20"
+    },
+    {
+      "id": "section_112a_harvest_ticket_compliance",
+      "kind": "harvest",
+      "as_of": "2025-03-15",
+      "exemption_limit": "125000.00",
+      "realized_ltcg_fy": "50000.00",
+      "lot_gain": "50000.00",
+      "expected_remaining_exemption": "75000.00",
+      "expected_harvestable_gain": "50000.00",
+      "elss_buy_date": "2023-01-01",
+      "elss_as_of": "2025-03-15",
+      "expected_elss_expiry": "2026-01-01",
+      "expected_elss_locked": true,
+      "pp_buy_date": "2024-01-01",
+      "pp_as_of": "2025-03-15",
+      "expected_pp_exit_load_rate": "0.01",
+      "tax_rate": "0.125",
+      "expected_tax_savings": "6250.00",
+      "holdings": [
+        {
+          "asset_name": "Mirae Asset Large Cap Fund - Direct Plan - Growth",
+          "folio_id": "folio-eq1",
+          "buy_date": "2023-01-01",
+          "units": "1000.0000",
+          "buy_nav": "100.0000",
+          "current_nav": "150.0000"
+        },
+        {
+          "asset_name": "Mirae Asset ELSS Tax Saver Fund - Direct Plan - Growth",
+          "folio_id": "folio-elss1",
+          "buy_date": "2023-01-01",
+          "units": "500.0000",
+          "buy_nav": "100.0000",
+          "current_nav": "150.0000"
+        },
+        {
+          "asset_name": "Parag Parikh Flexi Cap Fund - Direct Plan - Growth",
+          "folio_id": "folio-pp1",
+          "buy_date": "2024-01-01",
+          "units": "400.0000",
+          "buy_nav": "100.0000",
+          "current_nav": "150.0000"
+        }
+      ]
+    },
+    {
+      "id": "cost_inflation_index_table_coverage",
+      "kind": "cii_table",
+      "range_start": 2001,
+      "range_count": 25,
+      "out_of_range_year": 1999,
+      "expected_all_present": true,
+      "expected_out_none": true
+    },
+    {
+      "id": "exit_load_parag_parikh_liquid_and_arbitrage_are_zero",
+      "kind": "exit_load",
+      "checks": [
+        {
+          "category": "Liquid",
+          "asset_name": "Parag Parikh Liquid Fund",
+          "asset_type": "MutualFund",
+          "buy_date": "2024-01-01",
+          "sell_date": "2024-02-01",
+          "value": "100000.00",
+          "override_rate": null,
+          "metadata": null,
+          "expected_load": "0.00"
+        },
+        {
+          "category": "Arbitrage",
+          "asset_name": "Parag Parikh Arbitrage Fund",
+          "asset_type": "MutualFund",
+          "buy_date": "2024-01-01",
+          "sell_date": "2024-02-01",
+          "value": "100000.00",
+          "override_rate": null,
+          "metadata": null,
+          "expected_load": "0.00"
+        },
+        {
+          "category": "Overnight",
+          "asset_name": "HDFC Overnight Fund",
+          "asset_type": "MutualFund",
+          "buy_date": "2024-01-01",
+          "sell_date": "2024-02-01",
+          "value": "100000.00",
+          "override_rate": null,
+          "metadata": null,
+          "expected_load": "0.00"
+        },
+        {
+          "category": "ParagParikhFlexi",
+          "asset_name": "Parag Parikh Flexi Cap Fund",
+          "asset_type": "MutualFund",
+          "buy_date": "2024-01-01",
+          "sell_date": "2024-02-01",
+          "value": "100000.00",
+          "override_rate": null,
+          "metadata": null,
+          "expected_load": "2000.00"
+        }
+      ]
+    }
+  ]
+}

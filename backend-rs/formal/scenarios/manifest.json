@@ -12,6 +12,35 @@
       "path": "backend-rs/crates/portfolio-core/tests/fixtures/golden_tax_vectors.json",
       "collection": "classification_vectors",
       "prefix": "golden"
+    },
+    {
+      "kind": "fixture",
+      "path": "backend-rs/crates/portfolio-core/tests/fixtures/golden_tax_vectors.json",
+      "collection": "loss_set_off_vectors",
+      "prefix": "golden"
+    },
+    {
+      "kind": "fixture",
+      "path": "backend-rs/crates/portfolio-core/tests/fixtures/golden_tax_vectors.json",
+      "collection": "advance_tax_vectors",
+      "prefix": "golden"
+    },
+    {
+      "kind": "rust_tests",
+      "path": "backend-rs/crates/portfolio-core/tests/tax_compliance_test.rs",
+      "prefix": "compliance",
+      "exclude": [
+        "test_performance_metrics_post_tax_parity",
+        "test_closed_position_calculates_realized_xirr"
+      ]
+    },
+    {
+      "kind": "rust_tests",
+      "path": "backend-rs/crates/portfolio-core/tests/exhaustive_coverage_test.rs",
+      "prefix": "exhaustive",
+      "include": [
+        "test_tax_setoff_and_fy_helpers"
+      ]
     }
   ],
   "scenarios": [
@@ -244,6 +273,442 @@
         "path": "backend-rs/crates/portfolio-core/tests/fixtures/golden_tax_vectors.json",
         "collection": "classification_vectors",
         "id": "cls_11_debt_pre_2023_stcg"
+      }
+    },
+    {
+      "id": "golden.lso_01_ltcl_cannot_absorb_stcg",
+      "domain": "tax.loss_set_off",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "fixture",
+        "path": "backend-rs/crates/portfolio-core/tests/fixtures/golden_tax_vectors.json",
+        "collection": "loss_set_off_vectors",
+        "id": "lso_01_ltcl_cannot_absorb_stcg"
+      }
+    },
+    {
+      "id": "golden.lso_02_stcl_absorbs_ltcg",
+      "domain": "tax.loss_set_off",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "fixture",
+        "path": "backend-rs/crates/portfolio-core/tests/fixtures/golden_tax_vectors.json",
+        "collection": "loss_set_off_vectors",
+        "id": "lso_02_stcl_absorbs_ltcg"
+      }
+    },
+    {
+      "id": "golden.lso_03_stcl_exceeds_ltcg",
+      "domain": "tax.loss_set_off",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "fixture",
+        "path": "backend-rs/crates/portfolio-core/tests/fixtures/golden_tax_vectors.json",
+        "collection": "loss_set_off_vectors",
+        "id": "lso_03_stcl_exceeds_ltcg"
+      }
+    },
+    {
+      "id": "golden.lso_04_sec50aa_stcl_absorbs_stcg_then_ltcg",
+      "domain": "tax.loss_set_off",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "fixture",
+        "path": "backend-rs/crates/portfolio-core/tests/fixtures/golden_tax_vectors.json",
+        "collection": "loss_set_off_vectors",
+        "id": "lso_04_sec50aa_stcl_absorbs_stcg_then_ltcg"
+      }
+    },
+    {
+      "id": "golden.lso_05_all_losses_no_gains",
+      "domain": "tax.loss_set_off",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "fixture",
+        "path": "backend-rs/crates/portfolio-core/tests/fixtures/golden_tax_vectors.json",
+        "collection": "loss_set_off_vectors",
+        "id": "lso_05_all_losses_no_gains"
+      }
+    },
+    {
+      "id": "golden.lso_06_all_gains_no_losses",
+      "domain": "tax.loss_set_off",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "fixture",
+        "path": "backend-rs/crates/portfolio-core/tests/fixtures/golden_tax_vectors.json",
+        "collection": "loss_set_off_vectors",
+        "id": "lso_06_all_gains_no_losses"
+      }
+    },
+    {
+      "id": "golden.at_01_q1",
+      "domain": "tax.advance_tax",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "fixture",
+        "path": "backend-rs/crates/portfolio-core/tests/fixtures/golden_tax_vectors.json",
+        "collection": "advance_tax_vectors",
+        "id": "at_01_q1"
+      }
+    },
+    {
+      "id": "golden.at_02_q2a",
+      "domain": "tax.advance_tax",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "fixture",
+        "path": "backend-rs/crates/portfolio-core/tests/fixtures/golden_tax_vectors.json",
+        "collection": "advance_tax_vectors",
+        "id": "at_02_q2a"
+      }
+    },
+    {
+      "id": "golden.at_03_q2b",
+      "domain": "tax.advance_tax",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "fixture",
+        "path": "backend-rs/crates/portfolio-core/tests/fixtures/golden_tax_vectors.json",
+        "collection": "advance_tax_vectors",
+        "id": "at_03_q2b"
+      }
+    },
+    {
+      "id": "golden.at_04_q3",
+      "domain": "tax.advance_tax",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "fixture",
+        "path": "backend-rs/crates/portfolio-core/tests/fixtures/golden_tax_vectors.json",
+        "collection": "advance_tax_vectors",
+        "id": "at_04_q3"
+      }
+    },
+    {
+      "id": "golden.at_05_q4",
+      "domain": "tax.advance_tax",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "fixture",
+        "path": "backend-rs/crates/portfolio-core/tests/fixtures/golden_tax_vectors.json",
+        "collection": "advance_tax_vectors",
+        "id": "at_05_q4"
+      }
+    },
+    {
+      "id": "golden.at_06_q5",
+      "domain": "tax.advance_tax",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "fixture",
+        "path": "backend-rs/crates/portfolio-core/tests/fixtures/golden_tax_vectors.json",
+        "collection": "advance_tax_vectors",
+        "id": "at_06_q5"
+      }
+    },
+    {
+      "id": "compliance.unrealized_tax_equity_stcg_post_budget_2024",
+      "domain": "tax.rules",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/tax_compliance_test.rs",
+        "id": "unrealized_tax_equity_stcg_post_budget_2024",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/tax_compliance/vectors.json",
+          "collection": "rules_cases",
+          "id": "unrealized_tax_equity_stcg_post_budget_2024"
+        }
+      }
+    },
+    {
+      "id": "compliance.unrealized_tax_equity_ltcg_post_budget_2024",
+      "domain": "tax.rules",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/tax_compliance_test.rs",
+        "id": "unrealized_tax_equity_ltcg_post_budget_2024",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/tax_compliance/vectors.json",
+          "collection": "rules_cases",
+          "id": "unrealized_tax_equity_ltcg_post_budget_2024"
+        }
+      }
+    },
+    {
+      "id": "compliance.unrealized_tax_debt_section_50aa",
+      "domain": "tax.rules",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/tax_compliance_test.rs",
+        "id": "unrealized_tax_debt_section_50aa",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/tax_compliance/vectors.json",
+          "collection": "rules_cases",
+          "id": "unrealized_tax_debt_section_50aa"
+        }
+      }
+    },
+    {
+      "id": "compliance.unrealized_tax_loss_yields_zero_tax",
+      "domain": "tax.rules",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/tax_compliance_test.rs",
+        "id": "unrealized_tax_loss_yields_zero_tax",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/tax_compliance/vectors.json",
+          "collection": "rules_cases",
+          "id": "unrealized_tax_loss_yields_zero_tax"
+        }
+      }
+    },
+    {
+      "id": "compliance.advance_tax_quarters_and_table_f",
+      "domain": "tax.advance_tax",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/tax_compliance_test.rs",
+        "id": "advance_tax_quarters_and_table_f",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/tax_compliance/vectors.json",
+          "collection": "advance_tax_cases",
+          "id": "advance_tax_quarters_and_table_f"
+        }
+      }
+    },
+    {
+      "id": "compliance.capital_loss_set_off_rules",
+      "domain": "tax.loss_set_off",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/tax_compliance_test.rs",
+        "id": "capital_loss_set_off_rules",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/tax_compliance/vectors.json",
+          "collection": "loss_set_off_cases",
+          "id": "capital_loss_set_off_rules"
+        }
+      }
+    },
+    {
+      "id": "compliance.exit_load_calculation_and_metadata_parsing",
+      "domain": "tax.rules",
+      "obligation": "guardrail",
+      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/tax_compliance_test.rs",
+        "id": "exit_load_calculation_and_metadata_parsing",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/tax_compliance/vectors.json",
+          "collection": "rules_cases",
+          "id": "exit_load_calculation_and_metadata_parsing"
+        }
+      },
+      "projection": "numeric exit-load tiers with resolved metadata rates; metadata string parsing remains in existing production test"
+    },
+    {
+      "id": "compliance.withdrawal_simulation_ltcg_12_5_and_exit_load",
+      "domain": "tax.rules",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/tax_compliance_test.rs",
+        "id": "withdrawal_simulation_ltcg_12_5_and_exit_load",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/tax_compliance/vectors.json",
+          "collection": "rules_cases",
+          "id": "withdrawal_simulation_ltcg_12_5_and_exit_load"
+        }
+      }
+    },
+    {
+      "id": "compliance.withdrawal_simulation_stcg_20_and_exit_load",
+      "domain": "tax.rules",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/tax_compliance_test.rs",
+        "id": "withdrawal_simulation_stcg_20_and_exit_load",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/tax_compliance/vectors.json",
+          "collection": "rules_cases",
+          "id": "withdrawal_simulation_stcg_20_and_exit_load"
+        }
+      }
+    },
+    {
+      "id": "compliance.itr_invariant_gate_rejects_quarterly_mismatch",
+      "domain": "tax.itr",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/tax_compliance_test.rs",
+        "id": "itr_invariant_gate_rejects_quarterly_mismatch",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/tax_compliance/vectors.json",
+          "collection": "itr_cases",
+          "id": "itr_invariant_gate_rejects_quarterly_mismatch"
+        }
+      }
+    },
+    {
+      "id": "compliance.itr_invariant_gate_rejects_exceeding_112a_exemption",
+      "domain": "tax.itr",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/tax_compliance_test.rs",
+        "id": "itr_invariant_gate_rejects_exceeding_112a_exemption",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/tax_compliance/vectors.json",
+          "collection": "itr_cases",
+          "id": "itr_invariant_gate_rejects_exceeding_112a_exemption"
+        }
+      }
+    },
+    {
+      "id": "compliance.itr_invariant_gate_rejects_negative_112a_exemption",
+      "domain": "tax.itr",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/tax_compliance_test.rs",
+        "id": "itr_invariant_gate_rejects_negative_112a_exemption",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/tax_compliance/vectors.json",
+          "collection": "itr_cases",
+          "id": "itr_invariant_gate_rejects_negative_112a_exemption"
+        }
+      }
+    },
+    {
+      "id": "compliance.itr_invariant_gate_rejects_negative_taxable_gain",
+      "domain": "tax.itr",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/tax_compliance_test.rs",
+        "id": "itr_invariant_gate_rejects_negative_taxable_gain",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/tax_compliance/vectors.json",
+          "collection": "itr_cases",
+          "id": "itr_invariant_gate_rejects_negative_taxable_gain"
+        }
+      }
+    },
+    {
+      "id": "compliance.itr_invariant_gate_accepts_valid_report",
+      "domain": "tax.itr",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/tax_compliance_test.rs",
+        "id": "itr_invariant_gate_accepts_valid_report",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/tax_compliance/vectors.json",
+          "collection": "itr_cases",
+          "id": "itr_invariant_gate_accepts_valid_report"
+        }
+      }
+    },
+    {
+      "id": "compliance.section_112a_harvest_ticket_compliance",
+      "domain": "tax.rules",
+      "obligation": "guardrail",
+      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/tax_compliance_test.rs",
+        "id": "section_112a_harvest_ticket_compliance",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/tax_compliance/vectors.json",
+          "collection": "rules_cases",
+          "id": "section_112a_harvest_ticket_compliance"
+        }
+      },
+      "projection": "numeric harvest cap, ELSS lock, exit-load exclusion, harvestable gain, and tax savings; scheme/folio string fields remain in existing production test"
+    },
+    {
+      "id": "compliance.fy_scoped_tax_report_and_schedule_cg_csv_generation",
+      "domain": "tax.itr",
+      "obligation": "guardrail",
+      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/tax_compliance_test.rs",
+        "id": "fy_scoped_tax_report_and_schedule_cg_csv_generation",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/tax_compliance/vectors.json",
+          "collection": "report_totals_cases",
+          "id": "fy_scoped_tax_report_and_schedule_cg_csv_generation"
+        }
+      },
+      "projection": "numeric FY report projection (gain, tax, quarter, Table F, section totals); CSV string formatting remains in existing production test"
+    },
+    {
+      "id": "compliance.cost_inflation_index_table_coverage",
+      "domain": "tax.rules",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/tax_compliance_test.rs",
+        "id": "cost_inflation_index_table_coverage",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/tax_compliance/vectors.json",
+          "collection": "rules_cases",
+          "id": "cost_inflation_index_table_coverage"
+        }
+      }
+    },
+    {
+      "id": "compliance.exit_load_parag_parikh_liquid_and_arbitrage_are_zero",
+      "domain": "tax.rules",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/tax_compliance_test.rs",
+        "id": "exit_load_parag_parikh_liquid_and_arbitrage_are_zero",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/tax_compliance/vectors.json",
+          "collection": "rules_cases",
+          "id": "exit_load_parag_parikh_liquid_and_arbitrage_are_zero"
+        }
+      }
+    },
+    {
+      "id": "compliance.table_f_and_section_totals_serialize_money_as_json_numbers",
+      "domain": "tax.itr",
+      "obligation": "guardrail",
+      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/tax_compliance_test.rs",
+        "id": "table_f_and_section_totals_serialize_money_as_json_numbers",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/tax_compliance/vectors.json",
+          "collection": "report_totals_cases",
+          "id": "table_f_and_section_totals_serialize_money_as_json_numbers"
+        }
+      },
+      "projection": "numeric Table F/section total projection; JSON number serialization and round-trip remain in existing production test"
+    },
+    {
+      "id": "exhaustive.tax_setoff_and_fy_helpers",
+      "domain": "tax.loss_set_off",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/exhaustive_coverage_test.rs",
+        "id": "tax_setoff_and_fy_helpers",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/tax_compliance/vectors.json",
+          "collection": "loss_set_off_cases",
+          "id": "tax_setoff_and_fy_helpers"
+        }
       }
     }
   ]

@@ -42,6 +42,29 @@ def parse_rust_tests(path: Path) -> list[str]:
     return names
 
 
+def normalize_selector(name: object) -> str:
+    if not isinstance(name, str) or not name:
+        raise ValueError(f"Invalid rust_tests selector entry: {name!r}")
+    return name[5:] if name.startswith("test_") else name
+
+
+def select_rust_tests(entry: dict, names: list[str]) -> list[str]:
+    include = entry.get("include")
+    exclude = entry.get("exclude")
+    selected = list(names)
+    if include is not None:
+        if not isinstance(include, list):
+            raise ValueError(f"rust_tests include selector must be a list: {entry!r}")
+        included = {normalize_selector(name) for name in include}
+        selected = [name for name in selected if name in included]
+    if exclude is not None:
+        if not isinstance(exclude, list):
+            raise ValueError(f"rust_tests exclude selector must be a list: {entry!r}")
+        excluded = {normalize_selector(name) for name in exclude}
+        selected = [name for name in selected if name not in excluded]
+    return selected
+
+
 def parse_inventory(inventory: list[dict]) -> tuple[dict[str, tuple], dict[tuple, str], list[str]]:
     expected_by_id: dict[str, tuple] = {}
     expected_source_to_id: dict[tuple, str] = {}
@@ -85,7 +108,15 @@ def parse_inventory(inventory: list[dict]) -> tuple[dict[str, tuple], dict[tuple
             except OSError as error:
                 errors.append(f"Cannot read Rust test file {path_text}: {error}")
                 continue
-            for native_id in names:
+            try:
+                selected_names = select_rust_tests(entry, names)
+            except ValueError as error:
+                errors.append(str(error))
+                continue
+            if not isinstance(selected_names, list):
+                errors.append(f"Invalid rust_tests selection in {entry!r}")
+                continue
+            for native_id in selected_names:
                 expected_id = f"{prefix}.{native_id}"
                 source_key = (kind, path_text, None, native_id)
                 add_expected(expected_id, source_key, expected_by_id, expected_source_to_id, errors)

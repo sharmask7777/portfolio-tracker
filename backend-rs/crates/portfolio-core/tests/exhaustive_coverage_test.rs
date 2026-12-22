@@ -1,4 +1,4 @@
-#![allow(missing_docs, clippy::unwrap_used, clippy::pedantic)]
+#![allow(missing_docs, clippy::unwrap_used, clippy::panic, clippy::pedantic)]
 
 use chrono::NaiveDate;
 use portfolio_core::performance::xirr::{CashFlow, calculate_xirr};
@@ -7,6 +7,7 @@ use portfolio_core::tax::{
     build_section_totals,
 };
 use rust_decimal::Decimal;
+use std::str::FromStr;
 
 #[test]
 fn test_xirr_degenerate_and_fallback_cases() {
@@ -67,12 +68,32 @@ fn test_tax_setoff_and_fy_helpers() {
     let fys = available_financial_years(&[]);
     assert!(fys.is_empty());
 
+    let fixture: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../formal/scenarios/tax_compliance/vectors.json"
+    ))
+    .expect("valid scenario fixture JSON");
+    let item = fixture
+        .get("loss_set_off_cases")
+        .and_then(serde_json::Value::as_array)
+        .and_then(|items| {
+            items.iter().find(|entry| {
+                entry.get("id").and_then(serde_json::Value::as_str)
+                    == Some("tax_setoff_and_fy_helpers")
+            })
+        })
+        .expect("tax_setoff_and_fy_helpers fixture");
+    let field = |key: &str| {
+        item.get(key)
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or_else(|| panic!("missing fixture field {key}"))
+    };
+
     // Test apply_capital_loss_set_off_with_slab
     // STCG = -20000 (loss), LTCG = 60000 (gain), Slab = 10000 (gain)
     let (net_stcg, net_ltcg, net_slab) = apply_capital_loss_set_off_with_slab(
-        Decimal::from(-20000).into(),
-        Decimal::from(60000).into(),
-        Decimal::from(10000).into(),
+        Decimal::from_str(field("realized_stcg")).unwrap().into(),
+        Decimal::from_str(field("realized_ltcg")).unwrap().into(),
+        Decimal::from_str(field("realized_slab")).unwrap().into(),
     );
     assert_eq!(net_stcg, Decimal::ZERO.into());
     assert_eq!(net_ltcg + net_slab, Decimal::from(50000).into());

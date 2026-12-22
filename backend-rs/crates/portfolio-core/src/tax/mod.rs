@@ -264,7 +264,25 @@ impl AdvanceTaxQuarter {
     }
 
     /// Resolves an advance tax quarter from a transaction date.
+    ///
+    /// Delegates to the exact civil-date kernel when in domain; falls back to
+    /// the legacy calendar implementation for out-of-domain dates.
     pub fn from_date(date: NaiveDate) -> Self {
+        if let Some(exact_date) = civil_date_from_naive(date) {
+            return match portfolio_exact::date::advance_tax_quarter(exact_date) {
+                portfolio_exact::date::AdvanceTaxQuarter::Q1 => AdvanceTaxQuarter::Q1,
+                portfolio_exact::date::AdvanceTaxQuarter::Q2A => AdvanceTaxQuarter::Q2A,
+                portfolio_exact::date::AdvanceTaxQuarter::Q2B => AdvanceTaxQuarter::Q2B,
+                portfolio_exact::date::AdvanceTaxQuarter::Q3 => AdvanceTaxQuarter::Q3,
+                portfolio_exact::date::AdvanceTaxQuarter::Q4 => AdvanceTaxQuarter::Q4,
+                portfolio_exact::date::AdvanceTaxQuarter::Q5 => AdvanceTaxQuarter::Q5,
+            };
+        }
+        Self::from_date_legacy(date)
+    }
+
+    /// Legacy calendar fallback for advance tax quarter resolution.
+    fn from_date_legacy(date: NaiveDate) -> Self {
         use chrono::Datelike;
         let month = date.month();
         let day = date.day();
@@ -799,6 +817,249 @@ pub fn get_112a_statutory_limit(financial_year: &str) -> Result<Money, Portfolio
 /// 5. Statutory rate & Section 55(2)(ac) deemed cost bounds (`deemed_cost >= actual_cost`).
 /// 6. Every detail `sell_date` falls within `report.financial_year`.
 pub fn verify_itr_invariants(report: &TaxReport) -> Result<(), TaxInvariantError> {
+    if let Some(result) = verify_itr_invariants_exact(report) {
+        return result;
+    }
+    verify_itr_invariants_legacy(report)
+}
+
+/// Validates ITR invariants using exact kernels when all report values fit the
+/// kernel domain. Returns `None` to signal fallback to the legacy path.
+fn check_table_f_quarters_numeric(
+    table_f: &AdvanceTaxAccrualMatrix,
+) -> Option<Result<(), TaxInvariantError>> {
+    for (q_key, q_data) in &table_f.quarters {
+        let buckets = [
+            q_data.stcg15,
+            q_data.stcg20,
+            q_data.ltcg10,
+            q_data.ltcg12_5,
+            q_data.debt_ltcg12_5,
+            q_data.debt_ltcg20,
+            q_data.slab,
+        ];
+        let mut bucket_sum: i128 = 0;
+        for bucket in buckets {
+            let paise = money_to_paise(bucket)?;
+            bucket_sum = bucket_sum.checked_add(paise)?;
+        }
+        let quarter_total = match table_f.quarter_totals.get(q_key) {
+            Some(value) => Some(money_to_paise(*value)?),
+            None => None,
+        };
+        let numeric = portfolio_exact::tax::TableFQuarterNumeric {
+            bucket_sum,
+            total_gain: money_to_paise(q_data.total_gain)?,
+            tax_before_cess: money_to_paise(q_data.tax_before_cess)?,
+            cess: money_to_paise(q_data.cess)?,
+            estimated_tax: money_to_paise(q_data.estimated_tax)?,
+            quarter_total,
+        };
+        if let Err(violation) = portfolio_exact::tax::check_table_f_quarter(&numeric) {
+            let detail = match violation.kind {
+                portfolio_exact::tax::ItrInvariantErrorKind::TableFBucketMismatch => format!(
+                    "bucket sum {} != total_gain {}",
+                    paise_to_money(violation.value)?,
+                    paise_to_money(violation.related)?
+                ),
+                portfolio_exact::tax::ItrInvariantErrorKind::TableFTaxMismatch => format!(
+                    "tax_before_cess ({}) + cess ({}) != estimated_tax ({})",
+                    q_data.tax_before_cess, q_data.cess, q_data.estimated_tax
+                ),
+                portfolio_exact::tax::ItrInvariantErrorKind::TableFQuarterTotalMismatch => format!(
+                    "quarter_totals ({}) != estimated_tax ({})",
+                    paise_to_money(violation.value)?,
+                    paise_to_money(violation.related)?
+                ),
+                _ => "exact Table F arithmetic overflow".to_string(),
+            };
+            return Some(Err(TaxInvariantError::TableFInternalMismatch {
+                quarter: q_key.clone(),
+                detail,
+            }));
+        }
+    }
+    None
+}
+
+fn build_itr_exact_input(
+    report: &TaxReport,
+    start_year: i32,
+) -> Option<portfolio_exact::tax::ItrInvariantInput> {
+    let table_f = report.summary.table_f.as_ref()?;
+    let mut quarterly_sum_paise: i128 = 0;
+    for q in table_f.quarters.values() {
+        let paise = money_to_paise(q.total_gain)?;
+        quarterly_sum_paise = quarterly_sum_paise.checked_add(paise)?;
+    }
+    let eligible = if report.summary.realized.details.is_empty() {
+        None
+    } else {
+        let mut eligible_paise: i128 = 0;
+        for d in &report.summary.realized.details {
+            if matches!(d.section, TaxSection::Sec112A10 | TaxSection::Sec112A12_5)
+                && d.gain.is_positive()
+            {
+                let paise = money_to_paise(d.gain)?;
+                eligible_paise = eligible_paise.checked_add(paise)?;
+            }
+        }
+        Some(eligible_paise)
+    };
+    let realized = &report.summary.realized;
+    Some(portfolio_exact::tax::ItrInvariantInput {
+        financial_year_start: start_year,
+        quarterly_gain_sum: quarterly_sum_paise,
+        net_realized: money_to_paise(realized.total)?,
+        exempt_ltcg_112a: money_to_paise(report.exempt_ltcg_112a)?,
+        eligible_ltcg_112a: eligible,
+        taxable_stcg: money_to_paise(realized.taxable_stcg)?,
+        taxable_ltcg: money_to_paise(realized.taxable_ltcg)?,
+        taxable_slab: money_to_paise(realized.taxable_slab)?,
+        realized_stcg: money_to_paise(realized.stcg)?,
+        realized_ltcg: money_to_paise(realized.ltcg)?,
+        realized_slab: money_to_paise(realized.slab)?,
+    })
+}
+
+fn map_itr_exact_violation(
+    violation: portfolio_exact::tax::ItrViolation,
+    input: &portfolio_exact::tax::ItrInvariantInput,
+    realized: &TaxCategorySummary,
+) -> Option<TaxInvariantError> {
+    let kind = violation.kind;
+    let error = match kind {
+        portfolio_exact::tax::ItrInvariantErrorKind::QuarterlyMismatch => {
+            TaxInvariantError::QuarterlyMismatch {
+                quarterly_sum: paise_to_money(violation.value)?,
+                net_realized: paise_to_money(violation.related)?,
+            }
+        }
+        portfolio_exact::tax::ItrInvariantErrorKind::NegativeExemption => {
+            TaxInvariantError::NegativeExemption {
+                claimed: paise_to_money(violation.value)?,
+            }
+        }
+        portfolio_exact::tax::ItrInvariantErrorKind::ExemptionExceedsLimit => {
+            TaxInvariantError::ExemptionExceedsLimit {
+                claimed: paise_to_money(violation.value)?,
+                limit: paise_to_money(violation.related)?,
+            }
+        }
+        portfolio_exact::tax::ItrInvariantErrorKind::NegativeTaxableGain => {
+            TaxInvariantError::NegativeTaxableGain {
+                taxable_gain: paise_to_money(violation.value)?,
+            }
+        }
+        portfolio_exact::tax::ItrInvariantErrorKind::LossSetOffMismatch => {
+            let (expected_stcg, expected_ltcg, expected_slab) =
+                portfolio_exact::tax::apply_capital_loss_set_off_with_slab(
+                    input.realized_stcg,
+                    input.realized_ltcg,
+                    input.realized_slab,
+                )
+                .ok()?;
+            let expected_stcg = paise_to_money(expected_stcg)?;
+            let expected_ltcg = paise_to_money(expected_ltcg)?;
+            let expected_slab = paise_to_money(expected_slab)?;
+            TaxInvariantError::LossSetOffMismatch {
+                detail: format!(
+                    "expected ({expected_stcg}, {expected_ltcg}, {expected_slab}), got ({}, {}, {})",
+                    realized.taxable_stcg, realized.taxable_ltcg, realized.taxable_slab
+                ),
+            }
+        }
+        portfolio_exact::tax::ItrInvariantErrorKind::ArithmeticOverflow => return None,
+        other => TaxInvariantError::SectionRateOrCostViolation {
+            detail: format!("unexpected numeric ITR invariant violation: {other:?}"),
+        },
+    };
+    Some(error)
+}
+
+fn check_itr_detail_invariants(
+    report: &TaxReport,
+    fy_start: NaiveDate,
+    fy_end: NaiveDate,
+) -> Result<(), TaxInvariantError> {
+    for d in &report.summary.realized.details {
+        if d.sell_date < fy_start || d.sell_date > fy_end {
+            return Err(TaxInvariantError::OutOfFinancialYear {
+                sell_date: d.sell_date,
+                financial_year: report.financial_year.clone(),
+            });
+        }
+        if d.is_grandfathered
+            && matches!(d.section, TaxSection::Sec112A10 | TaxSection::Sec112A12_5)
+            && d.deemed_cost_of_acquisition < d.cost_of_acquisition
+        {
+            return Err(TaxInvariantError::SectionRateOrCostViolation {
+                detail: format!(
+                    "Sec 55(2)(ac) deemed_cost ({}) < actual_cost ({})",
+                    d.deemed_cost_of_acquisition, d.cost_of_acquisition
+                ),
+            });
+        }
+        let expected_rate = match d.section {
+            TaxSection::Sec111A15 => Some(RATE_EQUITY_STCG_PRE_BUDGET),
+            TaxSection::Sec111A20 => Some(RATE_EQUITY_STCG_POST_BUDGET),
+            TaxSection::Sec112A10 => Some(RATE_EQUITY_LTCG_PRE_BUDGET),
+            TaxSection::Sec112A12_5 => Some(RATE_EQUITY_LTCG_POST_BUDGET),
+            TaxSection::Sec112Debt12_5 => Some(RATE_DEBT_LTCG_POST_BUDGET),
+            TaxSection::Sec112Debt20 => Some(RATE_DEBT_LTCG_PRE_BUDGET),
+            TaxSection::Sec50AA | TaxSection::Slab => None,
+        };
+        if let Some(rate) = expected_rate
+            && d.tax_rate != rate
+        {
+            return Err(TaxInvariantError::SectionRateOrCostViolation {
+                detail: format!(
+                    "section {:?} expected rate {rate}, got {}",
+                    d.section, d.tax_rate
+                ),
+            });
+        }
+    }
+    Ok(())
+}
+
+fn verify_itr_invariants_exact(report: &TaxReport) -> Option<Result<(), TaxInvariantError>> {
+    let Ok((start_year, fy_start, fy_end)) = parse_financial_year_bounds(&report.financial_year)
+    else {
+        return Some(Err(TaxInvariantError::InvalidFinancialYear {
+            financial_year: report.financial_year.clone(),
+        }));
+    };
+    let Some(table_f) = report.summary.table_f.as_ref() else {
+        return Some(Err(TaxInvariantError::MissingTableF));
+    };
+    let mut quarterly_sum_paise: i128 = 0;
+    for q in table_f.quarters.values() {
+        let paise = money_to_paise(q.total_gain)?;
+        quarterly_sum_paise = quarterly_sum_paise.checked_add(paise)?;
+    }
+    let net_realized_paise = money_to_paise(report.summary.realized.total)?;
+    if let Err(violation) =
+        portfolio_exact::tax::itr::check_quarterly_sum(quarterly_sum_paise, net_realized_paise)
+    {
+        return Some(Err(TaxInvariantError::QuarterlyMismatch {
+            quarterly_sum: paise_to_money(violation.value)?,
+            net_realized: paise_to_money(violation.related)?,
+        }));
+    }
+    if let Some(result) = check_table_f_quarters_numeric(table_f) {
+        return Some(result);
+    }
+    let input = build_itr_exact_input(report, start_year)?;
+    if let Err(violation) = portfolio_exact::tax::check_itr_invariants(&input) {
+        let error = map_itr_exact_violation(violation, &input, &report.summary.realized)?;
+        return Some(Err(error));
+    }
+    Some(check_itr_detail_invariants(report, fy_start, fy_end))
+}
+
+/// Legacy decimal ITR invariant gate retained as an out-of-domain fallback.
+fn verify_itr_invariants_legacy(report: &TaxReport) -> Result<(), TaxInvariantError> {
     let (_, fy_start, fy_end) =
         parse_financial_year_bounds(&report.financial_year).map_err(|_| {
             TaxInvariantError::InvalidFinancialYear {
@@ -1167,7 +1428,148 @@ pub struct SellSimulation {
 }
 
 /// Builds Schedule CG Table F: Advance Tax Accrual Matrix across the statutory quarters.
+///
+/// Delegates in-domain numeric aggregation to the exact Table F kernel;
+/// retains the legacy decimal path as an out-of-domain fallback.
 pub fn build_advance_tax_matrix(details: &[RealizedGain]) -> AdvanceTaxAccrualMatrix {
+    if let Some(matrix) = build_advance_tax_matrix_exact(details) {
+        return matrix;
+    }
+    build_advance_tax_matrix_legacy(details)
+}
+
+/// Maps a production tax section to the exact classification section enum.
+pub(crate) fn exact_section_from_production(
+    section: TaxSection,
+) -> portfolio_exact::tax::TaxSectionKind {
+    use portfolio_exact::tax::TaxSectionKind as ExactSection;
+    match section {
+        TaxSection::Sec111A15 => ExactSection::Sec111A15,
+        TaxSection::Sec111A20 => ExactSection::Sec111A20,
+        TaxSection::Sec112A10 => ExactSection::Sec112A10,
+        TaxSection::Sec112A12_5 => ExactSection::Sec112A12_5,
+        TaxSection::Sec50AA => ExactSection::Sec50AA,
+        TaxSection::Sec112Debt12_5 => ExactSection::Sec112Debt12_5,
+        TaxSection::Sec112Debt20 => ExactSection::Sec112Debt20,
+        TaxSection::Slab => ExactSection::Slab,
+    }
+}
+
+/// Maps an exact tax section enum back to the production enum.
+pub(crate) fn section_from_exact(section: portfolio_exact::tax::TaxSectionKind) -> TaxSection {
+    use portfolio_exact::tax::TaxSectionKind as ExactSection;
+    match section {
+        ExactSection::Sec111A15 => TaxSection::Sec111A15,
+        ExactSection::Sec111A20 => TaxSection::Sec111A20,
+        ExactSection::Sec112A10 => TaxSection::Sec112A10,
+        ExactSection::Sec112A12_5 => TaxSection::Sec112A12_5,
+        ExactSection::Sec50AA => TaxSection::Sec50AA,
+        ExactSection::Sec112Debt12_5 => TaxSection::Sec112Debt12_5,
+        ExactSection::Sec112Debt20 => TaxSection::Sec112Debt20,
+        ExactSection::Slab => TaxSection::Slab,
+    }
+}
+
+/// Maps a production quarter to the exact date quarter enum.
+pub(crate) fn exact_quarter_from_production(
+    quarter: AdvanceTaxQuarter,
+) -> portfolio_exact::date::AdvanceTaxQuarter {
+    use portfolio_exact::date::AdvanceTaxQuarter as ExactQuarter;
+    match quarter {
+        AdvanceTaxQuarter::Q1 => ExactQuarter::Q1,
+        AdvanceTaxQuarter::Q2A => ExactQuarter::Q2A,
+        AdvanceTaxQuarter::Q2B => ExactQuarter::Q2B,
+        AdvanceTaxQuarter::Q3 => ExactQuarter::Q3,
+        AdvanceTaxQuarter::Q4 => ExactQuarter::Q4,
+        AdvanceTaxQuarter::Q5 => ExactQuarter::Q5,
+    }
+}
+
+/// Builds the Table F matrix using the exact aggregation kernels when all
+/// values are representable in the kernel domain.
+fn build_advance_tax_matrix_exact(details: &[RealizedGain]) -> Option<AdvanceTaxAccrualMatrix> {
+    let mut points = Vec::with_capacity(details.len());
+    for g in details {
+        let quarter = g
+            .advance_tax_quarter
+            .unwrap_or_else(|| AdvanceTaxQuarter::from_date(g.sell_date));
+        points.push(portfolio_exact::tax::advance::GainPoint {
+            quarter: exact_quarter_from_production(quarter),
+            section: exact_section_from_production(g.section),
+            gain: money_to_paise(g.gain)?,
+            tax_before_cess: money_to_paise(g.tax_before_cess)?,
+            cess: money_to_paise(g.cess)?,
+            estimated_tax: money_to_paise(g.estimated_tax)?,
+        });
+    }
+
+    let quarter_totals = portfolio_exact::tax::advance::table_f_quarter_totals(&points).ok()?;
+    let quarters_list = [
+        AdvanceTaxQuarter::Q1,
+        AdvanceTaxQuarter::Q2A,
+        AdvanceTaxQuarter::Q2B,
+        AdvanceTaxQuarter::Q3,
+        AdvanceTaxQuarter::Q4,
+        AdvanceTaxQuarter::Q5,
+    ];
+    let mut quarters = std::collections::HashMap::new();
+    let mut quarter_totals_map = std::collections::HashMap::new();
+    for (index, q) in quarters_list.iter().enumerate() {
+        let q_str = q.as_str().to_string();
+        let totals = quarter_totals[index];
+        quarters.insert(
+            q_str.clone(),
+            TableFQuarterData {
+                stcg15: paise_to_money(totals.buckets[0])?,
+                stcg20: paise_to_money(totals.buckets[1])?,
+                ltcg10: paise_to_money(totals.buckets[2])?,
+                ltcg12_5: paise_to_money(totals.buckets[3])?,
+                debt_ltcg12_5: paise_to_money(totals.buckets[4])?,
+                debt_ltcg20: paise_to_money(totals.buckets[5])?,
+                slab: paise_to_money(totals.buckets[6])?,
+                total_gain: paise_to_money(totals.total_gain)?,
+                tax_before_cess: paise_to_money(totals.tax_before_cess)?,
+                cess: paise_to_money(totals.cess)?,
+                estimated_tax: paise_to_money(totals.estimated_tax)?,
+            },
+        );
+        quarter_totals_map.insert(q_str, paise_to_money(totals.estimated_tax)?);
+    }
+
+    let mut cumulative_quarter_totals = std::collections::HashMap::new();
+    let mut running_tax = Money::ZERO;
+    for q in quarters_list {
+        let q_str = q.as_str().to_string();
+        let q_tax = quarter_totals_map
+            .get(&q_str)
+            .copied()
+            .unwrap_or(Money::ZERO);
+        running_tax += q_tax;
+        cumulative_quarter_totals.insert(q_str, running_tax);
+    }
+
+    let total_tax = running_tax;
+    let mut statutory_installments = std::collections::HashMap::new();
+    let pct = |num: i64| -> Money {
+        Money::new((total_tax.to_decimal() * Decimal::from(num)) / Decimal::from(100))
+    };
+    statutory_installments.insert(AdvanceTaxQuarter::Q1.as_str().to_string(), pct(15));
+    statutory_installments.insert(AdvanceTaxQuarter::Q2A.as_str().to_string(), pct(45));
+    statutory_installments.insert(AdvanceTaxQuarter::Q2B.as_str().to_string(), pct(45));
+    statutory_installments.insert(AdvanceTaxQuarter::Q3.as_str().to_string(), pct(75));
+    statutory_installments.insert(AdvanceTaxQuarter::Q4.as_str().to_string(), pct(100));
+    statutory_installments.insert(AdvanceTaxQuarter::Q5.as_str().to_string(), pct(100));
+
+    Some(AdvanceTaxAccrualMatrix {
+        quarters,
+        quarter_totals: quarter_totals_map,
+        cumulative_quarter_totals,
+        statutory_installments,
+    })
+}
+
+/// Legacy decimal Table F builder retained as an out-of-domain fallback.
+fn build_advance_tax_matrix_legacy(details: &[RealizedGain]) -> AdvanceTaxAccrualMatrix {
     let quarters_list = [
         AdvanceTaxQuarter::Q1,
         AdvanceTaxQuarter::Q2A,
@@ -1241,7 +1643,81 @@ pub fn build_advance_tax_matrix(details: &[RealizedGain]) -> AdvanceTaxAccrualMa
 }
 
 /// Builds statutory totals grouped by TaxSection matching Schedule CG.
+///
+/// Delegates numeric aggregation to the exact section-total kernel when all
+/// values are in domain, falling back to the legacy decimal path otherwise.
 pub fn build_section_totals(details: &[RealizedGain]) -> SectionTotalsMap {
+    if let Some(totals) = build_section_totals_exact(details) {
+        return totals;
+    }
+    build_section_totals_legacy(details)
+}
+
+/// Aggregates section totals using the exact kernel when representable.
+fn build_section_totals_exact(details: &[RealizedGain]) -> Option<SectionTotalsMap> {
+    let mut points = Vec::with_capacity(details.len());
+    let mut first_rate_by_index: [Option<Decimal>; portfolio_exact::tax::advance::SECTION_COUNT] =
+        [None; portfolio_exact::tax::advance::SECTION_COUNT];
+    for g in details {
+        let exact_section = exact_section_from_production(g.section);
+        let index = portfolio_exact::tax::advance::section_index(exact_section);
+        if let Some(slot) = first_rate_by_index.get_mut(index)
+            && slot.is_none()
+        {
+            *slot = Some(g.tax_rate);
+        }
+        points.push(portfolio_exact::tax::advance::SectionPoint {
+            section: exact_section,
+            gross_consideration: money_to_paise(g.gross_consideration)?,
+            cost_of_acquisition: money_to_paise(g.cost_of_acquisition)?,
+            deemed_cost_of_acquisition: money_to_paise(g.deemed_cost_of_acquisition)?,
+            transfer_expenses: money_to_paise(g.transfer_expenses)?,
+            gain: money_to_paise(g.gain)?,
+            tax_before_cess: money_to_paise(g.tax_before_cess)?,
+            cess: money_to_paise(g.cess)?,
+            estimated_tax: money_to_paise(g.estimated_tax)?,
+        });
+    }
+
+    let aggregated = portfolio_exact::tax::advance::aggregate_section_totals(&points).ok()?;
+    let mut totals = std::collections::HashMap::new();
+    for (index, entry) in aggregated.iter().enumerate() {
+        let Some(data) = entry else {
+            continue;
+        };
+        let section_enum = match index {
+            0 => portfolio_exact::tax::TaxSectionKind::Sec111A15,
+            1 => portfolio_exact::tax::TaxSectionKind::Sec111A20,
+            2 => portfolio_exact::tax::TaxSectionKind::Sec112A10,
+            3 => portfolio_exact::tax::TaxSectionKind::Sec112A12_5,
+            4 => portfolio_exact::tax::TaxSectionKind::Sec112Debt12_5,
+            5 => portfolio_exact::tax::TaxSectionKind::Sec112Debt20,
+            6 => portfolio_exact::tax::TaxSectionKind::Sec50AA,
+            _ => portfolio_exact::tax::TaxSectionKind::Slab,
+        };
+        let sec_str = section_from_exact(section_enum).to_string();
+        let tax_rate = first_rate_by_index[index].unwrap_or(Decimal::ZERO);
+        totals.insert(
+            sec_str.clone(),
+            SectionTotalData {
+                section: sec_str,
+                gross_consideration: paise_to_money(data.gross_consideration)?,
+                cost_of_acquisition: paise_to_money(data.cost_of_acquisition)?,
+                deemed_cost_of_acquisition: paise_to_money(data.deemed_cost_of_acquisition)?,
+                transfer_expenses: paise_to_money(data.transfer_expenses)?,
+                total_gain: paise_to_money(data.total_gain)?,
+                tax_rate,
+                tax_before_cess: paise_to_money(data.tax_before_cess)?,
+                cess: paise_to_money(data.cess)?,
+                total_tax: paise_to_money(data.total_tax)?,
+            },
+        );
+    }
+    Some(totals)
+}
+
+/// Legacy decimal section totals implementation retained as fallback.
+fn build_section_totals_legacy(details: &[RealizedGain]) -> SectionTotalsMap {
     let mut totals = std::collections::HashMap::new();
 
     for g in details {
@@ -1290,7 +1766,44 @@ pub fn apply_capital_loss_set_off(realized_stcg: Money, realized_ltcg: Money) ->
 ///
 /// Section 50AA gains/losses are statutorily deemed as short-term capital gains/losses.
 /// Returns `(taxable_stcg, taxable_ltcg, taxable_slab)`.
+///
+/// Delegates to the exact `portfolio-exact` loss set-off kernel when in domain,
+/// falling back to the legacy decimal implementation only on conversion or
+/// kernel errors.
 pub fn apply_capital_loss_set_off_with_slab(
+    realized_stcg: Money,
+    realized_ltcg: Money,
+    realized_slab: Money,
+) -> (Money, Money, Money) {
+    if let Some(result) =
+        apply_capital_loss_set_off_with_slab_exact(realized_stcg, realized_ltcg, realized_slab)
+    {
+        return result;
+    }
+    apply_capital_loss_set_off_with_slab_legacy(realized_stcg, realized_ltcg, realized_slab)
+}
+
+/// Delegates in-domain inputs to the exact loss set-off kernel.
+fn apply_capital_loss_set_off_with_slab_exact(
+    realized_stcg: Money,
+    realized_ltcg: Money,
+    realized_slab: Money,
+) -> Option<(Money, Money, Money)> {
+    let stcg = money_to_paise(realized_stcg)?;
+    let ltcg = money_to_paise(realized_ltcg)?;
+    let slab = money_to_paise(realized_slab)?;
+    let (out_stcg, out_ltcg, out_slab) =
+        portfolio_exact::tax::apply_capital_loss_set_off_with_slab(stcg, ltcg, slab).ok()?;
+    Some((
+        paise_to_money(out_stcg)?,
+        paise_to_money(out_ltcg)?,
+        paise_to_money(out_slab)?,
+    ))
+}
+
+/// Legacy decimal Section 70 loss set-off implementation retained as an
+/// out-of-domain fallback.
+fn apply_capital_loss_set_off_with_slab_legacy(
     realized_stcg: Money,
     realized_ltcg: Money,
     realized_slab: Money,

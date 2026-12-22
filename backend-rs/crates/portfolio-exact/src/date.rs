@@ -96,6 +96,19 @@ pub fn add_months(date: CivilDate, months: i32) -> Result<CivilDate, KernelError
     Ok(CivilDate::new(new_year, new_month, new_day))
 }
 
+/// Returns the statutory three-year ELSS lock-in expiry date.
+///
+/// Adds 36 calendar months using [`add_months`], so a leap-day purchase
+/// (`2016-02-29`) matures on `2019-02-28` in the non-leap target year.
+///
+/// # Errors
+///
+/// Returns [`KernelError::OutOfDomain`] when `purchase_date` is invalid or
+/// [`KernelError::Overflow`] when the target year overflows `i32`.
+pub fn elss_lock_in_expiry(purchase_date: CivilDate) -> Result<CivilDate, KernelError> {
+    add_months(purchase_date, 36)
+}
+
 /// Converts a civil date to a day number relative to the proleptic Gregorian
 /// epoch using Howard Hinnant's civil-from-days algorithm.
 fn days_from_civil(date: CivilDate) -> Result<i64, KernelError> {

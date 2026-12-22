@@ -20,7 +20,43 @@ use crate::holdings::{Folio, Transaction, process_fifo_lots};
 use crate::tax::classification::TaxClassification;
 pub use crate::tax::constants::*;
 use crate::tax::rules::{elss_lock_in_expiry, is_elss, is_equity};
+use crate::tax::{money_to_paise, paise_to_money};
 use crate::types::{AssetType, Money, Nav, Units};
+use portfolio_exact::arithmetic::apply_rate as exact_apply_rate;
+use portfolio_exact::tax::rules as exact_tax_rules;
+
+/// Computes remaining Section 112A exemption using the exact harvest-cap kernel.
+fn remaining_exemption_exact(exemption_limit: Money, realized_ltcg_fy: Money) -> Option<Money> {
+    let cap = exact_tax_rules::harvest_cap(
+        money_to_paise(exemption_limit)?,
+        money_to_paise(realized_ltcg_fy)?,
+    )
+    .ok()?;
+    paise_to_money(cap)
+}
+
+/// Caps harvestable gain to remaining exemption using the exact kernel.
+fn harvestable_gain_exact(lot_gain: Money, remaining_exemption: Money) -> Option<Money> {
+    let gain = exact_tax_rules::harvestable_gain(
+        money_to_paise(lot_gain)?,
+        money_to_paise(remaining_exemption)?,
+    )
+    .ok()?;
+    paise_to_money(gain)
+}
+
+/// Computes estimated tax savings at the 12.5% Budget 2024 LTCG rate exactly.
+fn tax_savings_exact(harvested: Money) -> Option<Money> {
+    let savings = exact_apply_rate(
+        money_to_paise(harvested)?,
+        portfolio_exact::arithmetic::Rate {
+            numerator: 1,
+            denominator: 8,
+        },
+    )
+    .ok()?;
+    paise_to_money(savings)
+}
 
 /// Specific harvesting recommendation for an individual scheme holding lot or consolidated folio.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -280,7 +316,8 @@ pub fn get_harvesting_opportunities(
     custom_exemption_limit: Option<Money>,
 ) -> HarvestingSummary {
     let exemption_limit = custom_exemption_limit.unwrap_or_else(ltcg_exemption_limit_budget_2024);
-    let remaining_exemption = (exemption_limit - realized_ltcg_fy).max(Money::ZERO);
+    let remaining_exemption = remaining_exemption_exact(exemption_limit, realized_ltcg_fy)
+        .unwrap_or_else(|| (exemption_limit - realized_ltcg_fy).max(Money::ZERO));
 
     let mut opportunities = Vec::new();
     let mut total_potential_harvest = Money::ZERO;
@@ -400,7 +437,8 @@ pub fn get_harvesting_opportunities(
                     break 'scheme_loop;
                 }
 
-                let harvestable_gain = lot_gain.min(available_limit);
+                let harvestable_gain = harvestable_gain_exact(lot_gain, available_limit)
+                    .unwrap_or_else(|| lot_gain.min(available_limit));
                 if harvestable_gain < Money::new(Decimal::ONE) {
                     continue;
                 }
@@ -454,8 +492,9 @@ pub fn get_harvesting_opportunities(
         }
     }
 
-    let estimated_tax_savings =
-        Money::new(total_potential_harvest.to_decimal() * LTCG_TAX_RATE_BUDGET_2024);
+    let estimated_tax_savings = tax_savings_exact(total_potential_harvest).unwrap_or_else(|| {
+        Money::new(total_potential_harvest.to_decimal() * LTCG_TAX_RATE_BUDGET_2024)
+    });
     let unrealized_summary = compute_unrealized_gains(inputs, as_of);
 
     HarvestingSummary {

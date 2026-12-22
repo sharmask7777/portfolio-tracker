@@ -218,7 +218,8 @@ def render_classification_lean(case: dict) -> str:
 
 
 def render_grandfathering_rust(case: dict) -> str:
-    return f"""#[kani::proof]
+    return f"""#[rustfmt::skip]
+#[kani::proof]
 fn scenario_{case['symbol']}() {{
     portfolio_formal::scenarios::tax::check_grandfathering_case(
         {rust_date(case['buy_date'])},
@@ -241,7 +242,8 @@ fn scenario_{case['symbol']}() {{
 
 
 def render_classification_rust(case: dict) -> str:
-    return f"""#[kani::proof]
+    return f"""#[rustfmt::skip]
+#[kani::proof]
 fn scenario_{case['symbol']}() {{
     portfolio_formal::scenarios::tax::check_classification_case(
         {rust_bool(case['is_equity'])},
@@ -258,12 +260,751 @@ fn scenario_{case['symbol']}() {{
 """
 
 
+def load_scenario_item(scenario: dict) -> dict:
+    source = scenario.get("source")
+    if not isinstance(source, dict):
+        raise ValueError(f"Scenario {scenario.get('id')!r} missing source object")
+    kind = source.get("kind")
+    if kind == "fixture":
+        return load_fixture_item(source)
+    if kind == "rust_tests":
+        fixture = source.get("fixture")
+        if not isinstance(fixture, dict):
+            raise ValueError(
+                f"rust_tests scenario {scenario.get('id')!r} missing fixture locator"
+            )
+        return load_fixture_item(fixture)
+    raise ValueError(f"Unsupported source kind {kind!r}")
+
+
+def quarter_code(value: str) -> str:
+    token = value.strip().split()[0].upper() if value.strip() else ""
+    aliases = {
+        "Q1": "Q1",
+        "Q2A": "Q2A",
+        "Q2B": "Q2B",
+        "Q3": "Q3",
+        "Q4": "Q4",
+        "Q5": "Q5",
+    }
+    if token not in aliases:
+        raise ValueError(f"Unknown advance-tax quarter: {value!r}")
+    return aliases[token]
+
+
+def lean_quarter(value: str) -> str:
+    return f"AdvanceTaxQuarter.{quarter_code(value)}"
+
+
+def rust_quarter(value: str) -> str:
+    return f"AdvanceTaxQuarter::{quarter_code(value)}"
+
+
+def lean_error_kind(value: str) -> str:
+    mapping = {
+        "ok": "ItrErrorKind.ok",
+        "quarterly_mismatch": "ItrErrorKind.quarterlyMismatch",
+        "exemption_exceeds_limit": "ItrErrorKind.exemptionExceedsLimit",
+        "negative_exemption": "ItrErrorKind.negativeExemption",
+        "negative_taxable_gain": "ItrErrorKind.negativeTaxableGain",
+        "table_f_bucket_mismatch": "ItrErrorKind.tableFBucketMismatch",
+        "table_f_tax_mismatch": "ItrErrorKind.tableFTaxMismatch",
+    }
+    if value not in mapping:
+        raise ValueError(f"Unknown ITR error kind: {value!r}")
+    return mapping[value]
+
+
+def rust_error_kind(value: str) -> str:
+    mapping = {
+        "ok": "None",
+        "quarterly_mismatch": "Some(ItrInvariantErrorKind::QuarterlyMismatch)",
+        "exemption_exceeds_limit": "Some(ItrInvariantErrorKind::ExemptionExceedsLimit)",
+        "negative_exemption": "Some(ItrInvariantErrorKind::NegativeExemption)",
+        "negative_taxable_gain": "Some(ItrInvariantErrorKind::NegativeTaxableGain)",
+        "table_f_bucket_mismatch": "Some(ItrInvariantErrorKind::TableFBucketMismatch)",
+        "table_f_tax_mismatch": "Some(ItrInvariantErrorKind::TableFTaxMismatch)",
+    }
+    if value not in mapping:
+        raise ValueError(f"Unknown ITR error kind: {value!r}")
+    return mapping[value]
+
+
+EXIT_CATEGORIES = {
+    "Exempt",
+    "Overnight",
+    "Liquid",
+    "Arbitrage",
+    "ParagParikhFlexi",
+    "Equity",
+    "Debt",
+}
+
+
+def lean_exit_category(value: str) -> str:
+    if value not in EXIT_CATEGORIES:
+        raise ValueError(f"Unknown exit-load category: {value!r}")
+    return f"ExitLoadCategory.{value}"
+
+
+def rust_exit_category(value: str) -> str:
+    if value not in EXIT_CATEGORIES:
+        raise ValueError(f"Unknown exit-load category: {value!r}")
+    return f"ExitLoadCategory::{value}"
+
+
+def parse_optional_rate(value: object) -> tuple[int, int] | None:
+    if value is None:
+        return None
+    return reduced_rate(str(value))
+
+
+def parse_optional_nav(value: object) -> int | None:
+    if value is None:
+        return None
+    return scaled_int(str(value), 4)
+
+
+def lean_optional_rate(rate: tuple[int, int] | None) -> str:
+    if rate is None:
+        return "none"
+    return f"some {lean_rate(*rate)}"
+
+
+def rust_optional_rate(rate: tuple[int, int] | None) -> str:
+    if rate is None:
+        return "None"
+    return f"Some({rust_rate(*rate)})"
+
+
+def lean_optional_nav(value: int | None) -> str:
+    if value is None:
+        return "none"
+    return f"some {value}"
+
+
+def rust_optional_nav(value: int | None) -> str:
+    if value is None:
+        return "None"
+    return f"Some({value})"
+
+
+def lean_record(indent: int, fields: list[tuple[str, str]]) -> str:
+    if not fields:
+        return "{}"
+    pad = " " * indent
+    lines = [f"{{ {fields[0][0]} := {fields[0][1]}"]
+    for name, value in fields[1:]:
+        lines.append(f"{pad}  {name} := {value}")
+    lines[-1] += " }"
+    return "\n".join(lines)
+
+
+def loss_set_off_case(item: dict) -> dict:
+    return {
+        "symbol": sanitize(item["id"]) if "symbol" in item else "",
+        "realized_stcg": scaled_int(item["realized_stcg"], 2),
+        "realized_ltcg": scaled_int(item["realized_ltcg"], 2),
+        "realized_slab": scaled_int(item["realized_slab"], 2),
+        "expected_taxable_stcg": scaled_int(item["expected_taxable_stcg"], 2),
+        "expected_taxable_ltcg": scaled_int(item["expected_taxable_ltcg"], 2),
+        "expected_taxable_slab": scaled_int(item["expected_taxable_slab"], 2),
+        "check_fy_helpers": bool(item.get("check_fy_helpers", False)),
+    }
+
+
+def advance_tax_case(item: dict) -> dict:
+    if "dates" in item:
+        dates = [parse_date(value) for value in item["dates"]]
+        expected = [quarter_code(value) for value in item["expected_quarters"]]
+    else:
+        dates = [parse_date(item["sell_date"])]
+        expected = [quarter_code(item["expected_quarter"])]
+    if len(dates) != len(expected):
+        raise ValueError(f"Advance-tax case {item['id']!r} has mismatched checks")
+    return {"checks": list(zip(dates, expected))}
+
+
+def itr_invariant_check(item: dict) -> dict:
+    financial_year = item["financial_year"]
+    start_year = int(financial_year.split("-")[0])
+    quarterly = [scaled_int(value, 2) for value in item["quarterly_gains"]]
+    quarterly_sum = sum(quarterly)
+    return {
+        "financial_year_start": start_year,
+        "quarterly_gain_sum": quarterly_sum,
+        "net_realized": scaled_int(item["net_realized"], 2),
+        "exempt_ltcg_112a": scaled_int(item["exempt_ltcg_112a"], 2),
+        "eligible_ltcg_112a": (
+            None
+            if item.get("eligible_ltcg_112a") is None
+            else scaled_int(item["eligible_ltcg_112a"], 2)
+        ),
+        "taxable_stcg": scaled_int(item["taxable_stcg"], 2),
+        "taxable_ltcg": scaled_int(item["taxable_ltcg"], 2),
+        "taxable_slab": scaled_int(item["taxable_slab"], 2),
+        "realized_stcg": scaled_int(item["taxable_stcg"], 2),
+        "realized_ltcg": scaled_int(item["taxable_ltcg"], 2),
+        "realized_slab": scaled_int(item["taxable_slab"], 2),
+        "expected_result": item["expected_result"],
+        "expected_value": scaled_int(item["expected_value"], 2),
+        "expected_related": scaled_int(item["expected_related"], 2),
+    }
+
+
+def itr_case(item: dict) -> dict:
+    if "checks" in item:
+        return {
+            "kind": "invariant",
+            "checks": [itr_invariant_check(check) for check in item["checks"]],
+        }
+    if item.get("kind") == "gain_report":
+        grandfather_nav = parse_optional_nav(item.get("grandfather_nav"))
+        return {
+            "kind": "report_totals",
+            "is_equity": bool(item["is_equity"]),
+            "buy_date": parse_date(item["buy_date"]),
+            "sell_date": parse_date(item["sell_date"]),
+            "units": scaled_int(item["units"], 4),
+            "buy_nav": scaled_int(item["buy_nav"], 4),
+            "sell_nav": scaled_int(item["sell_nav"], 4),
+            "tax_slab": reduced_rate(item["tax_slab"]),
+            "grandfather_nav": grandfather_nav,
+            "expected_gain": scaled_int(item["expected_gain"], 2),
+            "expected_tax_before_cess": scaled_int(item["expected_tax_before_cess"], 2),
+            "expected_cess": scaled_int(item["expected_cess"], 2),
+            "expected_estimated_tax": scaled_int(item["expected_estimated_tax"], 2),
+            "expected_tax_kind": item["expected_tax_kind"],
+            "expected_section": item["expected_section"],
+            "expected_rate": reduced_rate(item["expected_rate"]),
+            "expected_quarter": quarter_code(item["expected_quarter"]),
+            "expected_table_f_gain": scaled_int(item["expected_table_f_gain"], 2),
+            "expected_table_f_tax": scaled_int(item["expected_table_f_tax"], 2),
+            "expected_section_total_gain": scaled_int(
+                item["expected_section_total_gain"], 2
+            ),
+            "expected_section_total_tax": scaled_int(item["expected_section_total_tax"], 2),
+        }
+    raise ValueError(f"Unsupported ITR fixture kind: {item.get('kind')!r}")
+
+
+def sell_simulation_case(item: dict) -> dict:
+    return {
+        "is_equity": bool(item["is_equity"]),
+        "buy_date": parse_date(item["buy_date"]),
+        "sell_date": parse_date(item["sell_date"]),
+        "units": scaled_int(item["units"], 4),
+        "buy_nav": scaled_int(item["buy_nav"], 4),
+        "sell_nav": scaled_int(item["sell_nav"], 4),
+        "tax_slab": reduced_rate(item["tax_slab"]),
+        "grandfather_nav": parse_optional_nav(item.get("grandfather_nav")),
+        "exit_load_rate": reduced_rate(item["exit_load_rate"]),
+        "expected_value": scaled_int(item["expected_value"], 2),
+        "expected_exit_load": scaled_int(item["expected_exit_load"], 2),
+        "expected_deemed_cost": scaled_int(item["expected_deemed_cost"], 2),
+        "expected_gain": scaled_int(item["expected_gain"], 2),
+        "expected_tax_before_cess": scaled_int(item["expected_tax_before_cess"], 2),
+        "expected_cess": scaled_int(item["expected_cess"], 2),
+        "expected_estimated_tax": scaled_int(item["expected_estimated_tax"], 2),
+        "expected_tax_kind": item["expected_tax_kind"],
+        "expected_section": item["expected_section"],
+        "expected_rate": reduced_rate(item["expected_rate"]),
+    }
+
+
+def exit_load_checks(item: dict) -> list[dict]:
+    checks = []
+    for check in item["checks"]:
+        checks.append(
+            {
+                "category": check["category"],
+                "buy_date": parse_date(check["buy_date"]),
+                "sell_date": parse_date(check["sell_date"]),
+                "value": scaled_int(check["value"], 2),
+                "override_rate": parse_optional_rate(check.get("override_rate")),
+                "expected_load": scaled_int(check["expected_load"], 2),
+            }
+        )
+    return checks
+
+
+def harvest_case(item: dict) -> dict:
+    return {
+        "exemption_limit": scaled_int(item["exemption_limit"], 2),
+        "realized_ltcg_fy": scaled_int(item["realized_ltcg_fy"], 2),
+        "lot_gain": scaled_int(item["lot_gain"], 2),
+        "expected_remaining_exemption": scaled_int(item["expected_remaining_exemption"], 2),
+        "expected_harvestable_gain": scaled_int(item["expected_harvestable_gain"], 2),
+        "elss_buy_date": parse_date(item["elss_buy_date"]),
+        "elss_as_of": parse_date(item["elss_as_of"]),
+        "expected_elss_expiry": parse_date(item["expected_elss_expiry"]),
+        "expected_elss_locked": bool(item["expected_elss_locked"]),
+        "pp_buy_date": parse_date(item["pp_buy_date"]),
+        "pp_as_of": parse_date(item["pp_as_of"]),
+        "expected_pp_exit_load_rate": reduced_rate(item["expected_pp_exit_load_rate"]),
+        "tax_rate": reduced_rate(item["tax_rate"]),
+        "expected_tax_savings": scaled_int(item["expected_tax_savings"], 2),
+    }
+
+
+def rules_case(item: dict) -> dict:
+    kind = item.get("kind")
+    if kind == "sell_simulation":
+        return {"kind": "sell_simulation", "case": sell_simulation_case(item)}
+    if kind == "exit_load":
+        return {"kind": "exit_load", "checks": exit_load_checks(item)}
+    if kind == "harvest":
+        return {"kind": "harvest", "case": harvest_case(item)}
+    if kind == "cii_table":
+        return {
+            "kind": "cii_table",
+            "range_start": int(item["range_start"]),
+            "range_count": int(item["range_count"]),
+            "out_of_range_year": int(item["out_of_range_year"]),
+            "expected_all_present": bool(item["expected_all_present"]),
+            "expected_out_none": bool(item["expected_out_none"]),
+        }
+    raise ValueError(f"Unsupported rules fixture kind: {kind!r}")
+
+
+def render_loss_set_off_lean(case: dict) -> str:
+    record = lean_record(
+        6,
+        [
+            ("realizedStcg", str(case["realized_stcg"])),
+            ("realizedLtcg", str(case["realized_ltcg"])),
+            ("realizedSlab", str(case["realized_slab"])),
+            ("expectedTaxableStcg", str(case["expected_taxable_stcg"])),
+            ("expectedTaxableLtcg", str(case["expected_taxable_ltcg"])),
+            ("expectedTaxableSlab", str(case["expected_taxable_slab"])),
+            ("checkFyHelpers", "true" if case["check_fy_helpers"] else "false"),
+        ],
+    )
+    return f"""theorem scenario_{case['symbol']} :
+    certifyLossSetOffCase
+      {record} = true := by decide
+"""
+
+
+def render_loss_set_off_rust(case: dict) -> str:
+    return f"""#[rustfmt::skip]
+#[kani::proof]
+fn scenario_{case['symbol']}() {{
+    portfolio_formal::scenarios::tax_rules::check_loss_set_off_case(
+        {case['realized_stcg']},
+        {case['realized_ltcg']},
+        {case['realized_slab']},
+        {case['expected_taxable_stcg']},
+        {case['expected_taxable_ltcg']},
+        {case['expected_taxable_slab']},
+        {"true" if case['check_fy_helpers'] else "false"},
+    );
+}}
+"""
+
+
+def render_advance_tax_lean(case: dict) -> str:
+    rows = []
+    for date, quarter in case["checks"]:
+        rows.append(
+            f"          {{ date := {lean_date(date)}, expectedQuarter := {lean_quarter(quarter)} }}"
+        )
+    body = ",\n".join(rows)
+    record = f"{{ checks := [\n{body}\n        ] }}"
+    return f"""theorem scenario_{case['symbol']} :
+    certifyAdvanceTaxCase
+      {record} = true := by decide
+"""
+
+
+def render_advance_tax_rust(case: dict) -> str:
+    calls = []
+    for date, quarter in case["checks"]:
+        calls.append(
+            "    portfolio_formal::scenarios::tax_rules::check_advance_tax_case(\n"
+            f"        {rust_date(date)},\n"
+            f"        {rust_quarter(quarter)},\n"
+            "    );"
+        )
+    return f"""#[rustfmt::skip]
+#[kani::proof]
+fn scenario_{case['symbol']}() {{
+{chr(10).join(calls)}
+}}
+"""
+
+
+def render_itr_lean(case: dict) -> str:
+    if case["kind"] == "invariant":
+        rows = []
+        for check in case["checks"]:
+            fields = [
+                ("financialYearStart", str(check["financial_year_start"])),
+                ("quarterlyGainSum", str(check["quarterly_gain_sum"])),
+                ("netRealized", str(check["net_realized"])),
+                ("exemptLtcg112a", str(check["exempt_ltcg_112a"])),
+                (
+                    "eligibleLtcg112a",
+                    "none"
+                    if check["eligible_ltcg_112a"] is None
+                    else f"some {check['eligible_ltcg_112a']}",
+                ),
+                ("taxableStcg", str(check["taxable_stcg"])),
+                ("taxableLtcg", str(check["taxable_ltcg"])),
+                ("taxableSlab", str(check["taxable_slab"])),
+                ("realizedStcg", str(check["realized_stcg"])),
+                ("realizedLtcg", str(check["realized_ltcg"])),
+                ("realizedSlab", str(check["realized_slab"])),
+                ("expectedError", lean_error_kind(check["expected_result"])),
+                ("expectedValue", str(check["expected_value"])),
+                ("expectedRelated", str(check["expected_related"])),
+            ]
+            rendered = ", ".join(f"{name} := {value}" for name, value in fields)
+            rows.append(f"          {{ {rendered} }}")
+        body = ",\n".join(rows)
+        return f"""theorem scenario_{case['symbol']} :
+    certifyItrCase
+      (ItrCase.invariant [
+{body}
+      ]) = true := by decide
+"""
+    record = lean_record(
+        8,
+        [
+            ("isEquity", lean_bool(case["is_equity"])),
+            ("buyDate", lean_date(case["buy_date"])),
+            ("sellDate", lean_date(case["sell_date"])),
+            ("units", str(case["units"])),
+            ("buyNav", str(case["buy_nav"])),
+            ("sellNav", str(case["sell_nav"])),
+            ("taxSlab", lean_rate(*case["tax_slab"])),
+            ("grandfatherNav", lean_optional_nav(case["grandfather_nav"])),
+            ("expectedGain", str(case["expected_gain"])),
+            ("expectedTaxBeforeCess", str(case["expected_tax_before_cess"])),
+            ("expectedCess", str(case["expected_cess"])),
+            ("expectedEstimatedTax", str(case["expected_estimated_tax"])),
+            ("expectedTaxKind", lean_tax_kind(case["expected_tax_kind"])),
+            ("expectedSection", lean_section_kind(case["expected_section"])),
+            ("expectedRate", lean_rate(*case["expected_rate"])),
+            (
+                "expectedQuarter",
+                f"AdvanceTaxQuarter.{case['expected_quarter']}",
+            ),
+            ("expectedTableFGain", str(case["expected_table_f_gain"])),
+            ("expectedTableFTax", str(case["expected_table_f_tax"])),
+            (
+                "expectedSectionTotalGain",
+                str(case["expected_section_total_gain"]),
+            ),
+            (
+                "expectedSectionTotalTax",
+                str(case["expected_section_total_tax"]),
+            ),
+        ],
+    )
+    return f"""theorem scenario_{case['symbol']} :
+    certifyItrCase
+      (ItrCase.reportTotals
+        {record}) = true := by decide
+"""
+
+
+def render_itr_rust(case: dict) -> str:
+    if case["kind"] == "invariant":
+        calls = []
+        for check in case["checks"]:
+            input_fields = [
+                ("financial_year_start", str(check["financial_year_start"])),
+                ("quarterly_gain_sum", str(check["quarterly_gain_sum"])),
+                ("net_realized", str(check["net_realized"])),
+                ("exempt_ltcg_112a", str(check["exempt_ltcg_112a"])),
+                (
+                    "eligible_ltcg_112a",
+                    "None"
+                    if check["eligible_ltcg_112a"] is None
+                    else f"Some({check['eligible_ltcg_112a']})",
+                ),
+                ("taxable_stcg", str(check["taxable_stcg"])),
+                ("taxable_ltcg", str(check["taxable_ltcg"])),
+                ("taxable_slab", str(check["taxable_slab"])),
+                ("realized_stcg", str(check["realized_stcg"])),
+                ("realized_ltcg", str(check["realized_ltcg"])),
+                ("realized_slab", str(check["realized_slab"])),
+            ]
+            input_body = "\n".join(
+                f"                {name}: {value}," for name, value in input_fields
+            )
+            calls.append(
+                "    portfolio_formal::scenarios::tax_rules::check_itr_case(\n"
+                "        ItrFormalCase::Invariant {\n"
+                "            input: ItrInvariantInput {\n"
+                f"{input_body}\n"
+                "            },\n"
+                f"            expected_error: {rust_error_kind(check['expected_result'])},\n"
+                f"            expected_value: {check['expected_value']},\n"
+                f"            expected_related: {check['expected_related']},\n"
+                "        },\n"
+                "    );"
+            )
+        return f"""#[rustfmt::skip]
+#[kani::proof]
+fn scenario_{case['symbol']}() {{
+{chr(10).join(calls)}
+}}
+"""
+    fields = [
+        ("is_equity", rust_bool(case["is_equity"])),
+        ("buy_date", rust_date(case["buy_date"])),
+        ("sell_date", rust_date(case["sell_date"])),
+        ("units", str(case["units"])),
+        ("buy_nav", str(case["buy_nav"])),
+        ("sell_nav", str(case["sell_nav"])),
+        ("tax_slab", rust_rate(*case["tax_slab"])),
+        ("grandfather_nav", rust_optional_nav(case["grandfather_nav"])),
+        ("expected_gain", str(case["expected_gain"])),
+        ("expected_tax_before_cess", str(case["expected_tax_before_cess"])),
+        ("expected_cess", str(case["expected_cess"])),
+        ("expected_estimated_tax", str(case["expected_estimated_tax"])),
+        ("expected_tax_kind", rust_tax_kind(case["expected_tax_kind"])),
+        ("expected_section", rust_section_kind(case["expected_section"])),
+        ("expected_rate", rust_rate(*case["expected_rate"])),
+        ("expected_quarter", rust_quarter(case["expected_quarter"])),
+        ("expected_table_f_gain", str(case["expected_table_f_gain"])),
+        ("expected_table_f_tax", str(case["expected_table_f_tax"])),
+        ("expected_section_total_gain", str(case["expected_section_total_gain"])),
+        ("expected_section_total_tax", str(case["expected_section_total_tax"])),
+    ]
+    body = "\n".join(f"            {name}: {value}," for name, value in fields)
+    return f"""#[rustfmt::skip]
+#[kani::proof]
+fn scenario_{case['symbol']}() {{
+    portfolio_formal::scenarios::tax_rules::check_itr_case(
+        ItrFormalCase::ReportTotals(ReportTotalsInput {{
+{body}
+        }}),
+    );
+}}
+"""
+
+
+def render_rules_lean(case: dict) -> str:
+    kind = case["kind"]
+    if kind == "sell_simulation":
+        sim = case["case"]
+        record = lean_record(
+            8,
+            [
+                ("isEquity", lean_bool(sim["is_equity"])),
+                ("buyDate", lean_date(sim["buy_date"])),
+                ("sellDate", lean_date(sim["sell_date"])),
+                ("units", str(sim["units"])),
+                ("buyNav", str(sim["buy_nav"])),
+                ("sellNav", str(sim["sell_nav"])),
+                ("taxSlab", lean_rate(*sim["tax_slab"])),
+                ("grandfatherNav", lean_optional_nav(sim["grandfather_nav"])),
+                ("exitLoadRate", lean_rate(*sim["exit_load_rate"])),
+                ("expectedValue", str(sim["expected_value"])),
+                ("expectedExitLoad", str(sim["expected_exit_load"])),
+                ("expectedDeemedCost", str(sim["expected_deemed_cost"])),
+                ("expectedGain", str(sim["expected_gain"])),
+                ("expectedTaxBeforeCess", str(sim["expected_tax_before_cess"])),
+                ("expectedCess", str(sim["expected_cess"])),
+                ("expectedEstimatedTax", str(sim["expected_estimated_tax"])),
+                ("expectedTaxKind", lean_tax_kind(sim["expected_tax_kind"])),
+                ("expectedSection", lean_section_kind(sim["expected_section"])),
+                ("expectedRate", lean_rate(*sim["expected_rate"])),
+            ],
+        )
+        return f"""theorem scenario_{case['symbol']} :
+    certifyRulesCase
+      (RulesCase.sellSimulation
+        {record}) = true := by decide
+"""
+    if kind == "exit_load":
+        rows = []
+        for check in case["checks"]:
+            fields = [
+                ("category", lean_exit_category(check["category"])),
+                ("buyDate", lean_date(check["buy_date"])),
+                ("sellDate", lean_date(check["sell_date"])),
+                ("value", str(check["value"])),
+                ("overrideRate", lean_optional_rate(check["override_rate"])),
+                ("expectedLoad", str(check["expected_load"])),
+            ]
+            rendered = ", ".join(f"{name} := {value}" for name, value in fields)
+            rows.append(f"          {{ {rendered} }}")
+        body = ",\n".join(rows)
+        return f"""theorem scenario_{case['symbol']} :
+    certifyRulesCase
+      (RulesCase.exitLoad [
+{body}
+      ]) = true := by decide
+"""
+    if kind == "harvest":
+        h = case["case"]
+        record = lean_record(
+            8,
+            [
+                ("exemptionLimit", str(h["exemption_limit"])),
+                ("realizedLtcgFy", str(h["realized_ltcg_fy"])),
+                ("lotGain", str(h["lot_gain"])),
+                (
+                    "expectedRemainingExemption",
+                    str(h["expected_remaining_exemption"]),
+                ),
+                ("expectedHarvestableGain", str(h["expected_harvestable_gain"])),
+                ("elssBuyDate", lean_date(h["elss_buy_date"])),
+                ("elssAsOf", lean_date(h["elss_as_of"])),
+                ("expectedElssExpiry", lean_date(h["expected_elss_expiry"])),
+                ("expectedElssLocked", lean_bool(h["expected_elss_locked"])),
+                ("ppBuyDate", lean_date(h["pp_buy_date"])),
+                ("ppAsOf", lean_date(h["pp_as_of"])),
+                (
+                    "expectedPpExitLoadRate",
+                    lean_rate(*h["expected_pp_exit_load_rate"]),
+                ),
+                ("taxRate", lean_rate(*h["tax_rate"])),
+                ("expectedTaxSavings", str(h["expected_tax_savings"])),
+            ],
+        )
+        return f"""theorem scenario_{case['symbol']} :
+    certifyRulesCase
+      (RulesCase.harvest
+        {record}) = true := by decide
+"""
+    if kind == "cii_table":
+        return f"""theorem scenario_{case['symbol']} :
+    certifyRulesCase
+      (RulesCase.ciiTable {{
+        rangeStart := {case['range_start']}, rangeCount := {case['range_count']},
+        outOfRangeYear := {case['out_of_range_year']},
+        expectedAllPresent := {lean_bool(case['expected_all_present'])},
+        expectedOutNone := {lean_bool(case['expected_out_none'])} }}) = true := by decide
+"""
+    raise ValueError(f"Unsupported rules case kind {kind!r}")
+
+
+def render_rules_rust(case: dict) -> str:
+    kind = case["kind"]
+    if kind == "sell_simulation":
+        sim = case["case"]
+        fields = [
+            ("is_equity", rust_bool(sim["is_equity"])),
+            ("buy_date", rust_date(sim["buy_date"])),
+            ("sell_date", rust_date(sim["sell_date"])),
+            ("units", str(sim["units"])),
+            ("buy_nav", str(sim["buy_nav"])),
+            ("sell_nav", str(sim["sell_nav"])),
+            ("tax_slab", rust_rate(*sim["tax_slab"])),
+            ("grandfather_nav", rust_optional_nav(sim["grandfather_nav"])),
+            ("exit_load_rate", rust_rate(*sim["exit_load_rate"])),
+            ("expected_value", str(sim["expected_value"])),
+            ("expected_exit_load", str(sim["expected_exit_load"])),
+            ("expected_deemed_cost", str(sim["expected_deemed_cost"])),
+            ("expected_gain", str(sim["expected_gain"])),
+            ("expected_tax_before_cess", str(sim["expected_tax_before_cess"])),
+            ("expected_cess", str(sim["expected_cess"])),
+            ("expected_estimated_tax", str(sim["expected_estimated_tax"])),
+            ("expected_tax_kind", rust_tax_kind(sim["expected_tax_kind"])),
+            ("expected_section", rust_section_kind(sim["expected_section"])),
+            ("expected_rate", rust_rate(*sim["expected_rate"])),
+        ]
+        body = "\n".join(f"            {name}: {value}," for name, value in fields)
+        harness = f"""#[rustfmt::skip]
+#[kani::proof]
+fn scenario_{case['symbol']}() {{
+    portfolio_formal::scenarios::tax_rules::check_rules_case(
+        RulesFormalCase::SellSimulation(SellSimulationCase {{
+{body}
+        }}),
+    );
+}}
+"""
+    elif kind == "exit_load":
+        calls = []
+        for check in case["checks"]:
+            fields = [
+                ("category", rust_exit_category(check["category"])),
+                ("buy_date", rust_date(check["buy_date"])),
+                ("sell_date", rust_date(check["sell_date"])),
+                ("value", str(check["value"])),
+                ("override_rate", rust_optional_rate(check["override_rate"])),
+                ("expected_load", str(check["expected_load"])),
+            ]
+            body = "\n".join(f"                {name}: {value}," for name, value in fields)
+            calls.append(
+                "    portfolio_formal::scenarios::tax_rules::check_rules_case(\n"
+                "        RulesFormalCase::ExitLoad(ExitLoadCheck {\n"
+                f"{body}\n"
+                "        }),\n"
+                "    );"
+            )
+        harness = f"""#[rustfmt::skip]
+#[kani::proof]
+fn scenario_{case['symbol']}() {{
+{chr(10).join(calls)}
+}}
+"""
+    elif kind == "harvest":
+        h = case["case"]
+        fields = [
+            ("exemption_limit", str(h["exemption_limit"])),
+            ("realized_ltcg_fy", str(h["realized_ltcg_fy"])),
+            ("lot_gain", str(h["lot_gain"])),
+            (
+                "expected_remaining_exemption",
+                str(h["expected_remaining_exemption"]),
+            ),
+            ("expected_harvestable_gain", str(h["expected_harvestable_gain"])),
+            ("elss_buy_date", rust_date(h["elss_buy_date"])),
+            ("elss_as_of", rust_date(h["elss_as_of"])),
+            ("expected_elss_expiry", rust_date(h["expected_elss_expiry"])),
+            ("expected_elss_locked", rust_bool(h["expected_elss_locked"])),
+            ("pp_buy_date", rust_date(h["pp_buy_date"])),
+            ("pp_as_of", rust_date(h["pp_as_of"])),
+            ("expected_pp_exit_load_rate", rust_rate(*h["expected_pp_exit_load_rate"])),
+            ("tax_rate", rust_rate(*h["tax_rate"])),
+            ("expected_tax_savings", str(h["expected_tax_savings"])),
+        ]
+        body = "\n".join(f"            {name}: {value}," for name, value in fields)
+        harness = f"""#[rustfmt::skip]
+#[kani::proof]
+fn scenario_{case['symbol']}() {{
+    portfolio_formal::scenarios::tax_rules::check_rules_case(
+        RulesFormalCase::Harvest(HarvestCase {{
+{body}
+        }}),
+    );
+}}
+"""
+    elif kind == "cii_table":
+        harness = f"""#[rustfmt::skip]
+#[kani::proof]
+#[kani::unwind(40)]
+fn scenario_{case['symbol']}() {{
+    portfolio_formal::scenarios::tax_rules::check_rules_case(
+        RulesFormalCase::CiiTable(CiiTableCase {{
+            range_start: {case['range_start']},
+            range_count: {case['range_count']},
+            out_of_range_year: {case['out_of_range_year']},
+            expected_all_present: {"true" if case['expected_all_present'] else "false"},
+            expected_out_none: {"true" if case['expected_out_none'] else "false"},
+        }}),
+    );
+}}
+"""
+    else:
+        raise ValueError(f"Unsupported rules case kind {kind!r}")
+    return harness
+
+
+
 def render_outputs(manifest: dict) -> dict[Path, str]:
     lean_sections: list[str] = []
     rust_sections: list[str] = []
     for scenario in manifest["scenarios"]:
         domain = scenario.get("domain")
-        item = load_fixture_item(scenario["source"])
+        item = load_scenario_item(scenario)
         symbol = sanitize(scenario["id"])
         if domain == "tax.grandfathering":
             case = grandfathering_case(item)
@@ -275,6 +1016,26 @@ def render_outputs(manifest: dict) -> dict[Path, str]:
             case["symbol"] = symbol
             lean_sections.append(render_classification_lean(case))
             rust_sections.append(render_classification_rust(case))
+        elif domain == "tax.loss_set_off":
+            case = loss_set_off_case(item)
+            case["symbol"] = symbol
+            lean_sections.append(render_loss_set_off_lean(case))
+            rust_sections.append(render_loss_set_off_rust(case))
+        elif domain == "tax.advance_tax":
+            case = advance_tax_case(item)
+            case["symbol"] = symbol
+            lean_sections.append(render_advance_tax_lean(case))
+            rust_sections.append(render_advance_tax_rust(case))
+        elif domain == "tax.itr":
+            case = itr_case(item)
+            case["symbol"] = symbol
+            lean_sections.append(render_itr_lean(case))
+            rust_sections.append(render_itr_rust(case))
+        elif domain == "tax.rules":
+            case = rules_case(item)
+            case["symbol"] = symbol
+            lean_sections.append(render_rules_lean(case))
+            rust_sections.append(render_rules_rust(case))
         else:
             raise ValueError(f"Unsupported domain {domain!r} for scenario {scenario.get('id')!r}")
 
@@ -284,12 +1045,19 @@ def render_outputs(manifest: dict) -> dict[Path, str]:
 
 import PortfolioSpec.Tax.Classification
 import PortfolioSpec.Tax.Grandfathering
+import PortfolioSpec.Tax.LossSetOff
+import PortfolioSpec.Tax.AdvanceTax
+import PortfolioSpec.Tax.Rules
 
 namespace PortfolioSpec.Generated.Scenarios
 
 open PortfolioSpec
+open PortfolioSpec.Dates
 open PortfolioSpec.Tax.Classification
 open PortfolioSpec.Tax.Grandfathering
+open PortfolioSpec.Tax.LossSetOff
+open PortfolioSpec.Tax.AdvanceTax
+open PortfolioSpec.Tax.Rules
 
 """
     lean_footer = "\nend PortfolioSpec.Generated.Scenarios\n"
@@ -303,13 +1071,18 @@ open PortfolioSpec.Tax.Grandfathering
 #![cfg(kani)]
 
 use portfolio_exact::arithmetic::Rate;
-use portfolio_exact::date::CivilDate;
+use portfolio_exact::date::{AdvanceTaxQuarter, CivilDate};
+use portfolio_exact::tax::itr::{ItrInvariantErrorKind, ItrInvariantInput};
+use portfolio_exact::tax::rules::ExitLoadCategory;
 use portfolio_exact::tax::{HoldingKind, TaxKind, TaxSectionKind};
+use portfolio_formal::scenarios::tax_rules::{
+    CiiTableCase, ExitLoadCheck, HarvestCase, ItrFormalCase, ReportTotalsInput, RulesFormalCase,
+    SellSimulationCase,
+};
 
 """
     rust_text = rust_header + "\n".join(rust_sections)
     return {LEAN_OUTPUT: lean_text, RUST_OUTPUT: rust_text}
-
 
 def compare_with_committed(outputs: dict[Path, str]) -> list[str]:
     problems: list[str] = []

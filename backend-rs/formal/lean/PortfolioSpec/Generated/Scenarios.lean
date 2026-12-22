@@ -4,12 +4,19 @@
 
 import PortfolioSpec.Tax.Classification
 import PortfolioSpec.Tax.Grandfathering
+import PortfolioSpec.Tax.LossSetOff
+import PortfolioSpec.Tax.AdvanceTax
+import PortfolioSpec.Tax.Rules
 
 namespace PortfolioSpec.Generated.Scenarios
 
 open PortfolioSpec
+open PortfolioSpec.Dates
 open PortfolioSpec.Tax.Classification
 open PortfolioSpec.Tax.Grandfathering
+open PortfolioSpec.Tax.LossSetOff
+open PortfolioSpec.Tax.AdvanceTax
+open PortfolioSpec.Tax.Rules
 
 theorem scenario_golden_gf_01_sale_gt_fmv_gt_cost :
     certifyGrandfatheringCase
@@ -312,5 +319,400 @@ theorem scenario_golden_cls_11_debt_pre_2023_stcg :
         expectedSectionKind := TaxSectionKind.Slab
         expectedTaxRate := { num := 3, den := 10 }
         expectedHoldingDays := 243 } = true := by decide
+
+theorem scenario_golden_lso_01_ltcl_cannot_absorb_stcg :
+    certifyLossSetOffCase
+      { realizedStcg := 5000000
+        realizedLtcg := -4000000
+        realizedSlab := 0
+        expectedTaxableStcg := 5000000
+        expectedTaxableLtcg := 0
+        expectedTaxableSlab := 0
+        checkFyHelpers := false } = true := by decide
+
+theorem scenario_golden_lso_02_stcl_absorbs_ltcg :
+    certifyLossSetOffCase
+      { realizedStcg := -3000000
+        realizedLtcg := 5000000
+        realizedSlab := 0
+        expectedTaxableStcg := 0
+        expectedTaxableLtcg := 2000000
+        expectedTaxableSlab := 0
+        checkFyHelpers := false } = true := by decide
+
+theorem scenario_golden_lso_03_stcl_exceeds_ltcg :
+    certifyLossSetOffCase
+      { realizedStcg := -6000000
+        realizedLtcg := 4000000
+        realizedSlab := 0
+        expectedTaxableStcg := 0
+        expectedTaxableLtcg := 0
+        expectedTaxableSlab := 0
+        checkFyHelpers := false } = true := by decide
+
+theorem scenario_golden_lso_04_sec50aa_stcl_absorbs_stcg_then_ltcg :
+    certifyLossSetOffCase
+      { realizedStcg := 1500000
+        realizedLtcg := 2500000
+        realizedSlab := -2000000
+        expectedTaxableStcg := 0
+        expectedTaxableLtcg := 2000000
+        expectedTaxableSlab := 0
+        checkFyHelpers := false } = true := by decide
+
+theorem scenario_golden_lso_05_all_losses_no_gains :
+    certifyLossSetOffCase
+      { realizedStcg := -1500000
+        realizedLtcg := -2500000
+        realizedSlab := -1000000
+        expectedTaxableStcg := 0
+        expectedTaxableLtcg := 0
+        expectedTaxableSlab := 0
+        checkFyHelpers := false } = true := by decide
+
+theorem scenario_golden_lso_06_all_gains_no_losses :
+    certifyLossSetOffCase
+      { realizedStcg := 3000000
+        realizedLtcg := 5000000
+        realizedSlab := 2000000
+        expectedTaxableStcg := 3000000
+        expectedTaxableLtcg := 5000000
+        expectedTaxableSlab := 2000000
+        checkFyHelpers := false } = true := by decide
+
+theorem scenario_golden_at_01_q1 :
+    certifyAdvanceTaxCase
+      { checks := [
+          { date := { year := 2024, month := 5, day := 10 }, expectedQuarter := AdvanceTaxQuarter.Q1 }
+        ] } = true := by decide
+
+theorem scenario_golden_at_02_q2a :
+    certifyAdvanceTaxCase
+      { checks := [
+          { date := { year := 2024, month := 7, day := 15 }, expectedQuarter := AdvanceTaxQuarter.Q2A }
+        ] } = true := by decide
+
+theorem scenario_golden_at_03_q2b :
+    certifyAdvanceTaxCase
+      { checks := [
+          { date := { year := 2024, month := 7, day := 25 }, expectedQuarter := AdvanceTaxQuarter.Q2B }
+        ] } = true := by decide
+
+theorem scenario_golden_at_04_q3 :
+    certifyAdvanceTaxCase
+      { checks := [
+          { date := { year := 2024, month := 11, day := 10 }, expectedQuarter := AdvanceTaxQuarter.Q3 }
+        ] } = true := by decide
+
+theorem scenario_golden_at_05_q4 :
+    certifyAdvanceTaxCase
+      { checks := [
+          { date := { year := 2025, month := 1, day := 20 }, expectedQuarter := AdvanceTaxQuarter.Q4 }
+        ] } = true := by decide
+
+theorem scenario_golden_at_06_q5 :
+    certifyAdvanceTaxCase
+      { checks := [
+          { date := { year := 2025, month := 3, day := 25 }, expectedQuarter := AdvanceTaxQuarter.Q5 }
+        ] } = true := by decide
+
+theorem scenario_compliance_unrealized_tax_equity_stcg_post_budget_2024 :
+    certifyRulesCase
+      (RulesCase.sellSimulation
+        { isEquity := true
+          buyDate := { year := 2024, month := 8, day := 1 }
+          sellDate := { year := 2024, month := 10, day := 1 }
+          units := 100000
+          buyNav := 1000000
+          sellNav := 1500000
+          taxSlab := { num := 3, den := 10 }
+          grandfatherNav := none
+          exitLoadRate := { num := 0, den := 1 }
+          expectedValue := 150000
+          expectedExitLoad := 0
+          expectedDeemedCost := 100000
+          expectedGain := 50000
+          expectedTaxBeforeCess := 10000
+          expectedCess := 400
+          expectedEstimatedTax := 10400
+          expectedTaxKind := TaxKind.Stcg
+          expectedSection := TaxSectionKind.Sec111A20
+          expectedRate := { num := 1, den := 5 } }) = true := by decide
+
+theorem scenario_compliance_unrealized_tax_equity_ltcg_post_budget_2024 :
+    certifyRulesCase
+      (RulesCase.sellSimulation
+        { isEquity := true
+          buyDate := { year := 2023, month := 1, day := 1 }
+          sellDate := { year := 2024, month := 10, day := 1 }
+          units := 100000
+          buyNav := 1000000
+          sellNav := 2000000
+          taxSlab := { num := 3, den := 10 }
+          grandfatherNav := none
+          exitLoadRate := { num := 0, den := 1 }
+          expectedValue := 200000
+          expectedExitLoad := 0
+          expectedDeemedCost := 100000
+          expectedGain := 100000
+          expectedTaxBeforeCess := 12500
+          expectedCess := 500
+          expectedEstimatedTax := 13000
+          expectedTaxKind := TaxKind.Ltcg
+          expectedSection := TaxSectionKind.Sec112A12_5
+          expectedRate := { num := 1, den := 8 } }) = true := by decide
+
+theorem scenario_compliance_unrealized_tax_debt_section_50aa :
+    certifyRulesCase
+      (RulesCase.sellSimulation
+        { isEquity := false
+          buyDate := { year := 2023, month := 4, day := 15 }
+          sellDate := { year := 2024, month := 10, day := 1 }
+          units := 1000000
+          buyNav := 1000000
+          sellNav := 1200000
+          taxSlab := { num := 3, den := 10 }
+          grandfatherNav := none
+          exitLoadRate := { num := 0, den := 1 }
+          expectedValue := 1200000
+          expectedExitLoad := 0
+          expectedDeemedCost := 1000000
+          expectedGain := 200000
+          expectedTaxBeforeCess := 60000
+          expectedCess := 2400
+          expectedEstimatedTax := 62400
+          expectedTaxKind := TaxKind.Slab
+          expectedSection := TaxSectionKind.Sec50AA
+          expectedRate := { num := 3, den := 10 } }) = true := by decide
+
+theorem scenario_compliance_unrealized_tax_loss_yields_zero_tax :
+    certifyRulesCase
+      (RulesCase.sellSimulation
+        { isEquity := true
+          buyDate := { year := 2024, month := 1, day := 1 }
+          sellDate := { year := 2024, month := 10, day := 1 }
+          units := 100000
+          buyNav := 1000000
+          sellNav := 800000
+          taxSlab := { num := 3, den := 10 }
+          grandfatherNav := none
+          exitLoadRate := { num := 0, den := 1 }
+          expectedValue := 80000
+          expectedExitLoad := 0
+          expectedDeemedCost := 100000
+          expectedGain := -20000
+          expectedTaxBeforeCess := 0
+          expectedCess := 0
+          expectedEstimatedTax := 0
+          expectedTaxKind := TaxKind.Stcg
+          expectedSection := TaxSectionKind.Sec111A20
+          expectedRate := { num := 1, den := 5 } }) = true := by decide
+
+theorem scenario_compliance_advance_tax_quarters_and_table_f :
+    certifyAdvanceTaxCase
+      { checks := [
+          { date := { year := 2024, month := 5, day := 15 }, expectedQuarter := AdvanceTaxQuarter.Q1 },
+          { date := { year := 2024, month := 6, day := 20 }, expectedQuarter := AdvanceTaxQuarter.Q2A },
+          { date := { year := 2024, month := 7, day := 25 }, expectedQuarter := AdvanceTaxQuarter.Q2B },
+          { date := { year := 2024, month := 10, day := 15 }, expectedQuarter := AdvanceTaxQuarter.Q3 },
+          { date := { year := 2025, month := 1, day := 15 }, expectedQuarter := AdvanceTaxQuarter.Q4 },
+          { date := { year := 2025, month := 3, day := 20 }, expectedQuarter := AdvanceTaxQuarter.Q5 }
+        ] } = true := by decide
+
+theorem scenario_compliance_capital_loss_set_off_rules :
+    certifyLossSetOffCase
+      { realizedStcg := -400000
+        realizedLtcg := 1000000
+        realizedSlab := 0
+        expectedTaxableStcg := 0
+        expectedTaxableLtcg := 600000
+        expectedTaxableSlab := 0
+        checkFyHelpers := false } = true := by decide
+
+theorem scenario_compliance_exit_load_calculation_and_metadata_parsing :
+    certifyRulesCase
+      (RulesCase.exitLoad [
+          { category := ExitLoadCategory.Exempt, buyDate := { year := 2024, month := 1, day := 1 }, sellDate := { year := 2024, month := 2, day := 1 }, value := 10000000, overrideRate := none, expectedLoad := 0 },
+          { category := ExitLoadCategory.Exempt, buyDate := { year := 2024, month := 1, day := 1 }, sellDate := { year := 2024, month := 6, day := 1 }, value := 10000000, overrideRate := none, expectedLoad := 0 },
+          { category := ExitLoadCategory.ParagParikhFlexi, buyDate := { year := 2024, month := 1, day := 1 }, sellDate := { year := 2024, month := 6, day := 1 }, value := 10000000, overrideRate := none, expectedLoad := 200000 },
+          { category := ExitLoadCategory.ParagParikhFlexi, buyDate := { year := 2024, month := 1, day := 1 }, sellDate := { year := 2025, month := 6, day := 1 }, value := 10000000, overrideRate := none, expectedLoad := 100000 },
+          { category := ExitLoadCategory.ParagParikhFlexi, buyDate := { year := 2024, month := 1, day := 1 }, sellDate := { year := 2026, month := 6, day := 1 }, value := 10000000, overrideRate := none, expectedLoad := 0 },
+          { category := ExitLoadCategory.Equity, buyDate := { year := 2024, month := 1, day := 1 }, sellDate := { year := 2024, month := 6, day := 1 }, value := 10000000, overrideRate := none, expectedLoad := 100000 },
+          { category := ExitLoadCategory.Equity, buyDate := { year := 2024, month := 1, day := 1 }, sellDate := { year := 2025, month := 6, day := 1 }, value := 10000000, overrideRate := none, expectedLoad := 0 },
+          { category := ExitLoadCategory.Arbitrage, buyDate := { year := 2024, month := 1, day := 1 }, sellDate := { year := 2024, month := 1, day := 15 }, value := 10000000, overrideRate := none, expectedLoad := 25000 },
+          { category := ExitLoadCategory.Arbitrage, buyDate := { year := 2024, month := 1, day := 1 }, sellDate := { year := 2024, month := 2, day := 15 }, value := 10000000, overrideRate := none, expectedLoad := 0 },
+          { category := ExitLoadCategory.Exempt, buyDate := { year := 2024, month := 1, day := 1 }, sellDate := { year := 2024, month := 1, day := 15 }, value := 10000000, overrideRate := some { num := 1, den := 100 }, expectedLoad := 100000 },
+          { category := ExitLoadCategory.Exempt, buyDate := { year := 2024, month := 1, day := 1 }, sellDate := { year := 2024, month := 2, day := 15 }, value := 10000000, overrideRate := some { num := 0, den := 1 }, expectedLoad := 0 }
+      ]) = true := by decide
+
+theorem scenario_compliance_withdrawal_simulation_ltcg_12_5_and_exit_load :
+    certifyRulesCase
+      (RulesCase.sellSimulation
+        { isEquity := true
+          buyDate := { year := 2023, month := 1, day := 1 }
+          sellDate := { year := 2024, month := 8, day := 1 }
+          units := 1000000
+          buyNav := 1000000
+          sellNav := 2000000
+          taxSlab := { num := 3, den := 10 }
+          grandfatherNav := none
+          exitLoadRate := { num := 0, den := 1 }
+          expectedValue := 2000000
+          expectedExitLoad := 0
+          expectedDeemedCost := 1000000
+          expectedGain := 1000000
+          expectedTaxBeforeCess := 125000
+          expectedCess := 5000
+          expectedEstimatedTax := 130000
+          expectedTaxKind := TaxKind.Ltcg
+          expectedSection := TaxSectionKind.Sec112A12_5
+          expectedRate := { num := 1, den := 8 } }) = true := by decide
+
+theorem scenario_compliance_withdrawal_simulation_stcg_20_and_exit_load :
+    certifyRulesCase
+      (RulesCase.sellSimulation
+        { isEquity := true
+          buyDate := { year := 2024, month := 5, day := 1 }
+          sellDate := { year := 2024, month := 8, day := 1 }
+          units := 1000000
+          buyNav := 1000000
+          sellNav := 2000000
+          taxSlab := { num := 3, den := 10 }
+          grandfatherNav := none
+          exitLoadRate := { num := 1, den := 100 }
+          expectedValue := 2000000
+          expectedExitLoad := 20000
+          expectedDeemedCost := 1000000
+          expectedGain := 980000
+          expectedTaxBeforeCess := 196000
+          expectedCess := 7840
+          expectedEstimatedTax := 203840
+          expectedTaxKind := TaxKind.Stcg
+          expectedSection := TaxSectionKind.Sec111A20
+          expectedRate := { num := 1, den := 5 } }) = true := by decide
+
+theorem scenario_compliance_itr_invariant_gate_rejects_quarterly_mismatch :
+    certifyItrCase
+      (ItrCase.invariant [
+          { financialYearStart := 2024, quarterlyGainSum := 10000, netRealized := 50000, exemptLtcg112a := 5000000, eligibleLtcg112a := none, taxableStcg := 0, taxableLtcg := 50000, taxableSlab := 0, realizedStcg := 0, realizedLtcg := 50000, realizedSlab := 0, expectedError := ItrErrorKind.quarterlyMismatch, expectedValue := 10000, expectedRelated := 50000 }
+      ]) = true := by decide
+
+theorem scenario_compliance_itr_invariant_gate_rejects_exceeding_112a_exemption :
+    certifyItrCase
+      (ItrCase.invariant [
+          { financialYearStart := 2024, quarterlyGainSum := 20000000, netRealized := 20000000, exemptLtcg112a := 13000000, eligibleLtcg112a := none, taxableStcg := 0, taxableLtcg := 7000000, taxableSlab := 0, realizedStcg := 0, realizedLtcg := 7000000, realizedSlab := 0, expectedError := ItrErrorKind.exemptionExceedsLimit, expectedValue := 13000000, expectedRelated := 12500000 },
+          { financialYearStart := 2023, quarterlyGainSum := 20000000, netRealized := 20000000, exemptLtcg112a := 10500000, eligibleLtcg112a := none, taxableStcg := 0, taxableLtcg := 9500000, taxableSlab := 0, realizedStcg := 0, realizedLtcg := 9500000, realizedSlab := 0, expectedError := ItrErrorKind.exemptionExceedsLimit, expectedValue := 10500000, expectedRelated := 10000000 }
+      ]) = true := by decide
+
+theorem scenario_compliance_itr_invariant_gate_rejects_negative_112a_exemption :
+    certifyItrCase
+      (ItrCase.invariant [
+          { financialYearStart := 2024, quarterlyGainSum := 10000000, netRealized := 10000000, exemptLtcg112a := -500000, eligibleLtcg112a := none, taxableStcg := 0, taxableLtcg := 10000000, taxableSlab := 0, realizedStcg := 0, realizedLtcg := 10000000, realizedSlab := 0, expectedError := ItrErrorKind.negativeExemption, expectedValue := -500000, expectedRelated := 0 }
+      ]) = true := by decide
+
+theorem scenario_compliance_itr_invariant_gate_rejects_negative_taxable_gain :
+    certifyItrCase
+      (ItrCase.invariant [
+          { financialYearStart := 2024, quarterlyGainSum := 10000, netRealized := 10000, exemptLtcg112a := 0, eligibleLtcg112a := none, taxableStcg := -5000, taxableLtcg := 15000, taxableSlab := 0, realizedStcg := -5000, realizedLtcg := 15000, realizedSlab := 0, expectedError := ItrErrorKind.negativeTaxableGain, expectedValue := -5000, expectedRelated := 0 }
+      ]) = true := by decide
+
+theorem scenario_compliance_itr_invariant_gate_accepts_valid_report :
+    certifyItrCase
+      (ItrCase.invariant [
+          { financialYearStart := 2024, quarterlyGainSum := 10000000, netRealized := 10000000, exemptLtcg112a := 8000000, eligibleLtcg112a := none, taxableStcg := 2000000, taxableLtcg := 0, taxableSlab := 0, realizedStcg := 2000000, realizedLtcg := 0, realizedSlab := 0, expectedError := ItrErrorKind.ok, expectedValue := 0, expectedRelated := 0 }
+      ]) = true := by decide
+
+theorem scenario_compliance_section_112a_harvest_ticket_compliance :
+    certifyRulesCase
+      (RulesCase.harvest
+        { exemptionLimit := 12500000
+          realizedLtcgFy := 5000000
+          lotGain := 5000000
+          expectedRemainingExemption := 7500000
+          expectedHarvestableGain := 5000000
+          elssBuyDate := { year := 2023, month := 1, day := 1 }
+          elssAsOf := { year := 2025, month := 3, day := 15 }
+          expectedElssExpiry := { year := 2026, month := 1, day := 1 }
+          expectedElssLocked := true
+          ppBuyDate := { year := 2024, month := 1, day := 1 }
+          ppAsOf := { year := 2025, month := 3, day := 15 }
+          expectedPpExitLoadRate := { num := 1, den := 100 }
+          taxRate := { num := 1, den := 8 }
+          expectedTaxSavings := 625000 }) = true := by decide
+
+theorem scenario_compliance_fy_scoped_tax_report_and_schedule_cg_csv_generation :
+    certifyItrCase
+      (ItrCase.reportTotals
+        { isEquity := true
+          buyDate := { year := 2022, month := 1, day := 10 }
+          sellDate := { year := 2024, month := 8, day := 15 }
+          units := 10000000
+          buyNav := 1000000
+          sellNav := 1500000
+          taxSlab := { num := 3, den := 10 }
+          grandfatherNav := none
+          expectedGain := 5000000
+          expectedTaxBeforeCess := 625000
+          expectedCess := 25000
+          expectedEstimatedTax := 650000
+          expectedTaxKind := TaxKind.Ltcg
+          expectedSection := TaxSectionKind.Sec112A12_5
+          expectedRate := { num := 1, den := 8 }
+          expectedQuarter := AdvanceTaxQuarter.Q2B
+          expectedTableFGain := 5000000
+          expectedTableFTax := 650000
+          expectedSectionTotalGain := 5000000
+          expectedSectionTotalTax := 650000 }) = true := by decide
+
+theorem scenario_compliance_cost_inflation_index_table_coverage :
+    certifyRulesCase
+      (RulesCase.ciiTable {
+        rangeStart := 2001, rangeCount := 25,
+        outOfRangeYear := 1999,
+        expectedAllPresent := true,
+        expectedOutNone := true }) = true := by decide
+
+theorem scenario_compliance_exit_load_parag_parikh_liquid_and_arbitrage_are_zero :
+    certifyRulesCase
+      (RulesCase.exitLoad [
+          { category := ExitLoadCategory.Liquid, buyDate := { year := 2024, month := 1, day := 1 }, sellDate := { year := 2024, month := 2, day := 1 }, value := 10000000, overrideRate := none, expectedLoad := 0 },
+          { category := ExitLoadCategory.Arbitrage, buyDate := { year := 2024, month := 1, day := 1 }, sellDate := { year := 2024, month := 2, day := 1 }, value := 10000000, overrideRate := none, expectedLoad := 0 },
+          { category := ExitLoadCategory.Overnight, buyDate := { year := 2024, month := 1, day := 1 }, sellDate := { year := 2024, month := 2, day := 1 }, value := 10000000, overrideRate := none, expectedLoad := 0 },
+          { category := ExitLoadCategory.ParagParikhFlexi, buyDate := { year := 2024, month := 1, day := 1 }, sellDate := { year := 2024, month := 2, day := 1 }, value := 10000000, overrideRate := none, expectedLoad := 200000 }
+      ]) = true := by decide
+
+theorem scenario_compliance_table_f_and_section_totals_serialize_money_as_json_numbers :
+    certifyItrCase
+      (ItrCase.reportTotals
+        { isEquity := true
+          buyDate := { year := 2023, month := 1, day := 1 }
+          sellDate := { year := 2024, month := 8, day := 1 }
+          units := 1000000
+          buyNav := 1000000
+          sellNav := 2000000
+          taxSlab := { num := 3, den := 10 }
+          grandfatherNav := none
+          expectedGain := 1000000
+          expectedTaxBeforeCess := 125000
+          expectedCess := 5000
+          expectedEstimatedTax := 130000
+          expectedTaxKind := TaxKind.Ltcg
+          expectedSection := TaxSectionKind.Sec112A12_5
+          expectedRate := { num := 1, den := 8 }
+          expectedQuarter := AdvanceTaxQuarter.Q2B
+          expectedTableFGain := 1000000
+          expectedTableFTax := 130000
+          expectedSectionTotalGain := 1000000
+          expectedSectionTotalTax := 130000 }) = true := by decide
+
+theorem scenario_exhaustive_tax_setoff_and_fy_helpers :
+    certifyLossSetOffCase
+      { realizedStcg := -2000000
+        realizedLtcg := 6000000
+        realizedSlab := 1000000
+        expectedTaxableStcg := 0
+        expectedTaxableLtcg := 5000000
+        expectedTaxableSlab := 0
+        checkFyHelpers := true } = true := by decide
 
 end PortfolioSpec.Generated.Scenarios

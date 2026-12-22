@@ -6,9 +6,16 @@
 #![cfg(kani)]
 
 use portfolio_exact::arithmetic::Rate;
-use portfolio_exact::date::CivilDate;
+use portfolio_exact::date::{AdvanceTaxQuarter, CivilDate};
+use portfolio_exact::tax::itr::{ItrInvariantErrorKind, ItrInvariantInput};
+use portfolio_exact::tax::rules::ExitLoadCategory;
 use portfolio_exact::tax::{HoldingKind, TaxKind, TaxSectionKind};
+use portfolio_formal::scenarios::tax_rules::{
+    CiiTableCase, ExitLoadCheck, HarvestCase, ItrFormalCase, ReportTotalsInput, RulesFormalCase,
+    SellSimulationCase,
+};
 
+#[rustfmt::skip]
 #[kani::proof]
 fn scenario_golden_gf_01_sale_gt_fmv_gt_cost() {
     portfolio_formal::scenarios::tax::check_grandfathering_case(
@@ -40,6 +47,7 @@ fn scenario_golden_gf_01_sale_gt_fmv_gt_cost() {
     );
 }
 
+#[rustfmt::skip]
 #[kani::proof]
 fn scenario_golden_gf_02_fmv_gt_sale_gt_cost() {
     portfolio_formal::scenarios::tax::check_grandfathering_case(
@@ -71,6 +79,7 @@ fn scenario_golden_gf_02_fmv_gt_sale_gt_cost() {
     );
 }
 
+#[rustfmt::skip]
 #[kani::proof]
 fn scenario_golden_gf_03_cost_gt_sale_lt_fmv() {
     portfolio_formal::scenarios::tax::check_grandfathering_case(
@@ -102,6 +111,7 @@ fn scenario_golden_gf_03_cost_gt_sale_lt_fmv() {
     );
 }
 
+#[rustfmt::skip]
 #[kani::proof]
 fn scenario_golden_gf_04_cost_gt_fmv_gt_sale() {
     portfolio_formal::scenarios::tax::check_grandfathering_case(
@@ -133,6 +143,7 @@ fn scenario_golden_gf_04_cost_gt_fmv_gt_sale() {
     );
 }
 
+#[rustfmt::skip]
 #[kani::proof]
 fn scenario_golden_gf_05_sale_gt_cost_gt_fmv() {
     portfolio_formal::scenarios::tax::check_grandfathering_case(
@@ -164,6 +175,7 @@ fn scenario_golden_gf_05_sale_gt_cost_gt_fmv() {
     );
 }
 
+#[rustfmt::skip]
 #[kani::proof]
 fn scenario_golden_gf_06_exact_match_cost_fmv_sale() {
     portfolio_formal::scenarios::tax::check_grandfathering_case(
@@ -195,6 +207,7 @@ fn scenario_golden_gf_06_exact_match_cost_fmv_sale() {
     );
 }
 
+#[rustfmt::skip]
 #[kani::proof]
 fn scenario_golden_gf_07_pre_2018_short_term_sale() {
     portfolio_formal::scenarios::tax::check_grandfathering_case(
@@ -226,6 +239,7 @@ fn scenario_golden_gf_07_pre_2018_short_term_sale() {
     );
 }
 
+#[rustfmt::skip]
 #[kani::proof]
 fn scenario_golden_gf_08_post_2018_purchase_no_gf() {
     portfolio_formal::scenarios::tax::check_grandfathering_case(
@@ -257,6 +271,7 @@ fn scenario_golden_gf_08_post_2018_purchase_no_gf() {
     );
 }
 
+#[rustfmt::skip]
 #[kani::proof]
 fn scenario_golden_gf_09_bonus_shares_pre_2018() {
     portfolio_formal::scenarios::tax::check_grandfathering_case(
@@ -288,6 +303,7 @@ fn scenario_golden_gf_09_bonus_shares_pre_2018() {
     );
 }
 
+#[rustfmt::skip]
 #[kani::proof]
 fn scenario_golden_gf_10_with_transfer_expenses() {
     portfolio_formal::scenarios::tax::check_grandfathering_case(
@@ -319,6 +335,7 @@ fn scenario_golden_gf_10_with_transfer_expenses() {
     );
 }
 
+#[rustfmt::skip]
 #[kani::proof]
 fn scenario_golden_cls_01_equity_stcg_pre_budget() {
     portfolio_formal::scenarios::tax::check_classification_case(
@@ -348,6 +365,7 @@ fn scenario_golden_cls_01_equity_stcg_pre_budget() {
     );
 }
 
+#[rustfmt::skip]
 #[kani::proof]
 fn scenario_golden_cls_02_equity_stcg_post_budget() {
     portfolio_formal::scenarios::tax::check_classification_case(
@@ -377,6 +395,7 @@ fn scenario_golden_cls_02_equity_stcg_post_budget() {
     );
 }
 
+#[rustfmt::skip]
 #[kani::proof]
 fn scenario_golden_cls_03_equity_ltcg_pre_budget() {
     portfolio_formal::scenarios::tax::check_classification_case(
@@ -406,6 +425,7 @@ fn scenario_golden_cls_03_equity_ltcg_pre_budget() {
     );
 }
 
+#[rustfmt::skip]
 #[kani::proof]
 fn scenario_golden_cls_04_equity_ltcg_post_budget() {
     portfolio_formal::scenarios::tax::check_classification_case(
@@ -435,6 +455,7 @@ fn scenario_golden_cls_04_equity_ltcg_post_budget() {
     );
 }
 
+#[rustfmt::skip]
 #[kani::proof]
 fn scenario_golden_cls_05_equity_budget_transition_day() {
     portfolio_formal::scenarios::tax::check_classification_case(
@@ -464,6 +485,7 @@ fn scenario_golden_cls_05_equity_budget_transition_day() {
     );
 }
 
+#[rustfmt::skip]
 #[kani::proof]
 fn scenario_golden_cls_06_equity_day_before_budget() {
     portfolio_formal::scenarios::tax::check_classification_case(
@@ -493,6 +515,7 @@ fn scenario_golden_cls_06_equity_day_before_budget() {
     );
 }
 
+#[rustfmt::skip]
 #[kani::proof]
 fn scenario_golden_cls_07_debt_sec50aa_short_holding() {
     portfolio_formal::scenarios::tax::check_classification_case(
@@ -522,6 +545,7 @@ fn scenario_golden_cls_07_debt_sec50aa_short_holding() {
     );
 }
 
+#[rustfmt::skip]
 #[kani::proof]
 fn scenario_golden_cls_08_debt_sec50aa_long_holding() {
     portfolio_formal::scenarios::tax::check_classification_case(
@@ -551,6 +575,7 @@ fn scenario_golden_cls_08_debt_sec50aa_long_holding() {
     );
 }
 
+#[rustfmt::skip]
 #[kani::proof]
 fn scenario_golden_cls_09_debt_pre_2023_ltcg_pre_budget() {
     portfolio_formal::scenarios::tax::check_classification_case(
@@ -580,6 +605,7 @@ fn scenario_golden_cls_09_debt_pre_2023_ltcg_pre_budget() {
     );
 }
 
+#[rustfmt::skip]
 #[kani::proof]
 fn scenario_golden_cls_10_debt_pre_2023_ltcg_post_budget() {
     portfolio_formal::scenarios::tax::check_classification_case(
@@ -609,6 +635,7 @@ fn scenario_golden_cls_10_debt_pre_2023_ltcg_post_budget() {
     );
 }
 
+#[rustfmt::skip]
 #[kani::proof]
 fn scenario_golden_cls_11_debt_pre_2023_stcg() {
     portfolio_formal::scenarios::tax::check_classification_case(
@@ -635,5 +662,1099 @@ fn scenario_golden_cls_11_debt_pre_2023_stcg() {
             denominator: 10,
         },
         243,
+    );
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+fn scenario_golden_lso_01_ltcl_cannot_absorb_stcg() {
+    portfolio_formal::scenarios::tax_rules::check_loss_set_off_case(
+        5000000,
+        -4000000,
+        0,
+        5000000,
+        0,
+        0,
+        false,
+    );
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+fn scenario_golden_lso_02_stcl_absorbs_ltcg() {
+    portfolio_formal::scenarios::tax_rules::check_loss_set_off_case(
+        -3000000,
+        5000000,
+        0,
+        0,
+        2000000,
+        0,
+        false,
+    );
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+fn scenario_golden_lso_03_stcl_exceeds_ltcg() {
+    portfolio_formal::scenarios::tax_rules::check_loss_set_off_case(
+        -6000000,
+        4000000,
+        0,
+        0,
+        0,
+        0,
+        false,
+    );
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+fn scenario_golden_lso_04_sec50aa_stcl_absorbs_stcg_then_ltcg() {
+    portfolio_formal::scenarios::tax_rules::check_loss_set_off_case(
+        1500000,
+        2500000,
+        -2000000,
+        0,
+        2000000,
+        0,
+        false,
+    );
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+fn scenario_golden_lso_05_all_losses_no_gains() {
+    portfolio_formal::scenarios::tax_rules::check_loss_set_off_case(
+        -1500000,
+        -2500000,
+        -1000000,
+        0,
+        0,
+        0,
+        false,
+    );
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+fn scenario_golden_lso_06_all_gains_no_losses() {
+    portfolio_formal::scenarios::tax_rules::check_loss_set_off_case(
+        3000000,
+        5000000,
+        2000000,
+        3000000,
+        5000000,
+        2000000,
+        false,
+    );
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+fn scenario_golden_at_01_q1() {
+    portfolio_formal::scenarios::tax_rules::check_advance_tax_case(
+        CivilDate {
+            year: 2024,
+            month: 5,
+            day: 10,
+        },
+        AdvanceTaxQuarter::Q1,
+    );
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+fn scenario_golden_at_02_q2a() {
+    portfolio_formal::scenarios::tax_rules::check_advance_tax_case(
+        CivilDate {
+            year: 2024,
+            month: 7,
+            day: 15,
+        },
+        AdvanceTaxQuarter::Q2A,
+    );
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+fn scenario_golden_at_03_q2b() {
+    portfolio_formal::scenarios::tax_rules::check_advance_tax_case(
+        CivilDate {
+            year: 2024,
+            month: 7,
+            day: 25,
+        },
+        AdvanceTaxQuarter::Q2B,
+    );
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+fn scenario_golden_at_04_q3() {
+    portfolio_formal::scenarios::tax_rules::check_advance_tax_case(
+        CivilDate {
+            year: 2024,
+            month: 11,
+            day: 10,
+        },
+        AdvanceTaxQuarter::Q3,
+    );
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+fn scenario_golden_at_05_q4() {
+    portfolio_formal::scenarios::tax_rules::check_advance_tax_case(
+        CivilDate {
+            year: 2025,
+            month: 1,
+            day: 20,
+        },
+        AdvanceTaxQuarter::Q4,
+    );
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+fn scenario_golden_at_06_q5() {
+    portfolio_formal::scenarios::tax_rules::check_advance_tax_case(
+        CivilDate {
+            year: 2025,
+            month: 3,
+            day: 25,
+        },
+        AdvanceTaxQuarter::Q5,
+    );
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+fn scenario_compliance_unrealized_tax_equity_stcg_post_budget_2024() {
+    portfolio_formal::scenarios::tax_rules::check_rules_case(
+        RulesFormalCase::SellSimulation(SellSimulationCase {
+            is_equity: true,
+            buy_date: CivilDate {
+            year: 2024,
+            month: 8,
+            day: 1,
+        },
+            sell_date: CivilDate {
+            year: 2024,
+            month: 10,
+            day: 1,
+        },
+            units: 100000,
+            buy_nav: 1000000,
+            sell_nav: 1500000,
+            tax_slab: Rate {
+            numerator: 3,
+            denominator: 10,
+        },
+            grandfather_nav: None,
+            exit_load_rate: Rate {
+            numerator: 0,
+            denominator: 1,
+        },
+            expected_value: 150000,
+            expected_exit_load: 0,
+            expected_deemed_cost: 100000,
+            expected_gain: 50000,
+            expected_tax_before_cess: 10000,
+            expected_cess: 400,
+            expected_estimated_tax: 10400,
+            expected_tax_kind: TaxKind::Stcg,
+            expected_section: TaxSectionKind::Sec111A20,
+            expected_rate: Rate {
+            numerator: 1,
+            denominator: 5,
+        },
+        }),
+    );
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+fn scenario_compliance_unrealized_tax_equity_ltcg_post_budget_2024() {
+    portfolio_formal::scenarios::tax_rules::check_rules_case(
+        RulesFormalCase::SellSimulation(SellSimulationCase {
+            is_equity: true,
+            buy_date: CivilDate {
+            year: 2023,
+            month: 1,
+            day: 1,
+        },
+            sell_date: CivilDate {
+            year: 2024,
+            month: 10,
+            day: 1,
+        },
+            units: 100000,
+            buy_nav: 1000000,
+            sell_nav: 2000000,
+            tax_slab: Rate {
+            numerator: 3,
+            denominator: 10,
+        },
+            grandfather_nav: None,
+            exit_load_rate: Rate {
+            numerator: 0,
+            denominator: 1,
+        },
+            expected_value: 200000,
+            expected_exit_load: 0,
+            expected_deemed_cost: 100000,
+            expected_gain: 100000,
+            expected_tax_before_cess: 12500,
+            expected_cess: 500,
+            expected_estimated_tax: 13000,
+            expected_tax_kind: TaxKind::Ltcg,
+            expected_section: TaxSectionKind::Sec112A12_5,
+            expected_rate: Rate {
+            numerator: 1,
+            denominator: 8,
+        },
+        }),
+    );
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+fn scenario_compliance_unrealized_tax_debt_section_50aa() {
+    portfolio_formal::scenarios::tax_rules::check_rules_case(
+        RulesFormalCase::SellSimulation(SellSimulationCase {
+            is_equity: false,
+            buy_date: CivilDate {
+            year: 2023,
+            month: 4,
+            day: 15,
+        },
+            sell_date: CivilDate {
+            year: 2024,
+            month: 10,
+            day: 1,
+        },
+            units: 1000000,
+            buy_nav: 1000000,
+            sell_nav: 1200000,
+            tax_slab: Rate {
+            numerator: 3,
+            denominator: 10,
+        },
+            grandfather_nav: None,
+            exit_load_rate: Rate {
+            numerator: 0,
+            denominator: 1,
+        },
+            expected_value: 1200000,
+            expected_exit_load: 0,
+            expected_deemed_cost: 1000000,
+            expected_gain: 200000,
+            expected_tax_before_cess: 60000,
+            expected_cess: 2400,
+            expected_estimated_tax: 62400,
+            expected_tax_kind: TaxKind::Slab,
+            expected_section: TaxSectionKind::Sec50AA,
+            expected_rate: Rate {
+            numerator: 3,
+            denominator: 10,
+        },
+        }),
+    );
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+fn scenario_compliance_unrealized_tax_loss_yields_zero_tax() {
+    portfolio_formal::scenarios::tax_rules::check_rules_case(
+        RulesFormalCase::SellSimulation(SellSimulationCase {
+            is_equity: true,
+            buy_date: CivilDate {
+            year: 2024,
+            month: 1,
+            day: 1,
+        },
+            sell_date: CivilDate {
+            year: 2024,
+            month: 10,
+            day: 1,
+        },
+            units: 100000,
+            buy_nav: 1000000,
+            sell_nav: 800000,
+            tax_slab: Rate {
+            numerator: 3,
+            denominator: 10,
+        },
+            grandfather_nav: None,
+            exit_load_rate: Rate {
+            numerator: 0,
+            denominator: 1,
+        },
+            expected_value: 80000,
+            expected_exit_load: 0,
+            expected_deemed_cost: 100000,
+            expected_gain: -20000,
+            expected_tax_before_cess: 0,
+            expected_cess: 0,
+            expected_estimated_tax: 0,
+            expected_tax_kind: TaxKind::Stcg,
+            expected_section: TaxSectionKind::Sec111A20,
+            expected_rate: Rate {
+            numerator: 1,
+            denominator: 5,
+        },
+        }),
+    );
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+fn scenario_compliance_advance_tax_quarters_and_table_f() {
+    portfolio_formal::scenarios::tax_rules::check_advance_tax_case(
+        CivilDate {
+            year: 2024,
+            month: 5,
+            day: 15,
+        },
+        AdvanceTaxQuarter::Q1,
+    );
+    portfolio_formal::scenarios::tax_rules::check_advance_tax_case(
+        CivilDate {
+            year: 2024,
+            month: 6,
+            day: 20,
+        },
+        AdvanceTaxQuarter::Q2A,
+    );
+    portfolio_formal::scenarios::tax_rules::check_advance_tax_case(
+        CivilDate {
+            year: 2024,
+            month: 7,
+            day: 25,
+        },
+        AdvanceTaxQuarter::Q2B,
+    );
+    portfolio_formal::scenarios::tax_rules::check_advance_tax_case(
+        CivilDate {
+            year: 2024,
+            month: 10,
+            day: 15,
+        },
+        AdvanceTaxQuarter::Q3,
+    );
+    portfolio_formal::scenarios::tax_rules::check_advance_tax_case(
+        CivilDate {
+            year: 2025,
+            month: 1,
+            day: 15,
+        },
+        AdvanceTaxQuarter::Q4,
+    );
+    portfolio_formal::scenarios::tax_rules::check_advance_tax_case(
+        CivilDate {
+            year: 2025,
+            month: 3,
+            day: 20,
+        },
+        AdvanceTaxQuarter::Q5,
+    );
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+fn scenario_compliance_capital_loss_set_off_rules() {
+    portfolio_formal::scenarios::tax_rules::check_loss_set_off_case(
+        -400000,
+        1000000,
+        0,
+        0,
+        600000,
+        0,
+        false,
+    );
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+fn scenario_compliance_exit_load_calculation_and_metadata_parsing() {
+    portfolio_formal::scenarios::tax_rules::check_rules_case(
+        RulesFormalCase::ExitLoad(ExitLoadCheck {
+                category: ExitLoadCategory::Exempt,
+                buy_date: CivilDate {
+            year: 2024,
+            month: 1,
+            day: 1,
+        },
+                sell_date: CivilDate {
+            year: 2024,
+            month: 2,
+            day: 1,
+        },
+                value: 10000000,
+                override_rate: None,
+                expected_load: 0,
+        }),
+    );
+    portfolio_formal::scenarios::tax_rules::check_rules_case(
+        RulesFormalCase::ExitLoad(ExitLoadCheck {
+                category: ExitLoadCategory::Exempt,
+                buy_date: CivilDate {
+            year: 2024,
+            month: 1,
+            day: 1,
+        },
+                sell_date: CivilDate {
+            year: 2024,
+            month: 6,
+            day: 1,
+        },
+                value: 10000000,
+                override_rate: None,
+                expected_load: 0,
+        }),
+    );
+    portfolio_formal::scenarios::tax_rules::check_rules_case(
+        RulesFormalCase::ExitLoad(ExitLoadCheck {
+                category: ExitLoadCategory::ParagParikhFlexi,
+                buy_date: CivilDate {
+            year: 2024,
+            month: 1,
+            day: 1,
+        },
+                sell_date: CivilDate {
+            year: 2024,
+            month: 6,
+            day: 1,
+        },
+                value: 10000000,
+                override_rate: None,
+                expected_load: 200000,
+        }),
+    );
+    portfolio_formal::scenarios::tax_rules::check_rules_case(
+        RulesFormalCase::ExitLoad(ExitLoadCheck {
+                category: ExitLoadCategory::ParagParikhFlexi,
+                buy_date: CivilDate {
+            year: 2024,
+            month: 1,
+            day: 1,
+        },
+                sell_date: CivilDate {
+            year: 2025,
+            month: 6,
+            day: 1,
+        },
+                value: 10000000,
+                override_rate: None,
+                expected_load: 100000,
+        }),
+    );
+    portfolio_formal::scenarios::tax_rules::check_rules_case(
+        RulesFormalCase::ExitLoad(ExitLoadCheck {
+                category: ExitLoadCategory::ParagParikhFlexi,
+                buy_date: CivilDate {
+            year: 2024,
+            month: 1,
+            day: 1,
+        },
+                sell_date: CivilDate {
+            year: 2026,
+            month: 6,
+            day: 1,
+        },
+                value: 10000000,
+                override_rate: None,
+                expected_load: 0,
+        }),
+    );
+    portfolio_formal::scenarios::tax_rules::check_rules_case(
+        RulesFormalCase::ExitLoad(ExitLoadCheck {
+                category: ExitLoadCategory::Equity,
+                buy_date: CivilDate {
+            year: 2024,
+            month: 1,
+            day: 1,
+        },
+                sell_date: CivilDate {
+            year: 2024,
+            month: 6,
+            day: 1,
+        },
+                value: 10000000,
+                override_rate: None,
+                expected_load: 100000,
+        }),
+    );
+    portfolio_formal::scenarios::tax_rules::check_rules_case(
+        RulesFormalCase::ExitLoad(ExitLoadCheck {
+                category: ExitLoadCategory::Equity,
+                buy_date: CivilDate {
+            year: 2024,
+            month: 1,
+            day: 1,
+        },
+                sell_date: CivilDate {
+            year: 2025,
+            month: 6,
+            day: 1,
+        },
+                value: 10000000,
+                override_rate: None,
+                expected_load: 0,
+        }),
+    );
+    portfolio_formal::scenarios::tax_rules::check_rules_case(
+        RulesFormalCase::ExitLoad(ExitLoadCheck {
+                category: ExitLoadCategory::Arbitrage,
+                buy_date: CivilDate {
+            year: 2024,
+            month: 1,
+            day: 1,
+        },
+                sell_date: CivilDate {
+            year: 2024,
+            month: 1,
+            day: 15,
+        },
+                value: 10000000,
+                override_rate: None,
+                expected_load: 25000,
+        }),
+    );
+    portfolio_formal::scenarios::tax_rules::check_rules_case(
+        RulesFormalCase::ExitLoad(ExitLoadCheck {
+                category: ExitLoadCategory::Arbitrage,
+                buy_date: CivilDate {
+            year: 2024,
+            month: 1,
+            day: 1,
+        },
+                sell_date: CivilDate {
+            year: 2024,
+            month: 2,
+            day: 15,
+        },
+                value: 10000000,
+                override_rate: None,
+                expected_load: 0,
+        }),
+    );
+    portfolio_formal::scenarios::tax_rules::check_rules_case(
+        RulesFormalCase::ExitLoad(ExitLoadCheck {
+                category: ExitLoadCategory::Exempt,
+                buy_date: CivilDate {
+            year: 2024,
+            month: 1,
+            day: 1,
+        },
+                sell_date: CivilDate {
+            year: 2024,
+            month: 1,
+            day: 15,
+        },
+                value: 10000000,
+                override_rate: Some(Rate {
+            numerator: 1,
+            denominator: 100,
+        }),
+                expected_load: 100000,
+        }),
+    );
+    portfolio_formal::scenarios::tax_rules::check_rules_case(
+        RulesFormalCase::ExitLoad(ExitLoadCheck {
+                category: ExitLoadCategory::Exempt,
+                buy_date: CivilDate {
+            year: 2024,
+            month: 1,
+            day: 1,
+        },
+                sell_date: CivilDate {
+            year: 2024,
+            month: 2,
+            day: 15,
+        },
+                value: 10000000,
+                override_rate: Some(Rate {
+            numerator: 0,
+            denominator: 1,
+        }),
+                expected_load: 0,
+        }),
+    );
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+fn scenario_compliance_withdrawal_simulation_ltcg_12_5_and_exit_load() {
+    portfolio_formal::scenarios::tax_rules::check_rules_case(
+        RulesFormalCase::SellSimulation(SellSimulationCase {
+            is_equity: true,
+            buy_date: CivilDate {
+            year: 2023,
+            month: 1,
+            day: 1,
+        },
+            sell_date: CivilDate {
+            year: 2024,
+            month: 8,
+            day: 1,
+        },
+            units: 1000000,
+            buy_nav: 1000000,
+            sell_nav: 2000000,
+            tax_slab: Rate {
+            numerator: 3,
+            denominator: 10,
+        },
+            grandfather_nav: None,
+            exit_load_rate: Rate {
+            numerator: 0,
+            denominator: 1,
+        },
+            expected_value: 2000000,
+            expected_exit_load: 0,
+            expected_deemed_cost: 1000000,
+            expected_gain: 1000000,
+            expected_tax_before_cess: 125000,
+            expected_cess: 5000,
+            expected_estimated_tax: 130000,
+            expected_tax_kind: TaxKind::Ltcg,
+            expected_section: TaxSectionKind::Sec112A12_5,
+            expected_rate: Rate {
+            numerator: 1,
+            denominator: 8,
+        },
+        }),
+    );
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+fn scenario_compliance_withdrawal_simulation_stcg_20_and_exit_load() {
+    portfolio_formal::scenarios::tax_rules::check_rules_case(
+        RulesFormalCase::SellSimulation(SellSimulationCase {
+            is_equity: true,
+            buy_date: CivilDate {
+            year: 2024,
+            month: 5,
+            day: 1,
+        },
+            sell_date: CivilDate {
+            year: 2024,
+            month: 8,
+            day: 1,
+        },
+            units: 1000000,
+            buy_nav: 1000000,
+            sell_nav: 2000000,
+            tax_slab: Rate {
+            numerator: 3,
+            denominator: 10,
+        },
+            grandfather_nav: None,
+            exit_load_rate: Rate {
+            numerator: 1,
+            denominator: 100,
+        },
+            expected_value: 2000000,
+            expected_exit_load: 20000,
+            expected_deemed_cost: 1000000,
+            expected_gain: 980000,
+            expected_tax_before_cess: 196000,
+            expected_cess: 7840,
+            expected_estimated_tax: 203840,
+            expected_tax_kind: TaxKind::Stcg,
+            expected_section: TaxSectionKind::Sec111A20,
+            expected_rate: Rate {
+            numerator: 1,
+            denominator: 5,
+        },
+        }),
+    );
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+fn scenario_compliance_itr_invariant_gate_rejects_quarterly_mismatch() {
+    portfolio_formal::scenarios::tax_rules::check_itr_case(
+        ItrFormalCase::Invariant {
+            input: ItrInvariantInput {
+                financial_year_start: 2024,
+                quarterly_gain_sum: 10000,
+                net_realized: 50000,
+                exempt_ltcg_112a: 5000000,
+                eligible_ltcg_112a: None,
+                taxable_stcg: 0,
+                taxable_ltcg: 50000,
+                taxable_slab: 0,
+                realized_stcg: 0,
+                realized_ltcg: 50000,
+                realized_slab: 0,
+            },
+            expected_error: Some(ItrInvariantErrorKind::QuarterlyMismatch),
+            expected_value: 10000,
+            expected_related: 50000,
+        },
+    );
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+fn scenario_compliance_itr_invariant_gate_rejects_exceeding_112a_exemption() {
+    portfolio_formal::scenarios::tax_rules::check_itr_case(
+        ItrFormalCase::Invariant {
+            input: ItrInvariantInput {
+                financial_year_start: 2024,
+                quarterly_gain_sum: 20000000,
+                net_realized: 20000000,
+                exempt_ltcg_112a: 13000000,
+                eligible_ltcg_112a: None,
+                taxable_stcg: 0,
+                taxable_ltcg: 7000000,
+                taxable_slab: 0,
+                realized_stcg: 0,
+                realized_ltcg: 7000000,
+                realized_slab: 0,
+            },
+            expected_error: Some(ItrInvariantErrorKind::ExemptionExceedsLimit),
+            expected_value: 13000000,
+            expected_related: 12500000,
+        },
+    );
+    portfolio_formal::scenarios::tax_rules::check_itr_case(
+        ItrFormalCase::Invariant {
+            input: ItrInvariantInput {
+                financial_year_start: 2023,
+                quarterly_gain_sum: 20000000,
+                net_realized: 20000000,
+                exempt_ltcg_112a: 10500000,
+                eligible_ltcg_112a: None,
+                taxable_stcg: 0,
+                taxable_ltcg: 9500000,
+                taxable_slab: 0,
+                realized_stcg: 0,
+                realized_ltcg: 9500000,
+                realized_slab: 0,
+            },
+            expected_error: Some(ItrInvariantErrorKind::ExemptionExceedsLimit),
+            expected_value: 10500000,
+            expected_related: 10000000,
+        },
+    );
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+fn scenario_compliance_itr_invariant_gate_rejects_negative_112a_exemption() {
+    portfolio_formal::scenarios::tax_rules::check_itr_case(
+        ItrFormalCase::Invariant {
+            input: ItrInvariantInput {
+                financial_year_start: 2024,
+                quarterly_gain_sum: 10000000,
+                net_realized: 10000000,
+                exempt_ltcg_112a: -500000,
+                eligible_ltcg_112a: None,
+                taxable_stcg: 0,
+                taxable_ltcg: 10000000,
+                taxable_slab: 0,
+                realized_stcg: 0,
+                realized_ltcg: 10000000,
+                realized_slab: 0,
+            },
+            expected_error: Some(ItrInvariantErrorKind::NegativeExemption),
+            expected_value: -500000,
+            expected_related: 0,
+        },
+    );
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+fn scenario_compliance_itr_invariant_gate_rejects_negative_taxable_gain() {
+    portfolio_formal::scenarios::tax_rules::check_itr_case(
+        ItrFormalCase::Invariant {
+            input: ItrInvariantInput {
+                financial_year_start: 2024,
+                quarterly_gain_sum: 10000,
+                net_realized: 10000,
+                exempt_ltcg_112a: 0,
+                eligible_ltcg_112a: None,
+                taxable_stcg: -5000,
+                taxable_ltcg: 15000,
+                taxable_slab: 0,
+                realized_stcg: -5000,
+                realized_ltcg: 15000,
+                realized_slab: 0,
+            },
+            expected_error: Some(ItrInvariantErrorKind::NegativeTaxableGain),
+            expected_value: -5000,
+            expected_related: 0,
+        },
+    );
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+fn scenario_compliance_itr_invariant_gate_accepts_valid_report() {
+    portfolio_formal::scenarios::tax_rules::check_itr_case(
+        ItrFormalCase::Invariant {
+            input: ItrInvariantInput {
+                financial_year_start: 2024,
+                quarterly_gain_sum: 10000000,
+                net_realized: 10000000,
+                exempt_ltcg_112a: 8000000,
+                eligible_ltcg_112a: None,
+                taxable_stcg: 2000000,
+                taxable_ltcg: 0,
+                taxable_slab: 0,
+                realized_stcg: 2000000,
+                realized_ltcg: 0,
+                realized_slab: 0,
+            },
+            expected_error: None,
+            expected_value: 0,
+            expected_related: 0,
+        },
+    );
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+fn scenario_compliance_section_112a_harvest_ticket_compliance() {
+    portfolio_formal::scenarios::tax_rules::check_rules_case(
+        RulesFormalCase::Harvest(HarvestCase {
+            exemption_limit: 12500000,
+            realized_ltcg_fy: 5000000,
+            lot_gain: 5000000,
+            expected_remaining_exemption: 7500000,
+            expected_harvestable_gain: 5000000,
+            elss_buy_date: CivilDate {
+            year: 2023,
+            month: 1,
+            day: 1,
+        },
+            elss_as_of: CivilDate {
+            year: 2025,
+            month: 3,
+            day: 15,
+        },
+            expected_elss_expiry: CivilDate {
+            year: 2026,
+            month: 1,
+            day: 1,
+        },
+            expected_elss_locked: true,
+            pp_buy_date: CivilDate {
+            year: 2024,
+            month: 1,
+            day: 1,
+        },
+            pp_as_of: CivilDate {
+            year: 2025,
+            month: 3,
+            day: 15,
+        },
+            expected_pp_exit_load_rate: Rate {
+            numerator: 1,
+            denominator: 100,
+        },
+            tax_rate: Rate {
+            numerator: 1,
+            denominator: 8,
+        },
+            expected_tax_savings: 625000,
+        }),
+    );
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+fn scenario_compliance_fy_scoped_tax_report_and_schedule_cg_csv_generation() {
+    portfolio_formal::scenarios::tax_rules::check_itr_case(
+        ItrFormalCase::ReportTotals(ReportTotalsInput {
+            is_equity: true,
+            buy_date: CivilDate {
+            year: 2022,
+            month: 1,
+            day: 10,
+        },
+            sell_date: CivilDate {
+            year: 2024,
+            month: 8,
+            day: 15,
+        },
+            units: 10000000,
+            buy_nav: 1000000,
+            sell_nav: 1500000,
+            tax_slab: Rate {
+            numerator: 3,
+            denominator: 10,
+        },
+            grandfather_nav: None,
+            expected_gain: 5000000,
+            expected_tax_before_cess: 625000,
+            expected_cess: 25000,
+            expected_estimated_tax: 650000,
+            expected_tax_kind: TaxKind::Ltcg,
+            expected_section: TaxSectionKind::Sec112A12_5,
+            expected_rate: Rate {
+            numerator: 1,
+            denominator: 8,
+        },
+            expected_quarter: AdvanceTaxQuarter::Q2B,
+            expected_table_f_gain: 5000000,
+            expected_table_f_tax: 650000,
+            expected_section_total_gain: 5000000,
+            expected_section_total_tax: 650000,
+        }),
+    );
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+#[kani::unwind(40)]
+fn scenario_compliance_cost_inflation_index_table_coverage() {
+    portfolio_formal::scenarios::tax_rules::check_rules_case(
+        RulesFormalCase::CiiTable(CiiTableCase {
+            range_start: 2001,
+            range_count: 25,
+            out_of_range_year: 1999,
+            expected_all_present: true,
+            expected_out_none: true,
+        }),
+    );
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+fn scenario_compliance_exit_load_parag_parikh_liquid_and_arbitrage_are_zero() {
+    portfolio_formal::scenarios::tax_rules::check_rules_case(
+        RulesFormalCase::ExitLoad(ExitLoadCheck {
+                category: ExitLoadCategory::Liquid,
+                buy_date: CivilDate {
+            year: 2024,
+            month: 1,
+            day: 1,
+        },
+                sell_date: CivilDate {
+            year: 2024,
+            month: 2,
+            day: 1,
+        },
+                value: 10000000,
+                override_rate: None,
+                expected_load: 0,
+        }),
+    );
+    portfolio_formal::scenarios::tax_rules::check_rules_case(
+        RulesFormalCase::ExitLoad(ExitLoadCheck {
+                category: ExitLoadCategory::Arbitrage,
+                buy_date: CivilDate {
+            year: 2024,
+            month: 1,
+            day: 1,
+        },
+                sell_date: CivilDate {
+            year: 2024,
+            month: 2,
+            day: 1,
+        },
+                value: 10000000,
+                override_rate: None,
+                expected_load: 0,
+        }),
+    );
+    portfolio_formal::scenarios::tax_rules::check_rules_case(
+        RulesFormalCase::ExitLoad(ExitLoadCheck {
+                category: ExitLoadCategory::Overnight,
+                buy_date: CivilDate {
+            year: 2024,
+            month: 1,
+            day: 1,
+        },
+                sell_date: CivilDate {
+            year: 2024,
+            month: 2,
+            day: 1,
+        },
+                value: 10000000,
+                override_rate: None,
+                expected_load: 0,
+        }),
+    );
+    portfolio_formal::scenarios::tax_rules::check_rules_case(
+        RulesFormalCase::ExitLoad(ExitLoadCheck {
+                category: ExitLoadCategory::ParagParikhFlexi,
+                buy_date: CivilDate {
+            year: 2024,
+            month: 1,
+            day: 1,
+        },
+                sell_date: CivilDate {
+            year: 2024,
+            month: 2,
+            day: 1,
+        },
+                value: 10000000,
+                override_rate: None,
+                expected_load: 200000,
+        }),
+    );
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+fn scenario_compliance_table_f_and_section_totals_serialize_money_as_json_numbers() {
+    portfolio_formal::scenarios::tax_rules::check_itr_case(
+        ItrFormalCase::ReportTotals(ReportTotalsInput {
+            is_equity: true,
+            buy_date: CivilDate {
+            year: 2023,
+            month: 1,
+            day: 1,
+        },
+            sell_date: CivilDate {
+            year: 2024,
+            month: 8,
+            day: 1,
+        },
+            units: 1000000,
+            buy_nav: 1000000,
+            sell_nav: 2000000,
+            tax_slab: Rate {
+            numerator: 3,
+            denominator: 10,
+        },
+            grandfather_nav: None,
+            expected_gain: 1000000,
+            expected_tax_before_cess: 125000,
+            expected_cess: 5000,
+            expected_estimated_tax: 130000,
+            expected_tax_kind: TaxKind::Ltcg,
+            expected_section: TaxSectionKind::Sec112A12_5,
+            expected_rate: Rate {
+            numerator: 1,
+            denominator: 8,
+        },
+            expected_quarter: AdvanceTaxQuarter::Q2B,
+            expected_table_f_gain: 1000000,
+            expected_table_f_tax: 130000,
+            expected_section_total_gain: 1000000,
+            expected_section_total_tax: 130000,
+        }),
+    );
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+fn scenario_exhaustive_tax_setoff_and_fy_helpers() {
+    portfolio_formal::scenarios::tax_rules::check_loss_set_off_case(
+        -2000000,
+        6000000,
+        1000000,
+        0,
+        5000000,
+        0,
+        true,
     );
 }

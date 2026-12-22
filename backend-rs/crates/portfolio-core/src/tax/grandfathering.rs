@@ -20,7 +20,7 @@ use crate::tax::{
 use crate::types::{AssetType, Money, Nav, Units};
 
 /// Maps the numeric grandfathering regime back to the legacy status string.
-fn grandfathered_status(
+pub(crate) fn grandfathered_status(
     is_equity_asset: bool,
     buy_date: NaiveDate,
     sell_date: NaiveDate,
