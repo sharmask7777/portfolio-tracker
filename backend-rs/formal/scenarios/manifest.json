@@ -33,27 +33,12 @@
     {
       "kind": "rust_tests",
       "path": "backend-rs/crates/portfolio-core/tests/exhaustive_coverage_test.rs",
-      "prefix": "exhaustive",
-      "include": [
-        "test_tax_setoff_and_fy_helpers",
-        "test_xirr_degenerate_and_fallback_cases"
-      ]
+      "prefix": "exhaustive"
     },
     {
       "kind": "rust_tests",
       "path": "backend-rs/crates/portfolio-core/tests/auditor_defensive_test.rs",
-      "prefix": "defensive",
-      "include": [
-        "test_get_latest_units_fractional_dust_does_not_resurrect_earlier_balance",
-        "test_get_latest_units_falls_back_to_fifo_when_balances_are_zero",
-        "test_get_latest_units_with_zeroed_intermediate_balances",
-        "test_reversal_lots_purchase_and_redemption",
-        "test_get_metrics_as_of_date_evaluation_for_active_holding",
-        "test_dividend_reinvestment_does_not_count_as_external_cash_outflow",
-        "test_calculate_drag_attribution_with_negative_xirr",
-        "test_fund_overlap_and_common_stock_serialize_numbers_as_floats",
-        "test_build_portfolio_hierarchy_and_expense_analysis"
-      ]
+      "prefix": "defensive"
     },
     {
       "kind": "rust_tests",
@@ -79,24 +64,7 @@
     {
       "kind": "rust_tests",
       "path": "backend-rs/crates/portfolio-worker/src/jobs/timeline_policy.rs",
-      "prefix": "timeline",
-      "include": [
-        "test_checkpoint_policy_rules"
-      ]
-    },
-    {
-      "kind": "rust_tests",
-      "path": "backend-rs/crates/portfolio-core/tests/auditor_defensive_test.rs",
-      "prefix": "defensive",
-      "include": [
-        "test_leap_year_holding_period_statutory_anniversary",
-        "test_gold_silver_and_international_funds_are_not_equity",
-        "test_grandfathering_not_applied_to_short_term_redemptions",
-        "test_section_50aa_debt_loss_set_off_with_stcg",
-        "test_normalize_cas_tx_type_ordering",
-        "test_classification_and_parser_and_insights_coverage",
-        "test_tax_rules_exit_load_and_simulation_defensive_coverage"
-      ]
+      "prefix": "timeline"
     }
   ],
   "scenarios": [

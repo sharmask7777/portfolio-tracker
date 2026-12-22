@@ -63,19 +63,36 @@ def normalize_selector(name: object) -> str:
     return name[5:] if name.startswith("test_") else name
 
 
+def reject_unknown_selectors(
+    entry: dict,
+    selector_kind: str,
+    requested: set[str],
+    available: set[str],
+) -> None:
+    unknown = sorted(requested - available)
+    if unknown:
+        raise ValueError(
+            f"rust_tests {selector_kind} selector names not found in "
+            f"{entry.get('path')}: {', '.join(unknown)}"
+        )
+
+
 def select_rust_tests(entry: dict, names: list[str]) -> list[str]:
     include = entry.get("include")
     exclude = entry.get("exclude")
     selected = list(names)
+    available = set(names)
     if include is not None:
         if not isinstance(include, list):
             raise ValueError(f"rust_tests include selector must be a list: {entry!r}")
         included = {normalize_selector(name) for name in include}
+        reject_unknown_selectors(entry, "include", included, available)
         selected = [name for name in selected if name in included]
     if exclude is not None:
         if not isinstance(exclude, list):
             raise ValueError(f"rust_tests exclude selector must be a list: {entry!r}")
         excluded = {normalize_selector(name) for name in exclude}
+        reject_unknown_selectors(entry, "exclude", excluded, available)
         selected = [name for name in selected if name not in excluded]
     return selected
 
@@ -298,11 +315,64 @@ def run_self_test() -> int:
         ):
             failures.append("self-test duplicate-id mutation did not fail as expected")
 
+        unknown_selector = json.loads(json.dumps(base_manifest))
+        rust_entry = next(
+            entry
+            for entry in unknown_selector["inventory"]
+            if entry.get("kind") == "rust_tests"
+        )
+        rust_entry["include"] = ["test_misspelled_selector_name"]
+        unknown_selector_path = tmp_root / "unknown_selector.json"
+        unknown_selector_path.write_text(
+            json.dumps(unknown_selector), encoding="utf-8"
+        )
+        unknown_selector_result = subprocess.run(
+            [sys.executable, __file__, "--manifest", str(unknown_selector_path)],
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+        if (
+            unknown_selector_result.returncode == 0
+            or "selector names not found in" not in unknown_selector_result.stderr
+        ):
+            failures.append(
+                "self-test misspelled-selector mutation did not fail as expected"
+            )
+
+        unknown_exclude = json.loads(json.dumps(base_manifest))
+        rust_entry = next(
+            entry
+            for entry in unknown_exclude["inventory"]
+            if entry.get("kind") == "rust_tests"
+        )
+        rust_entry["exclude"] = ["test_misspelled_exclude_name"]
+        unknown_exclude_path = tmp_root / "unknown_exclude.json"
+        unknown_exclude_path.write_text(
+            json.dumps(unknown_exclude), encoding="utf-8"
+        )
+        unknown_exclude_result = subprocess.run(
+            [sys.executable, __file__, "--manifest", str(unknown_exclude_path)],
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+        if (
+            unknown_exclude_result.returncode == 0
+            or "selector names not found in" not in unknown_exclude_result.stderr
+        ):
+            failures.append(
+                "self-test misspelled-exclude mutation did not fail as expected"
+            )
+
     if failures:
         for failure in failures:
             print(f"self-test FAILED: {failure}", file=sys.stderr)
         return 1
-    print("formal scenario registry self-test passed (missing, duplicate source, duplicate id)")
+    print(
+        "formal scenario registry self-test passed "
+        "(missing, duplicate source, duplicate id, unknown selector)"
+    )
     return 0
 
 
