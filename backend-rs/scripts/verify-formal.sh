@@ -164,6 +164,13 @@ print("Lean no-shortcut scan passed (0 forbidden tokens)")
 PY
 
   echo ""
+  echo "▶ Refinement Staleness Gate"
+  TMP_RESULTS="$(mktemp)"
+  (cd backend-rs && cargo test -p portfolio-exact --test refinement_runner -- --ignored --nocapture) | grep '^REFINE|' | sort > "${TMP_RESULTS}"
+  python3 scripts/formal/generate_refinement_lean.py --check --rust-results "${TMP_RESULTS}"
+  rm -f "${TMP_RESULTS}"
+
+  echo ""
   echo "▶ Lean 4 Build (--wfail) and Kernel Check (leanchecker)"
   (cd backend-rs/formal/lean && lake build --wfail && lake env leanchecker)
 fi
