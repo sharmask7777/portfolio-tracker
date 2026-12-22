@@ -560,4 +560,40 @@ def certifyElssCase (c : ElssCase) : Bool :=
 def certifyLotLockDecision (purchaseDate asOf : CivilDate) (expected : Bool) : Bool :=
   isLotLocked purchaseDate asOf == expected
 
+/-- A resolved deletion index is always within the profile list, so the
+cascading delete can never remove an unrelated profile. -/
+theorem findOwnedIndexGo_lt_length (profileIds userIds : List (List Nat))
+    (targetProfileId targetUserId : List Nat) :
+    ∀ index, findOwnedIndexGo profileIds userIds targetProfileId targetUserId = some index →
+      index < profileIds.length := by
+  induction profileIds generalizing userIds with
+  | nil =>
+      intro index h
+      simp [findOwnedIndexGo] at h
+  | cons id rest ih =>
+      intro index h
+      cases userIds with
+      | nil => simp [findOwnedIndexGo] at h
+      | cons owner users =>
+          simp only [findOwnedIndexGo] at h
+          split at h
+          · have hindex : index = 0 := by cases h; rfl
+            subst hindex
+            simp
+          · split at h
+            · rename_i inner innerH
+              have hindex : index = inner + 1 := by cases h; rfl
+              subst hindex
+              have hbound := ih users inner innerH
+              simp only [List.length_cons]
+              omega
+            · simp at h
+
+/-- Bounds corollary for the deletion-index resolver. -/
+theorem findOwnedIndex_lt_length (profileIds userIds : List (List Nat))
+    (targetProfileId targetUserId : List Nat) (index : Nat)
+    (h : findOwnedIndex profileIds userIds targetProfileId targetUserId = some index) :
+    index < profileIds.length :=
+  findOwnedIndexGo_lt_length profileIds userIds targetProfileId targetUserId index h
+
 end PortfolioSpec.CrossDomain

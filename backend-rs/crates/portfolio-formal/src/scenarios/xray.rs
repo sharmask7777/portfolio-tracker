@@ -266,6 +266,11 @@ fn property_xray_basis_point_sum() {
 
 #[kani::proof]
 fn property_xray_normalize_four() {
+    // Symbolic components are out of Kani's budget: `normalize_four` reduces
+    // each rate through `reduced_rate`'s Euclidean gcd loop, which CBMC cannot
+    // unroll symbolically in reasonable time. The universal ratio theorem is
+    // proved in Lean (`normalizeAllocation_ratio_sum`); Kani checks concrete
+    // cases plus the symbolic basis-point property below.
     let cases: [[i128; 4]; 4] = [[60, 30, 10, 0], [35, 10, 5, 0], [1, 1, 1, 1], [0, 0, 0, 0]];
     for components in cases {
         let total = components[0] + components[1] + components[2] + components[3];
@@ -377,5 +382,64 @@ pub fn check_basis_points_case(weights: &[i128], total: i64, expected: &[i64]) {
             }
         }
         Err(_) => assert!(false),
+    }
+}
+
+/// Bounded property: every prefix of the generated catalog has non-empty
+/// identifiers and unique ISINs and symbols.
+#[kani::proof]
+#[kani::unwind(18)]
+fn property_catalog_integrity_bounded() {
+    let catalog = portfolio_core::xray::security_master::SEBI_TOP_EQUITIES;
+    let prefix: usize = kani::any();
+    kani::assume(prefix >= 1 && prefix <= 16 && prefix <= catalog.len());
+    let mut index = 0;
+    while index < prefix {
+        assert!(!catalog[index].isin.is_empty());
+        assert!(!catalog[index].symbol.is_empty());
+        let mut other = index + 1;
+        while other < prefix {
+            assert!(catalog[index].isin != catalog[other].isin);
+            assert!(catalog[index].symbol != catalog[other].symbol);
+            other += 1;
+        }
+        index += 1;
+    }
+}
+
+/// Symbolic property: the catalog resolver honours ISIN > symbol > exact name
+/// > normalized name > symbol word > name token, and returns `None` only when
+/// every candidate is absent.
+#[kani::proof]
+fn property_catalog_resolution_precedence() {
+    let isin: Option<u8> = kani::any();
+    let symbol: Option<u8> = kani::any();
+    let exact_name: Option<u8> = kani::any();
+    let normalized_name: Option<u8> = kani::any();
+    let symbol_word: Option<u8> = kani::any();
+    let name_token: Option<u8> = kani::any();
+    let candidates = CatalogCandidates {
+        isin: isin.map(usize::from),
+        symbol: symbol.map(usize::from),
+        exact_name: exact_name.map(usize::from),
+        normalized_name: normalized_name.map(usize::from),
+        symbol_word: symbol_word.map(usize::from),
+        name_token: name_token.map(usize::from),
+    };
+    let result = resolve_catalog_entry(candidates);
+    if let Some(index) = isin {
+        assert!(result == Some(usize::from(index)));
+    } else if let Some(index) = symbol {
+        assert!(result == Some(usize::from(index)));
+    } else if let Some(index) = exact_name {
+        assert!(result == Some(usize::from(index)));
+    } else if let Some(index) = normalized_name {
+        assert!(result == Some(usize::from(index)));
+    } else if let Some(index) = symbol_word {
+        assert!(result == Some(usize::from(index)));
+    } else if let Some(index) = name_token {
+        assert!(result == Some(usize::from(index)));
+    } else {
+        assert!(result == None);
     }
 }

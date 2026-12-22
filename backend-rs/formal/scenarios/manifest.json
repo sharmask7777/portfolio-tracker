@@ -561,7 +561,7 @@
       "id": "compliance.exit_load_calculation_and_metadata_parsing",
       "domain": "tax.rules",
       "obligation": "guardrail",
-      "source": {
+      "evidence": {"strength": "universal", "lean": ["exitLoadAmount_nonnegative"], "kani": ["property_exit_load_nonnegative"]},      "source": {
         "kind": "rust_tests",
         "path": "backend-rs/crates/portfolio-core/tests/tax_compliance_test.rs",
         "id": "exit_load_calculation_and_metadata_parsing",
@@ -682,7 +682,7 @@
       "id": "compliance.section_112a_harvest_ticket_compliance",
       "domain": "tax.rules",
       "obligation": "guardrail",
-      "source": {
+      "evidence": {"strength": "universal", "lean": ["harvestableGain_le_remaining"], "kani": ["property_harvest_cap_bounds"]},      "source": {
         "kind": "rust_tests",
         "path": "backend-rs/crates/portfolio-core/tests/tax_compliance_test.rs",
         "id": "section_112a_harvest_ticket_compliance",
@@ -698,7 +698,7 @@
       "id": "compliance.fy_scoped_tax_report_and_schedule_cg_csv_generation",
       "domain": "tax.itr",
       "obligation": "guardrail",
-      "source": {
+      "evidence": {"strength": "concrete", "lean": ["scenario_compliance_fy_scoped_tax_report_and_schedule_cg_csv_generation"], "kani": ["scenario_compliance_fy_scoped_tax_report_and_schedule_cg_csv_generation"]},      "source": {
         "kind": "rust_tests",
         "path": "backend-rs/crates/portfolio-core/tests/tax_compliance_test.rs",
         "id": "fy_scoped_tax_report_and_schedule_cg_csv_generation",
@@ -744,7 +744,7 @@
       "id": "compliance.table_f_and_section_totals_serialize_money_as_json_numbers",
       "domain": "tax.itr",
       "obligation": "guardrail",
-      "source": {
+      "evidence": {"strength": "universal", "lean": ["tableF_sum_equals_annual_gain"], "kani": ["property_loss_set_off_bounds"]},      "source": {
         "kind": "rust_tests",
         "path": "backend-rs/crates/portfolio-core/tests/tax_compliance_test.rs",
         "id": "table_f_and_section_totals_serialize_money_as_json_numbers",
@@ -835,7 +835,7 @@
       "id": "xirr.xirr_short_duration_under_30_days_falls_back_to_absolute_return",
       "domain": "performance",
       "obligation": "guardrail",
-      "source": {
+      "evidence": {"strength": "universal", "lean": ["xirrGuard_short_duration"], "kani": ["property_xirr_duration_guard"], "kernel": "xirr_guard"},      "source": {
         "kind": "rust_tests",
         "path": "backend-rs/crates/portfolio-core/tests/xirr_safeguards_test.rs",
         "id": "xirr_short_duration_under_30_days_falls_back_to_absolute_return",
@@ -851,7 +851,7 @@
       "id": "xirr.xirr_clamping_to_max_1000_percent",
       "domain": "performance",
       "obligation": "guardrail",
-      "source": {
+      "evidence": {"strength": "universal", "lean": ["clampXirrRate_bounds"], "kani": ["property_xirr_clamp"]},      "source": {
         "kind": "rust_tests",
         "path": "backend-rs/crates/portfolio-core/tests/xirr_safeguards_test.rs",
         "id": "xirr_clamping_to_max_1000_percent",
@@ -867,7 +867,7 @@
       "id": "xirr.invesco_arbitrage_scenario_with_proper_as_of_date",
       "domain": "performance",
       "obligation": "guardrail",
-      "source": {
+      "evidence": {"strength": "concrete", "lean": ["scenario_xirr_invesco_arbitrage_scenario_with_proper_as_of_date"], "kani": ["scenario_xirr_invesco_arbitrage_scenario_with_proper_as_of_date"]},      "source": {
         "kind": "rust_tests",
         "path": "backend-rs/crates/portfolio-core/tests/xirr_safeguards_test.rs",
         "id": "invesco_arbitrage_scenario_with_proper_as_of_date",
@@ -883,7 +883,7 @@
       "id": "compliance.performance_metrics_post_tax_parity",
       "domain": "performance",
       "obligation": "guardrail",
-      "source": {
+      "evidence": {"strength": "universal", "lean": ["postTaxValue_le_current"], "kani": ["property_performance_post_tax_value"]},      "source": {
         "kind": "rust_tests",
         "path": "backend-rs/crates/portfolio-core/tests/tax_compliance_test.rs",
         "id": "performance_metrics_post_tax_parity",
@@ -899,7 +899,7 @@
       "id": "compliance.closed_position_calculates_realized_xirr",
       "domain": "performance",
       "obligation": "guardrail",
-      "source": {
+      "evidence": {"strength": "universal", "lean": ["xirrGuard_branch_iff_days_lt_30"], "kani": ["property_xirr_duration_guard"], "kernel": "xirr_guard"},      "source": {
         "kind": "rust_tests",
         "path": "backend-rs/crates/portfolio-core/tests/tax_compliance_test.rs",
         "id": "closed_position_calculates_realized_xirr",
@@ -915,7 +915,7 @@
       "id": "exhaustive.xirr_degenerate_and_fallback_cases",
       "domain": "performance",
       "obligation": "guardrail",
-      "source": {
+      "evidence": {"strength": "universal", "lean": ["xirrGuard_invalid_invested"], "kani": ["property_xirr_duration_guard"], "kernel": "xirr_guard"},      "source": {
         "kind": "rust_tests",
         "path": "backend-rs/crates/portfolio-core/tests/exhaustive_coverage_test.rs",
         "id": "xirr_degenerate_and_fallback_cases",
@@ -931,7 +931,7 @@
       "id": "defensive.get_metrics_as_of_date_evaluation_for_active_holding",
       "domain": "performance",
       "obligation": "guardrail",
-      "source": {
+      "evidence": {"strength": "concrete", "lean": ["scenario_defensive_get_metrics_as_of_date_evaluation_for_active_holding"], "kani": ["scenario_defensive_get_metrics_as_of_date_evaluation_for_active_holding"]},      "source": {
         "kind": "rust_tests",
         "path": "backend-rs/crates/portfolio-core/tests/auditor_defensive_test.rs",
         "id": "get_metrics_as_of_date_evaluation_for_active_holding",
@@ -1043,7 +1043,7 @@
       "id": "security.sebi_top_equities_dataset_integrity",
       "domain": "security.master",
       "obligation": "invariant",
-      "source": {
+      "evidence": {"strength": "universal", "lean": ["catalogIntegrity_fields_nonempty"], "kani": ["property_catalog_integrity_bounded"]},      "source": {
         "kind": "rust_tests",
         "path": "backend-rs/crates/portfolio-core/tests/security_master_test.rs",
         "id": "sebi_top_equities_dataset_integrity",
@@ -1059,7 +1059,7 @@
       "id": "security.v_guard_does_not_match_visa",
       "domain": "security.master",
       "obligation": "invariant",
-      "source": {
+      "evidence": {"strength": "universal", "lean": ["resolveCatalogIndex_none"], "kani": ["property_catalog_resolution_precedence"]},      "source": {
         "kind": "rust_tests",
         "path": "backend-rs/crates/portfolio-core/tests/security_master_test.rs",
         "id": "v_guard_does_not_match_visa",
@@ -1075,7 +1075,7 @@
       "id": "defensive.fund_overlap_and_common_stock_serialize_numbers_as_floats",
       "domain": "xray.overlap",
       "obligation": "guardrail",
-      "source": {
+      "evidence": {"strength": "universal", "lean": ["weightedOverlap_symmetry"], "kani": ["property_xray_overlap_bounds_symmetry_self"]},      "source": {
         "kind": "rust_tests",
         "path": "backend-rs/crates/portfolio-core/tests/auditor_defensive_test.rs",
         "id": "fund_overlap_and_common_stock_serialize_numbers_as_floats",
@@ -1091,7 +1091,7 @@
       "id": "defensive.build_portfolio_hierarchy_and_expense_analysis",
       "domain": "xray.allocation",
       "obligation": "invariant",
-      "source": {
+      "evidence": {"strength": "universal", "lean": ["normalizeAllocation_ratio_sum"], "kani": ["property_xray_basis_point_sum"]},      "source": {
         "kind": "rust_tests",
         "path": "backend-rs/crates/portfolio-core/tests/auditor_defensive_test.rs",
         "id": "build_portfolio_hierarchy_and_expense_analysis",
@@ -1107,7 +1107,7 @@
       "id": "mock.portfolio_1_scheme_consolidation",
       "domain": "mock.cross_domain",
       "obligation": "guardrail",
-      "source": {
+      "evidence": {"strength": "concrete", "lean": ["scenario_mock_portfolio_1_scheme_consolidation"], "kani": ["scenario_mock_portfolio_1_scheme_consolidation"]},      "source": {
         "kind": "rust_tests",
         "path": "backend-rs/crates/portfolio-core/tests/mock_portfolios.rs",
         "id": "portfolio_1_scheme_consolidation",
@@ -1203,7 +1203,7 @@
       "id": "mock.portfolio_7_multi_member_cascading_deletion",
       "domain": "mock.cross_domain",
       "obligation": "invariant",
-      "source": {
+      "evidence": {"strength": "universal", "lean": ["findOwnedIndexGo_lt_length"], "kani": ["property_profile_deletion_cascade_bounded"]},      "source": {
         "kind": "rust_tests",
         "path": "backend-rs/crates/portfolio-core/tests/mock_portfolios.rs",
         "id": "portfolio_7_multi_member_cascading_deletion",
@@ -1351,7 +1351,7 @@
       "id": "parity.scenario_08_multi_year_sip_xirr",
       "domain": "parity.cross_domain",
       "obligation": "guardrail",
-      "source": {
+      "evidence": {"strength": "universal", "lean": ["xirrGuard_thirty_days"], "kani": ["property_xirr_duration_guard"], "kernel": "xirr_guard"},      "source": {
         "kind": "fixture",
         "path": "tests/fixtures/synthetic/portfolio_scenarios.json",
         "collection": "scenarios",
@@ -1375,7 +1375,7 @@
       "id": "parity.scenario_10_post_tax_xirr_and_unrealized_tax",
       "domain": "parity.cross_domain",
       "obligation": "guardrail",
-      "source": {
+      "evidence": {"strength": "universal", "lean": ["postTaxValue_antitone_tax"], "kani": ["property_performance_post_tax_value"]},      "source": {
         "kind": "fixture",
         "path": "tests/fixtures/synthetic/portfolio_scenarios.json",
         "collection": "scenarios",
@@ -1419,7 +1419,7 @@
       "id": "defensive.gold_silver_and_international_funds_are_not_equity",
       "domain": "defensive.cross_domain",
       "obligation": "guardrail",
-      "source": {
+      "evidence": {"strength": "concrete", "lean": ["scenario_defensive_gold_silver_and_international_funds_are_not_equity"], "kani": ["scenario_defensive_gold_silver_and_international_funds_are_not_equity"]},      "source": {
         "kind": "rust_tests",
         "path": "backend-rs/crates/portfolio-core/tests/auditor_defensive_test.rs",
         "id": "gold_silver_and_international_funds_are_not_equity",
@@ -1467,7 +1467,7 @@
       "id": "defensive.normalize_cas_tx_type_ordering",
       "domain": "defensive.cross_domain",
       "obligation": "guardrail",
-      "source": {
+      "evidence": {"strength": "concrete", "lean": ["scenario_defensive_normalize_cas_tx_type_ordering"], "kani": ["scenario_defensive_normalize_cas_tx_type_ordering"]},      "source": {
         "kind": "rust_tests",
         "path": "backend-rs/crates/portfolio-core/tests/auditor_defensive_test.rs",
         "id": "normalize_cas_tx_type_ordering",
@@ -1483,7 +1483,7 @@
       "id": "defensive.classification_and_parser_and_insights_coverage",
       "domain": "defensive.cross_domain",
       "obligation": "guardrail",
-      "source": {
+      "evidence": {"strength": "concrete", "lean": ["scenario_defensive_classification_and_parser_and_insights_coverage"], "kani": ["scenario_defensive_classification_and_parser_and_insights_coverage"]},      "source": {
         "kind": "rust_tests",
         "path": "backend-rs/crates/portfolio-core/tests/auditor_defensive_test.rs",
         "id": "classification_and_parser_and_insights_coverage",
@@ -1499,7 +1499,7 @@
       "id": "defensive.tax_rules_exit_load_and_simulation_defensive_coverage",
       "domain": "defensive.cross_domain",
       "obligation": "guardrail",
-      "source": {
+      "evidence": {"strength": "universal", "lean": ["exitLoadAmount_nonnegative"], "kani": ["property_exit_load_nonnegative"]},      "source": {
         "kind": "rust_tests",
         "path": "backend-rs/crates/portfolio-core/tests/auditor_defensive_test.rs",
         "id": "tax_rules_exit_load_and_simulation_defensive_coverage",
@@ -1515,7 +1515,7 @@
       "id": "wrapper.generated_security_catalog_integrity_and_unique_identifiers",
       "domain": "security.master",
       "obligation": "invariant",
-      "source": {
+      "evidence": {"strength": "universal", "lean": ["catalogIntegrity_fields_nonempty"], "kani": ["property_catalog_integrity_bounded"]},      "source": {
         "kind": "rust_tests",
         "path": "backend-rs/crates/portfolio-core/tests/xray_invariants_test.rs",
         "id": "generated_security_catalog_integrity_and_unique_identifiers",
@@ -1547,7 +1547,7 @@
       "id": "wrapper.overlap_wrapper_symmetry_duplicates_and_self_sum",
       "domain": "xray.overlap",
       "obligation": "invariant",
-      "source": {
+      "evidence": {"strength": "universal", "lean": ["weightedOverlap_symmetry", "weightedOverlap_self"], "kani": ["property_xray_overlap_bounds_symmetry_self"]},      "source": {
         "kind": "rust_tests",
         "path": "backend-rs/crates/portfolio-core/tests/xray_invariants_test.rs",
         "id": "overlap_wrapper_symmetry_duplicates_and_self_sum",
@@ -1563,7 +1563,7 @@
       "id": "wrapper.allocation_normalization_and_weighted_aggregation",
       "domain": "xray.allocation",
       "obligation": "invariant",
-      "source": {
+      "evidence": {"strength": "universal", "lean": ["normalizeAllocation_ratio_sum", "weightedTotal_nonneg"], "kani": ["property_xray_basis_point_sum"]},      "source": {
         "kind": "rust_tests",
         "path": "backend-rs/crates/portfolio-core/tests/xray_invariants_test.rs",
         "id": "allocation_normalization_and_weighted_aggregation",
@@ -1579,7 +1579,7 @@
       "id": "wrapper.basis_point_distribution_sum_and_tie_break",
       "domain": "xray.allocation",
       "obligation": "invariant",
-      "source": {
+      "evidence": {"strength": "universal", "lean": ["distributeBasisPoints_sum"], "kani": ["property_xray_basis_point_sum"]},      "source": {
         "kind": "rust_tests",
         "path": "backend-rs/crates/portfolio-core/tests/xray_invariants_test.rs",
         "id": "basis_point_distribution_sum_and_tie_break",

@@ -11,3 +11,4 @@ import PortfolioSpec.Xray
 import PortfolioSpec.Timeline
 import PortfolioSpec.CrossDomain
 import PortfolioSpec.Generated.Scenarios
+import PortfolioSpec.Security
