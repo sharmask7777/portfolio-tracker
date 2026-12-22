@@ -172,6 +172,10 @@ jobs:
           fi
 
       - name: Run scenario registry and Kani verification
+        env:
+          # CI runners are slower than the reference machine (936s vs 693s);
+          # the 30-minute job timeout remains the runaway guard.
+          KANI_MAX_SECONDS: "1500"
         run: |
           python3 scripts/formal/generate_formal_cases.py --check
           python3 scripts/formal/generate_formal_cases.py --self-test
