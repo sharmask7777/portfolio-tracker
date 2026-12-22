@@ -190,10 +190,10 @@ pub fn check_catalog_integrity_case() {
 #[kani::proof]
 #[kani::unwind(4)]
 fn property_xray_overlap_bounds_symmetry_self() {
-    let a: i8 = kani::any();
-    let b: i8 = kani::any();
-    kani::assume(a >= 0 && a <= 40);
-    kani::assume(b >= 0 && b <= 40);
+    let a: i32 = kani::any();
+    let b: i32 = kani::any();
+    kani::assume(a >= 0 && a <= 1_000_000);
+    kani::assume(b >= 0 && b <= 1_000_000);
     let entries_a = [WeightEntry::new(0, i128::from(a))];
     let entries_b = [WeightEntry::new(0, i128::from(b))];
     let mut common = [OverlapEntry::EMPTY; 1];
@@ -212,6 +212,17 @@ fn property_xray_overlap_bounds_symmetry_self() {
     assert!(summary.overlap <= ai);
     assert!(summary.overlap <= bi);
     assert!(summary.common_count == if expected_overlap > 0 { 1 } else { 0 });
+
+    // Empty universes are vacuously zero.
+    let mut empty_common = [OverlapEntry::EMPTY; 1];
+    let empty = match weighted_overlap(&[], &[], &mut empty_common) {
+        Ok(value) => value,
+        Err(_) => {
+            assert!(false);
+            return;
+        }
+    };
+    assert!(empty.overlap == 0 && empty.common_count == 0);
 
     // Concrete symmetry and self-overlap checks matching the Lean theorems.
     let concrete_a = [WeightEntry::new(0, 10_000)];
@@ -245,14 +256,18 @@ fn property_xray_overlap_bounds_symmetry_self() {
     assert!(self_overlap.overlap == 10_000);
 }
 
+/// Basis-point distribution sums exactly to the target. Bounds are capped at
+/// 100 per weight: the kernel divides by the symbolic weight total, and CBMC
+/// cannot finish a 128-bit division with a symbolic divisor beyond this range;
+/// Lean `distributeBasisPoints_sum` carries the universal claim.
 #[kani::proof]
 #[kani::unwind(6)]
 fn property_xray_basis_point_sum() {
-    let w0: i8 = kani::any();
-    let w1: i8 = kani::any();
-    kani::assume(w0 >= 0 && w0 <= 5);
-    kani::assume(w1 >= 0 && w1 <= 5);
-    kani::assume(i16::from(w0) + i16::from(w1) > 0);
+    let w0: i32 = kani::any();
+    let w1: i32 = kani::any();
+    kani::assume(w0 >= 0 && w0 <= 100);
+    kani::assume(w1 >= 0 && w1 <= 100);
+    kani::assume(i64::from(w0) + i64::from(w1) > 0);
     let weights = [i128::from(w0), i128::from(w1)];
     let mut out = [0_i64; 2];
     match distribute_basis_points(&weights, 10_000, &mut out) {
