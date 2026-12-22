@@ -115,16 +115,19 @@ cargo run --package portfolio-parity
 echo ""
 echo "▶ [11/12] TypeScript Contract Parity Export & Drift Gate"
 cargo test --package portfolio-api --test export_bindings
-git diff --exit-code "${SCRIPT_DIR}/../../frontend/src/types/generated" "${SCRIPT_DIR}/../../mobile/src/types/generated"
-if [ -n "$(git status --porcelain "${SCRIPT_DIR}/../../frontend/src/types/generated" "${SCRIPT_DIR}/../../mobile/src/types/generated")" ]; then
-    echo "❌ ERROR: Untracked or modified files detected in generated types!"
-    git status --porcelain "${SCRIPT_DIR}/../../frontend/src/types/generated" "${SCRIPT_DIR}/../../mobile/src/types/generated"
-    exit 1
-fi
+(
+    cd "${SCRIPT_DIR}/../.."
+    git diff --exit-code frontend/src/types/generated mobile/src/types/generated
+    if [ -n "$(git status --porcelain frontend/src/types/generated mobile/src/types/generated)" ]; then
+        echo "❌ ERROR: Untracked or modified files detected in generated types!"
+        git status --porcelain frontend/src/types/generated mobile/src/types/generated
+        exit 1
+    fi
+)
 
 echo ""
 echo "▶ [12/12] Static Privacy & Anti-PII Guardrail: scripts/check-privacy-and-pii.py"
-python3 "${SCRIPT_DIR}/../../scripts/check-privacy-and-pii.py"
+(cd "${SCRIPT_DIR}/../.." && python3 scripts/check-privacy-and-pii.py)
 
 echo ""
 echo "================================================================================"
