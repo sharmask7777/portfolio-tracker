@@ -8,8 +8,8 @@
 //! serde, formatting, or allocating code is reachable from these harnesses.
 
 use portfolio_exact::xray::{
-    CatalogCandidates, OverlapEntry, WeightEntry, distribute_basis_points, normalize_four,
-    resolve_catalog_entry, weighted_overlap,
+    CatalogCandidates, OverlapEntry, WeightEntry, WeightedFourEntry, distribute_basis_points,
+    normalize_four, resolve_catalog_entry, weighted_four, weighted_overlap,
 };
 
 const MAX_OVERLAP_FIXTURE_ENTRIES: usize = 16;
@@ -285,5 +285,97 @@ fn property_xray_normalize_four() {
                 assert!(rate.numerator * total == rate.denominator * components[index] * 100);
             }
         }
+    }
+}
+
+/// Cross-multiplied rational equality with a positive actual denominator.
+fn rate_matches(actual_num: i128, actual_den: i128, expected_num: i128, expected_den: i128) -> bool {
+    actual_den > 0 && actual_num * expected_den == expected_num * actual_den
+}
+
+/// Checks the self-overlap assertion of one weighted-overlap scenario.
+pub fn check_overlap_self_case(entries: &[WeightInput], expected_self: i128) {
+    assert!(entries.len() <= MAX_OVERLAP_FIXTURE_ENTRIES);
+    let mut input = [WeightEntry::EMPTY; MAX_OVERLAP_FIXTURE_ENTRIES];
+    for (index, entry) in entries.iter().enumerate() {
+        input[index] = WeightEntry::new(entry.stock_id, entry.weight);
+    }
+    let mut common = [OverlapEntry::EMPTY; MAX_OVERLAP_FIXTURE_ENTRIES];
+    match weighted_overlap(&input[..entries.len()], &input[..entries.len()], &mut common) {
+        Ok(summary) => assert!(summary.overlap == expected_self),
+        Err(_) => assert!(false),
+    }
+}
+
+/// Checks one concrete four-way allocation normalization against `normalize_four`.
+pub fn check_allocation_case(components: [i128; 4], expected_numerators: &[i128; 4]) {
+    let rates = match normalize_four(components) {
+        Ok(value) => value,
+        Err(_) => {
+            assert!(false);
+            return;
+        }
+    };
+    for (index, rate) in rates.iter().enumerate() {
+        assert!(rate_matches(
+            rate.numerator,
+            rate.denominator,
+            expected_numerators[index],
+            100
+        ));
+    }
+}
+
+/// Checks one value-weighted aggregation against `weighted_four`.
+pub fn check_aggregate_case(
+    asset_funds: &[(i128, [i128; 4])],
+    expected_asset: &[i128; 4],
+    market_funds: &[(i128, [i128; 4])],
+    expected_market: &[i128; 4],
+) {
+    let check = |funds: &[(i128, [i128; 4])], expected: &[i128; 4]| {
+        let mut entries = [WeightedFourEntry {
+            value: 0,
+            components: [0; 4],
+        }; MAX_HIERARCHY_WEIGHTS];
+        assert!(funds.len() <= MAX_HIERARCHY_WEIGHTS);
+        for (index, (value, components)) in funds.iter().enumerate() {
+            entries[index] = WeightedFourEntry {
+                value: *value,
+                components: *components,
+            };
+        }
+        let rates = match weighted_four(&entries[..funds.len()]) {
+            Ok(value) => value,
+            Err(_) => {
+                assert!(false);
+                return;
+            }
+        };
+        for (index, rate) in rates.iter().enumerate() {
+            assert!(rate_matches(
+                rate.numerator,
+                rate.denominator,
+                expected[index],
+                1
+            ));
+        }
+    };
+    check(asset_funds, expected_asset);
+    check(market_funds, expected_market);
+}
+
+/// Checks one basis-point distribution against `distribute_basis_points`.
+pub fn check_basis_points_case(weights: &[i128], total: i64, expected: &[i64]) {
+    assert!(weights.len() <= MAX_HIERARCHY_WEIGHTS);
+    assert!(expected.len() == weights.len());
+    let mut out = [0_i64; MAX_HIERARCHY_WEIGHTS];
+    match distribute_basis_points(weights, total, &mut out[..weights.len()]) {
+        Ok(()) => {
+            for (index, value) in expected.iter().enumerate() {
+                assert!(out[index] == *value);
+            }
+        }
+        Err(_) => assert!(false),
     }
 }

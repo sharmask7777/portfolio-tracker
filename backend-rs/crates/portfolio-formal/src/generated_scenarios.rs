@@ -3810,3 +3810,102 @@ fn scenario_defensive_tax_rules_exit_load_and_simulation_defensive_coverage() {
         }),
     );
 }
+
+#[rustfmt::skip]
+#[kani::proof]
+#[kani::unwind(8)]
+fn scenario_wrapper_generated_security_catalog_integrity_and_unique_identifiers() {
+    portfolio_formal::scenarios::xray::check_catalog_integrity_case();
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+#[kani::unwind(8)]
+fn scenario_wrapper_resolver_precedence_and_guard_cases() {
+    portfolio_formal::scenarios::xray::check_catalog_resolution_case(&[
+        portfolio_formal::scenarios::xray::CatalogResolutionCheck {
+            candidates: portfolio_exact::xray::CatalogCandidates { isin: Some(2), symbol: None, exact_name: None, normalized_name: None, symbol_word: None, name_token: None },
+            expected_index: Some(2),
+        },
+        portfolio_formal::scenarios::xray::CatalogResolutionCheck {
+            candidates: portfolio_exact::xray::CatalogCandidates { isin: None, symbol: Some(1), exact_name: None, normalized_name: None, symbol_word: None, name_token: None },
+            expected_index: Some(1),
+        },
+        portfolio_formal::scenarios::xray::CatalogResolutionCheck {
+            candidates: portfolio_exact::xray::CatalogCandidates { isin: None, symbol: None, exact_name: None, normalized_name: None, symbol_word: None, name_token: None },
+            expected_index: None,
+        },
+    ]);
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+#[kani::unwind(8)]
+fn scenario_wrapper_overlap_wrapper_symmetry_duplicates_and_self_sum() {
+    let entries_a = [
+        portfolio_formal::scenarios::xray::WeightInput { stock_id: 0, weight: 100000 },
+        portfolio_formal::scenarios::xray::WeightInput { stock_id: 0, weight: 25000 }
+    ];
+    let entries_b = [
+        portfolio_formal::scenarios::xray::WeightInput { stock_id: 0, weight: 60000 }
+    ];
+    let expected_common = [
+        portfolio_formal::scenarios::xray::CommonInput { stock_id: 0, weight_a: 125000, weight_b: 60000 }
+    ];
+    portfolio_formal::scenarios::xray::check_overlap_case(
+        &entries_a,
+        &entries_b,
+        60000,
+        &expected_common,
+    );
+    portfolio_formal::scenarios::xray::check_overlap_self_case(
+        &entries_a,
+        125000,
+    );
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+#[kani::unwind(8)]
+fn scenario_wrapper_allocation_normalization_and_weighted_aggregation() {
+    portfolio_formal::scenarios::xray::check_allocation_case(
+        [3500, 1000, 500, 0],
+        &[7000, 2000, 1000, 0],
+    );
+    portfolio_formal::scenarios::xray::check_allocation_case(
+        [6000, 3000, 1000, 0],
+        &[6000, 3000, 1000, 0],
+    );
+    portfolio_formal::scenarios::xray::check_aggregate_case(
+        &[(1000000000, [1000000, 0, 0, 0]), (1000000000, [0, 800000, 200000, 0])],
+        &[500000, 400000, 100000, 0],
+        &[(1000000, [600000, 300000, 100000, 0]), (1000000, [400000, 300000, 300000, 0])],
+        &[500000, 300000, 200000, 0],
+    );
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+#[kani::unwind(8)]
+fn scenario_wrapper_basis_point_distribution_sum_and_tie_break() {
+    portfolio_formal::scenarios::xray::check_basis_points_case(
+        &[10000, 10000, 10000],
+        10000,
+        &[3334, 3333, 3333],
+    );
+    portfolio_formal::scenarios::xray::check_basis_points_case(
+        &[10000, 20000],
+        10000,
+        &[3333, 6667],
+    );
+    portfolio_formal::scenarios::xray::check_basis_points_case(
+        &[0, 0],
+        10000,
+        &[0, 0],
+    );
+    portfolio_formal::scenarios::xray::check_basis_points_case(
+        &[],
+        10000,
+        &[],
+    );
+}

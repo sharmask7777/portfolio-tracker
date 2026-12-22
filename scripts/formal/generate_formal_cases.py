@@ -2185,6 +2185,93 @@ def xray_case(item: dict) -> dict:
             "universe": list(range(len(stocks))),
             "expected_overlap": expected_overlap,
             "expected_common": expected_common,
+            "expected_self": None,
+        }
+    if kind == "overlap_wrapper":
+        def entries(raw: list[dict]) -> list[dict]:
+            return [
+                {"stock_id": int(entry["stock_id"]), "weight": scaled_int(entry["weight"], 4)}
+                for entry in raw
+            ]
+
+        entries_a = entries(item["entries_a"])
+        entries_b = entries(item["entries_b"])
+        expected_common = [
+            {
+                "stock_id": int(row["stock_id"]),
+                "weight_a": scaled_int(row["weight_a"], 4),
+                "weight_b": scaled_int(row["weight_b"], 4),
+            }
+            for row in item["expected_common"]
+        ]
+        expected_self = (
+            scaled_int(item["expected_self"], 4)
+            if item.get("expected_self") is not None
+            else None
+        )
+        return {
+            "kind": "overlap",
+            "entries_a": entries_a,
+            "entries_b": entries_b,
+            "universe": sorted({entry["stock_id"] for entry in entries_a + entries_b}),
+            "expected_overlap": scaled_int(item["expected_overlap"], 4),
+            "expected_common": expected_common,
+            "expected_self": expected_self,
+        }
+    if kind == "allocation_suite":
+        allocations = []
+        for raw in item["allocations"]:
+            components = [scaled_int(value, 2) for value in raw["components"]]
+            total = sum(components)
+            expected_percentages = [scaled_int(value, 2) for value in raw["expected"]]
+            numerators = [value * total for value in expected_percentages]
+            if any(value % 100 != 0 for value in numerators):
+                raise ValueError(
+                    f"Allocation fixture {item.get('id')!r} has a percentage that does "
+                    "not produce an exact numerator for the component total"
+                )
+            allocations.append(
+                {
+                    "components": components,
+                    "expected_percentages": expected_percentages,
+                    "expected_numerators": [value // 100 for value in numerators],
+                    "expected_denominator": total,
+                }
+            )
+        aggregate = item["aggregate"]
+
+        def weighted(raw: list[dict]) -> list[dict]:
+            return [
+                {
+                    "value": scaled_int(entry["value"], 4),
+                    "components": [scaled_int(value, 4) for value in entry["components"]],
+                }
+                for entry in raw
+            ]
+
+        return {
+            "kind": "allocation_suite",
+            "allocations": allocations,
+            "asset_funds": weighted(aggregate["asset_funds"]),
+            "expected_asset_allocation": [
+                scaled_int(value, 4) for value in aggregate["expected_asset_allocation"]
+            ],
+            "market_cap_funds": weighted(aggregate["market_cap_funds"]),
+            "expected_market_cap": [
+                scaled_int(value, 4) for value in aggregate["expected_market_cap"]
+            ],
+        }
+    if kind == "basis_points":
+        return {
+            "kind": "basis_points",
+            "cases": [
+                {
+                    "weights": [scaled_int(value, 4) for value in raw["weights"]],
+                    "total": int(raw["total"]),
+                    "expected": [int(value) for value in raw["expected"]],
+                }
+                for raw in item["cases"]
+            ],
         }
     if kind == "hierarchy_and_expense":
         projection = item["hierarchy_projection"]
@@ -2219,6 +2306,9 @@ def render_xray_overlap_lean(symbol: str, case: dict) -> str:
         for row in case["expected_common"]
     ) + "]"
     universe = "[" + ", ".join(str(value) for value in case["universe"]) + "]"
+    expected_self = (
+        "none" if case.get("expected_self") is None else f"some {case['expected_self']}"
+    )
     return f"""theorem scenario_{symbol} :
     certifyXrayCase
       (XrayCase.overlap
@@ -2226,7 +2316,8 @@ def render_xray_overlap_lean(symbol: str, case: dict) -> str:
           entriesA := {entries_lean(case['entries_a'])}
           entriesB := {entries_lean(case['entries_b'])}
           expectedOverlap := {case['expected_overlap']}
-          expectedCommon := {common} }}) = true := by decide
+          expectedCommon := {common}
+          expectedSelf := {expected_self} }}) = true := by decide
 """
 
 
@@ -2258,6 +2349,14 @@ def render_xray_overlap_rust(symbol: str, case: dict) -> str:
         f"weight_b: {row['weight_b']} }}"
         for row in case["expected_common"]
     )
+    self_check_line = ""
+    if case.get("expected_self") is not None:
+        self_check_line = (
+            "\n    portfolio_formal::scenarios::xray::check_overlap_self_case(\n"
+            "        &entries_a,\n"
+            f"        {case['expected_self']},\n"
+            "    );"
+        )
     return f"""#[rustfmt::skip]
 #[kani::proof]
 #[kani::unwind(8)]
@@ -2276,7 +2375,106 @@ fn scenario_{symbol}() {{
         &entries_b,
         {case['expected_overlap']},
         &expected_common,
-    );
+    );{self_check_line}
+}}
+"""
+
+
+def render_xray_allocation_suite_lean(symbol: str, case: dict) -> str:
+    allocations = ",\n          ".join(
+        f"{{ components := [{', '.join(str(v) for v in allocation['components'])}],\n"
+        f"            expectedNumerators := [{', '.join(str(v) for v in allocation['expected_numerators'])}],\n"
+        f"            expectedDenominator := {allocation['expected_denominator']} }}"
+        for allocation in case["allocations"]
+    )
+
+    def weighted(entries: list[dict]) -> str:
+        return "[" + ", ".join(
+            f"{{ value := {entry['value']}, components := "
+            f"[{', '.join(str(v) for v in entry['components'])}] }}"
+            for entry in entries
+        ) + "]"
+
+    return f"""theorem scenario_{symbol} :
+    certifyXrayCase
+      (XrayCase.allocations
+        [{allocations}]) = true ∧
+    certifyXrayCase
+      (XrayCase.aggregate
+        {{ assetFunds := {weighted(case['asset_funds'])},
+          expectedAssetAllocation := [{', '.join(str(v) for v in case['expected_asset_allocation'])}],
+          marketCapFunds := {weighted(case['market_cap_funds'])},
+          expectedMarketCap := [{', '.join(str(v) for v in case['expected_market_cap'])}] }}) = true := by decide
+"""
+
+
+def render_xray_allocation_suite_rust(symbol: str, case: dict) -> str:
+    calls = []
+    for allocation in case["allocations"]:
+        components = ", ".join(str(v) for v in allocation["components"])
+        expected = ", ".join(str(v) for v in allocation["expected_percentages"])
+        calls.append(
+            "    portfolio_formal::scenarios::xray::check_allocation_case(\n"
+            f"        [{components}],\n"
+            f"        &[{expected}],\n"
+            "    );"
+        )
+    asset = ", ".join(
+        f"({entry['value']}, [{', '.join(str(v) for v in entry['components'])}])"
+        for entry in case["asset_funds"]
+    )
+    market = ", ".join(
+        f"({entry['value']}, [{', '.join(str(v) for v in entry['components'])}])"
+        for entry in case["market_cap_funds"]
+    )
+    calls.append(
+        "    portfolio_formal::scenarios::xray::check_aggregate_case(\n"
+        f"        &[{asset}],\n"
+        f"        &[{', '.join(str(v) for v in case['expected_asset_allocation'])}],\n"
+        f"        &[{market}],\n"
+        f"        &[{', '.join(str(v) for v in case['expected_market_cap'])}],\n"
+        "    );"
+    )
+    return f"""#[rustfmt::skip]
+#[kani::proof]
+#[kani::unwind(8)]
+fn scenario_{symbol}() {{
+{chr(10).join(calls)}
+}}
+"""
+
+
+def render_xray_basis_points_lean(symbol: str, case: dict) -> str:
+    rows = ",\n          ".join(
+        f"{{ weights := [{', '.join(str(v) for v in row['weights'])}],\n"
+        f"            total := {row['total']},\n"
+        f"            expected := [{', '.join(str(v) for v in row['expected'])}] }}"
+        for row in case["cases"]
+    )
+    return f"""theorem scenario_{symbol} :
+    certifyXrayCase
+      (XrayCase.basisPoints
+        [{rows}]) = true := by decide
+"""
+
+
+def render_xray_basis_points_rust(symbol: str, case: dict) -> str:
+    calls = []
+    for row in case["cases"]:
+        weights = ", ".join(str(v) for v in row["weights"])
+        expected = ", ".join(str(v) for v in row["expected"])
+        calls.append(
+            "    portfolio_formal::scenarios::xray::check_basis_points_case(\n"
+            f"        &[{weights}],\n"
+            f"        {row['total']},\n"
+            f"        &[{expected}],\n"
+            "    );"
+        )
+    return f"""#[rustfmt::skip]
+#[kani::proof]
+#[kani::unwind(8)]
+fn scenario_{symbol}() {{
+{chr(10).join(calls)}
 }}
 """
 
@@ -4403,12 +4601,19 @@ def render_outputs(manifest: dict) -> dict[Path, str]:
             rust_sections.append(render_xray_overlap_rust(symbol, case))
         elif domain == "xray.allocation":
             case = xray_case(item)
-            if case["kind"] != "hierarchy":
+            if case["kind"] == "hierarchy":
+                lean_sections.append(render_xray_hierarchy_lean(symbol, case))
+                rust_sections.append(render_xray_hierarchy_rust(symbol, case))
+            elif case["kind"] == "allocation_suite":
+                lean_sections.append(render_xray_allocation_suite_lean(symbol, case))
+                rust_sections.append(render_xray_allocation_suite_rust(symbol, case))
+            elif case["kind"] == "basis_points":
+                lean_sections.append(render_xray_basis_points_lean(symbol, case))
+                rust_sections.append(render_xray_basis_points_rust(symbol, case))
+            else:
                 raise ValueError(
-                    f"xray.allocation requires hierarchy fixture for {scenario.get('id')!r}"
+                    f"xray.allocation requires hierarchy or allocation fixture for {scenario.get('id')!r}"
                 )
-            lean_sections.append(render_xray_hierarchy_lean(symbol, case))
-            rust_sections.append(render_xray_hierarchy_rust(symbol, case))
         elif domain == "security.master":
             equities = load_catalog_equities()
             case = security_case(item, equities)

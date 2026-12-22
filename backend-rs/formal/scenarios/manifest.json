@@ -65,6 +65,11 @@
       "kind": "rust_tests",
       "path": "backend-rs/crates/portfolio-worker/src/jobs/timeline_policy.rs",
       "prefix": "timeline"
+    },
+    {
+      "kind": "rust_tests",
+      "path": "backend-rs/crates/portfolio-core/tests/xray_invariants_test.rs",
+      "prefix": "wrapper"
     }
   ],
   "excluded_sources": [
@@ -80,7 +85,6 @@
     { "path": "backend-rs/crates/portfolio-core/tests/proptests.rs", "reason": "property_suite", "native_tests": 9 },
     { "path": "backend-rs/crates/portfolio-core/tests/tax_oracle_test.rs", "reason": "oracle", "native_tests": 5 },
     { "path": "backend-rs/crates/portfolio-core/tests/types_test.rs", "reason": "primitive_types", "native_tests": 20 },
-    { "path": "backend-rs/crates/portfolio-core/tests/xray_invariants_test.rs", "reason": "wrapper_invariants", "native_tests": 5 },
     { "path": "backend-rs/crates/portfolio-db/tests/live_db_ingest_test.rs", "reason": "io_integration", "native_tests": 0 },
     { "path": "backend-rs/crates/portfolio-db/tests/market_data_test.rs", "reason": "io_integration", "native_tests": 5 },
     { "path": "backend-rs/crates/portfolio-db/tests/persistence_tests.rs", "reason": "io_integration", "native_tests": 3 },
@@ -1506,6 +1510,86 @@
         }
       },
       "projection": "exact ELSS scheme decision, lot lock-in, allocation normalization, and exit-load tier projections; metadata string parsing, fund-name category resolution, and sell-simulation error branches remain in auditor_defensive_test.rs"
+    },
+    {
+      "id": "wrapper.generated_security_catalog_integrity_and_unique_identifiers",
+      "domain": "security.master",
+      "obligation": "invariant",
+      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/xray_invariants_test.rs",
+        "id": "generated_security_catalog_integrity_and_unique_identifiers",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/xray_wrapper.json",
+          "collection": "catalog_cases",
+          "id": "generated_security_catalog_integrity_and_unique_identifiers"
+        }
+      },
+      "projection": "generated-catalog size, non-empty fields and unique ISIN/symbol/name; HashSet iteration order and the wrapper's error strings remain in xray_invariants_test.rs"
+    },
+    {
+      "id": "wrapper.resolver_precedence_and_guard_cases",
+      "domain": "security.master",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/xray_invariants_test.rs",
+        "id": "resolver_precedence_and_guard_cases",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/xray_wrapper.json",
+          "collection": "catalog_cases",
+          "id": "resolver_precedence_and_guard_cases"
+        }
+      },
+      "projection": "resolver precedence over precomputed candidate indices; string normalization and catalog lookup remain in xray_invariants_test.rs"
+    },
+    {
+      "id": "wrapper.overlap_wrapper_symmetry_duplicates_and_self_sum",
+      "domain": "xray.overlap",
+      "obligation": "invariant",
+      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/xray_invariants_test.rs",
+        "id": "overlap_wrapper_symmetry_duplicates_and_self_sum",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/xray_wrapper.json",
+          "collection": "overlap_cases",
+          "id": "overlap_wrapper_symmetry_duplicates_and_self_sum"
+        }
+      },
+      "projection": "exact weighted overlap with duplicate-id aggregation, symmetry and self-overlap; display-name normalization remains in xray_invariants_test.rs"
+    },
+    {
+      "id": "wrapper.allocation_normalization_and_weighted_aggregation",
+      "domain": "xray.allocation",
+      "obligation": "invariant",
+      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/xray_invariants_test.rs",
+        "id": "allocation_normalization_and_weighted_aggregation",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/xray_wrapper.json",
+          "collection": "allocation_cases",
+          "id": "allocation_normalization_and_weighted_aggregation"
+        }
+      },
+      "projection": "exact four-way normalization and value-weighted aggregation; Decimal construction and wrapper rounding remain in xray_invariants_test.rs"
+    },
+    {
+      "id": "wrapper.basis_point_distribution_sum_and_tie_break",
+      "domain": "xray.allocation",
+      "obligation": "invariant",
+      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/xray_invariants_test.rs",
+        "id": "basis_point_distribution_sum_and_tie_break",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/xray_wrapper.json",
+          "collection": "basis_points_cases",
+          "id": "basis_point_distribution_sum_and_tie_break"
+        }
+      },
+      "projection": "exact largest-remainder basis-point distribution including zero and empty weights; Decimal conversion remains in xray_invariants_test.rs"
     }
   ]
 }
