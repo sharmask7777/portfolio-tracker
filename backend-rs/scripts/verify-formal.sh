@@ -43,6 +43,10 @@ echo "▶ Generator Drift Check"
 python3 scripts/formal/generate_formal_cases.py --check
 
 echo ""
+echo "▶ Generator Self-Test"
+python3 scripts/formal/generate_formal_cases.py --self-test
+
+echo ""
 echo "▶ Scenario Registry Gate Self-Test"
 python3 scripts/formal/check_formal_scenario_registry.py --self-test
 

@@ -7,58 +7,105 @@ import argparse
 import difflib
 import json
 import re
+import shutil
 import sys
 import tempfile
 from datetime import date
 from fractions import Fraction
 from pathlib import Path
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_MANIFEST = REPO_ROOT / "backend-rs" / "formal" / "scenarios" / "manifest.json"
-LEAN_OUTPUT = (
-    REPO_ROOT
-    / "backend-rs"
-    / "formal"
-    / "lean"
-    / "PortfolioSpec"
-    / "Generated"
-    / "Scenarios.lean"
-)
-RUST_OUTPUT = (
-    REPO_ROOT
-    / "backend-rs"
-    / "crates"
-    / "portfolio-formal"
-    / "src"
-    / "generated_scenarios.rs"
-)
-CATALOG_SOURCE = REPO_ROOT / "backend-rs" / "formal" / "data" / "sebi_top_equities.json"
-RUST_CATALOG_OUTPUT = (
-    REPO_ROOT / "backend-rs" / "crates" / "portfolio-core" / "src" / "xray" / "generated_catalog.rs"
-)
-LEAN_CATALOG_OUTPUT = (
-    REPO_ROOT
-    / "backend-rs"
-    / "formal"
-    / "lean"
-    / "PortfolioSpec"
-    / "Generated"
-    / "SecurityCatalog.lean"
-)
-CATALOG_TIERS = {"large", "mid", "small", "other"}
+SOURCE_ROOT = Path(__file__).resolve().parents[2]
 
-EXACT_ROOT = REPO_ROOT / "backend-rs" / "crates" / "portfolio-exact"
-STATUTORY_SOURCE = REPO_ROOT / "backend-rs" / "formal" / "data" / "statutory_constants.json"
-STATUTORY_RUST_OUTPUT = EXACT_ROOT / "src" / "statutory_generated.rs"
-STATUTORY_LEAN_OUTPUT = (
-    REPO_ROOT
-    / "backend-rs"
-    / "formal"
-    / "lean"
-    / "PortfolioSpec"
-    / "Generated"
-    / "Statutory.lean"
-)
+
+def _paths_for(root: Path) -> dict[str, Path]:
+    """Return every repo-relative path the generator reads or writes under `root`."""
+    return {
+        "REPO_ROOT": root,
+        "DEFAULT_MANIFEST": root / "backend-rs" / "formal" / "scenarios" / "manifest.json",
+        "LEAN_OUTPUT": root
+        / "backend-rs"
+        / "formal"
+        / "lean"
+        / "PortfolioSpec"
+        / "Generated"
+        / "Scenarios.lean",
+        "RUST_OUTPUT": root
+        / "backend-rs"
+        / "crates"
+        / "portfolio-formal"
+        / "src"
+        / "generated_scenarios.rs",
+        "CATALOG_SOURCE": root / "backend-rs" / "formal" / "data" / "sebi_top_equities.json",
+        "RUST_CATALOG_OUTPUT": root
+        / "backend-rs"
+        / "crates"
+        / "portfolio-core"
+        / "src"
+        / "xray"
+        / "generated_catalog.rs",
+        "LEAN_CATALOG_OUTPUT": root
+        / "backend-rs"
+        / "formal"
+        / "lean"
+        / "PortfolioSpec"
+        / "Generated"
+        / "SecurityCatalog.lean",
+        "EXACT_ROOT": root / "backend-rs" / "crates" / "portfolio-exact",
+        "STATUTORY_SOURCE": root
+        / "backend-rs"
+        / "formal"
+        / "data"
+        / "statutory_constants.json",
+        "STATUTORY_RUST_OUTPUT": root
+        / "backend-rs"
+        / "crates"
+        / "portfolio-exact"
+        / "src"
+        / "statutory_generated.rs",
+        "STATUTORY_LEAN_OUTPUT": root
+        / "backend-rs"
+        / "formal"
+        / "lean"
+        / "PortfolioSpec"
+        / "Generated"
+        / "Statutory.lean",
+    }
+
+
+_PATHS = _paths_for(SOURCE_ROOT)
+REPO_ROOT: Path = _PATHS["REPO_ROOT"]
+DEFAULT_MANIFEST: Path = _PATHS["DEFAULT_MANIFEST"]
+LEAN_OUTPUT: Path = _PATHS["LEAN_OUTPUT"]
+RUST_OUTPUT: Path = _PATHS["RUST_OUTPUT"]
+CATALOG_SOURCE: Path = _PATHS["CATALOG_SOURCE"]
+RUST_CATALOG_OUTPUT: Path = _PATHS["RUST_CATALOG_OUTPUT"]
+LEAN_CATALOG_OUTPUT: Path = _PATHS["LEAN_CATALOG_OUTPUT"]
+EXACT_ROOT: Path = _PATHS["EXACT_ROOT"]
+STATUTORY_SOURCE: Path = _PATHS["STATUTORY_SOURCE"]
+STATUTORY_RUST_OUTPUT: Path = _PATHS["STATUTORY_RUST_OUTPUT"]
+STATUTORY_LEAN_OUTPUT: Path = _PATHS["STATUTORY_LEAN_OUTPUT"]
+
+
+def configure_paths(root: Path) -> None:
+    """Rebase every repo-relative path onto `root` (`--root` and the self-test)."""
+    global REPO_ROOT, DEFAULT_MANIFEST, LEAN_OUTPUT, RUST_OUTPUT, CATALOG_SOURCE
+    global RUST_CATALOG_OUTPUT, LEAN_CATALOG_OUTPUT, EXACT_ROOT
+    global STATUTORY_SOURCE, STATUTORY_RUST_OUTPUT, STATUTORY_LEAN_OUTPUT
+    resolved = _paths_for(root.resolve())
+    REPO_ROOT = resolved["REPO_ROOT"]
+    DEFAULT_MANIFEST = resolved["DEFAULT_MANIFEST"]
+    LEAN_OUTPUT = resolved["LEAN_OUTPUT"]
+    RUST_OUTPUT = resolved["RUST_OUTPUT"]
+    CATALOG_SOURCE = resolved["CATALOG_SOURCE"]
+    RUST_CATALOG_OUTPUT = resolved["RUST_CATALOG_OUTPUT"]
+    LEAN_CATALOG_OUTPUT = resolved["LEAN_CATALOG_OUTPUT"]
+    EXACT_ROOT = resolved["EXACT_ROOT"]
+    STATUTORY_SOURCE = resolved["STATUTORY_SOURCE"]
+    STATUTORY_RUST_OUTPUT = resolved["STATUTORY_RUST_OUTPUT"]
+    STATUTORY_LEAN_OUTPUT = resolved["STATUTORY_LEAN_OUTPUT"]
+
+
+CATALOG_TIERS = {"large", "mid", "small", "other"}
 STATUTORY_RATE_KEYS = {
     "equity_stcg_pre_budget": "RATE_EQUITY_STCG_PRE_BUDGET",
     "equity_stcg_post_budget": "RATE_EQUITY_STCG_POST_BUDGET",
@@ -201,8 +248,25 @@ def load_fixture_item(source: dict) -> dict:
 
 
 def grandfathering_case(item: dict) -> dict:
+    if item.get("certificate") == "deemed_cost":
+        return {
+            "kind": "deemed_cost",
+            "buy_date": parse_date(item["buy_date"]),
+            "sell_date": parse_date(item["sell_date"]),
+            "units": scaled_int(item["units"], 4),
+            "actual_nav": scaled_int(item["buy_nav"], 4),
+            "sell_nav": scaled_int(item["sell_nav"], 4),
+            "grandfather_nav": parse_optional_nav(item.get("fmv_nav")),
+            "is_equity_asset": bool(item["is_equity"]),
+            "is_anchor": bool(item["is_anchor"]),
+            "expected_is_grandfathered": bool(item["expected_is_grandfathered"]),
+            "expected_deemed_cost": scaled_int(item["expected_deemed_cost"], 2),
+            "expected_fmv_nav": scaled_int(item["expected_fmv_nav"], 4),
+            "expected_total_fmv": scaled_int(item["expected_total_fmv"], 2),
+        }
     rate_num, rate_den = reduced_rate(item["expected_tax_rate"])
     return {
+        "kind": "gain",
         "buy_date": parse_date(item["buy_date"]),
         "sell_date": parse_date(item["sell_date"]),
         "units": scaled_int(item["units"], 4),
@@ -237,6 +301,22 @@ def classification_case(item: dict) -> dict:
 
 
 def render_grandfathering_lean(case: dict) -> str:
+    if case.get("kind") == "deemed_cost":
+        return f"""theorem scenario_{case['symbol']} :
+    certifyDeemedCostCase
+      {{ buyDate := {lean_date(case['buy_date'])},
+        sellDate := {lean_date(case['sell_date'])},
+        units := {case['units']},
+        actualNav := {case['actual_nav']},
+        sellNav := {case['sell_nav']},
+        grandfatherNav := {lean_optional_int(case['grandfather_nav'])},
+        isEquityAsset := {lean_bool(case['is_equity_asset'])},
+        isAnchor := {lean_bool(case['is_anchor'])},
+        expectedIsGrandfathered := {lean_bool(case['expected_is_grandfathered'])},
+        expectedDeemedCost := {case['expected_deemed_cost']},
+        expectedFmvNav := {case['expected_fmv_nav']},
+        expectedTotalFmv := {case['expected_total_fmv']} }} = true := by decide
+"""
     rates = case["expected_tax_rate"]
     return f"""theorem scenario_{case['symbol']} :
     certifyGrandfatheringCase
@@ -273,6 +353,27 @@ def render_classification_lean(case: dict) -> str:
 
 
 def render_grandfathering_rust(case: dict) -> str:
+    if case.get("kind") == "deemed_cost":
+        return f"""#[rustfmt::skip]
+#[kani::proof]
+#[kani::unwind(4)]
+fn scenario_{case['symbol']}() {{
+    portfolio_formal::scenarios::tax::check_deemed_cost_case(
+        {rust_date(case['buy_date'])},
+        {rust_date(case['sell_date'])},
+        {case['units']},
+        {case['actual_nav']},
+        {case['sell_nav']},
+        {rust_optional_int(case['grandfather_nav'])},
+        {rust_bool(case['is_equity_asset'])},
+        {rust_bool(case['is_anchor'])},
+        {rust_bool(case['expected_is_grandfathered'])},
+        {case['expected_deemed_cost']},
+        {case['expected_fmv_nav']},
+        {case['expected_total_fmv']},
+    );
+}}
+"""
     return f"""#[rustfmt::skip]
 #[kani::proof]
 fn scenario_{case['symbol']}() {{
@@ -4725,13 +4826,129 @@ def compare_with_committed(outputs: dict[Path, str]) -> list[str]:
     return problems
 
 
+SELF_TEST_WORKSPACE_FILES = [
+    "backend-rs/formal/scenarios",
+    "backend-rs/formal/data",
+    "tests/fixtures/synthetic/portfolio_scenarios.json",
+    "backend-rs/crates/portfolio-core/tests/fixtures/golden_tax_vectors.json",
+    "backend-rs/formal/lean/PortfolioSpec/Generated/Scenarios.lean",
+    "backend-rs/formal/lean/PortfolioSpec/Generated/SecurityCatalog.lean",
+    "backend-rs/formal/lean/PortfolioSpec/Generated/Statutory.lean",
+    "backend-rs/crates/portfolio-formal/src/generated_scenarios.rs",
+    "backend-rs/crates/portfolio-core/src/xray/generated_catalog.rs",
+    "backend-rs/crates/portfolio-exact/src/statutory_generated.rs",
+]
+
+
+def _copy_workspace_item(root: Path, relative: str) -> None:
+    source = SOURCE_ROOT / relative
+    target = root / relative
+    target.parent.mkdir(parents=True, exist_ok=True)
+    if source.is_dir():
+        shutil.copytree(source, target)
+    else:
+        shutil.copy2(source, target)
+
+
+def run_self_test() -> int:
+    """Mutate a temporary workspace and assert the generator notices each change."""
+    failures: list[str] = []
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        for relative in SELF_TEST_WORKSPACE_FILES:
+            _copy_workspace_item(root, relative)
+        configure_paths(root)
+        try:
+            manifest = load_manifest(DEFAULT_MANIFEST)
+            outputs = render_outputs(manifest)
+            if compare_with_committed(outputs):
+                failures.append(
+                    "clean self-test workspace does not reproduce the committed outputs"
+                )
+
+            lean_text = outputs[LEAN_OUTPUT]
+            rust_text = outputs[RUST_OUTPUT]
+            for scenario in manifest["scenarios"]:
+                symbol = f"scenario_{sanitize(scenario['id'])}"
+                if len(re.findall(rf"theorem\s+{re.escape(symbol)}\b", lean_text)) != 1:
+                    failures.append(
+                        f"Lean certificate for {scenario['id']} is not emitted exactly once"
+                    )
+                if len(re.findall(rf"fn\s+{re.escape(symbol)}\s*\(", rust_text)) != 1:
+                    failures.append(
+                        f"Kani harness for {scenario['id']} is not emitted exactly once"
+                    )
+
+            golden = (
+                root
+                / "backend-rs"
+                / "crates"
+                / "portfolio-core"
+                / "tests"
+                / "fixtures"
+                / "golden_tax_vectors.json"
+            )
+            golden_original = golden.read_text(encoding="utf-8")
+            golden_data = json.loads(golden_original)
+            vector = golden_data["grandfathering_vectors"][0]
+            vector["expected_gain"] = (
+                "10000.01" if vector["expected_gain"] != "10000.01" else "10000.02"
+            )
+            golden.write_text(json.dumps(golden_data), encoding="utf-8")
+            mutated = compare_with_committed(render_outputs(load_manifest(DEFAULT_MANIFEST)))
+            if not mutated or "1000001" not in "\n".join(mutated):
+                failures.append("flipped fixture value was not caught by --check")
+            golden.write_text(golden_original, encoding="utf-8")
+
+            lean_original = LEAN_OUTPUT.read_text(encoding="utf-8")
+            lines = lean_original.splitlines()
+            for index, line in enumerate(lines):
+                if line.startswith("theorem "):
+                    del lines[index]
+                    break
+            LEAN_OUTPUT.write_text("\n".join(lines) + "\n", encoding="utf-8")
+            if not compare_with_committed(render_outputs(load_manifest(DEFAULT_MANIFEST))):
+                failures.append("deleted generated theorem was not caught by --check")
+            LEAN_OUTPUT.write_text(lean_original, encoding="utf-8")
+
+            unknown_domain = json.loads(DEFAULT_MANIFEST.read_text(encoding="utf-8"))
+            unknown_domain["scenarios"][0]["domain"] = "tax.unknown"
+            try:
+                render_outputs(unknown_domain)
+            except ValueError as error:
+                if "tax.unknown" not in str(error):
+                    failures.append(
+                        f"unknown-domain error did not name the domain: {error}"
+                    )
+            else:
+                failures.append("unknown domain was accepted by the generator")
+        finally:
+            configure_paths(SOURCE_ROOT)
+    if failures:
+        for failure in failures:
+            print(f"generator self-test FAILED: {failure}", file=sys.stderr)
+        return 1
+    print(
+        "formal generator self-test passed "
+        "(mutated fixture, deleted theorem, unknown domain, unique emission)"
+    )
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--manifest", default=str(DEFAULT_MANIFEST))
+    parser.add_argument("--manifest", default=None)
+    parser.add_argument("--root", default=None)
     parser.add_argument("--check", action="store_true")
+    parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args(argv)
 
-    manifest_path = Path(args.manifest)
+    if args.root is not None:
+        configure_paths(Path(args.root))
+    if args.self_test:
+        return run_self_test()
+
+    manifest_path = Path(args.manifest) if args.manifest else DEFAULT_MANIFEST
     if not manifest_path.is_absolute():
         manifest_path = Path.cwd() / manifest_path
     try:
