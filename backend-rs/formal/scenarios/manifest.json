@@ -1,0 +1,250 @@
+{
+  "version": 1,
+  "inventory": [
+    {
+      "kind": "fixture",
+      "path": "backend-rs/crates/portfolio-core/tests/fixtures/golden_tax_vectors.json",
+      "collection": "grandfathering_vectors",
+      "prefix": "golden"
+    },
+    {
+      "kind": "fixture",
+      "path": "backend-rs/crates/portfolio-core/tests/fixtures/golden_tax_vectors.json",
+      "collection": "classification_vectors",
+      "prefix": "golden"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "golden.gf_01_sale_gt_fmv_gt_cost",
+      "domain": "tax.grandfathering",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "fixture",
+        "path": "backend-rs/crates/portfolio-core/tests/fixtures/golden_tax_vectors.json",
+        "collection": "grandfathering_vectors",
+        "id": "gf_01_sale_gt_fmv_gt_cost"
+      }
+    },
+    {
+      "id": "golden.gf_02_fmv_gt_sale_gt_cost",
+      "domain": "tax.grandfathering",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "fixture",
+        "path": "backend-rs/crates/portfolio-core/tests/fixtures/golden_tax_vectors.json",
+        "collection": "grandfathering_vectors",
+        "id": "gf_02_fmv_gt_sale_gt_cost"
+      }
+    },
+    {
+      "id": "golden.gf_03_cost_gt_sale_lt_fmv",
+      "domain": "tax.grandfathering",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "fixture",
+        "path": "backend-rs/crates/portfolio-core/tests/fixtures/golden_tax_vectors.json",
+        "collection": "grandfathering_vectors",
+        "id": "gf_03_cost_gt_sale_lt_fmv"
+      }
+    },
+    {
+      "id": "golden.gf_04_cost_gt_fmv_gt_sale",
+      "domain": "tax.grandfathering",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "fixture",
+        "path": "backend-rs/crates/portfolio-core/tests/fixtures/golden_tax_vectors.json",
+        "collection": "grandfathering_vectors",
+        "id": "gf_04_cost_gt_fmv_gt_sale"
+      }
+    },
+    {
+      "id": "golden.gf_05_sale_gt_cost_gt_fmv",
+      "domain": "tax.grandfathering",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "fixture",
+        "path": "backend-rs/crates/portfolio-core/tests/fixtures/golden_tax_vectors.json",
+        "collection": "grandfathering_vectors",
+        "id": "gf_05_sale_gt_cost_gt_fmv"
+      }
+    },
+    {
+      "id": "golden.gf_06_exact_match_cost_fmv_sale",
+      "domain": "tax.grandfathering",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "fixture",
+        "path": "backend-rs/crates/portfolio-core/tests/fixtures/golden_tax_vectors.json",
+        "collection": "grandfathering_vectors",
+        "id": "gf_06_exact_match_cost_fmv_sale"
+      }
+    },
+    {
+      "id": "golden.gf_07_pre_2018_short_term_sale",
+      "domain": "tax.grandfathering",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "fixture",
+        "path": "backend-rs/crates/portfolio-core/tests/fixtures/golden_tax_vectors.json",
+        "collection": "grandfathering_vectors",
+        "id": "gf_07_pre_2018_short_term_sale"
+      }
+    },
+    {
+      "id": "golden.gf_08_post_2018_purchase_no_gf",
+      "domain": "tax.grandfathering",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "fixture",
+        "path": "backend-rs/crates/portfolio-core/tests/fixtures/golden_tax_vectors.json",
+        "collection": "grandfathering_vectors",
+        "id": "gf_08_post_2018_purchase_no_gf"
+      }
+    },
+    {
+      "id": "golden.gf_09_bonus_shares_pre_2018",
+      "domain": "tax.grandfathering",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "fixture",
+        "path": "backend-rs/crates/portfolio-core/tests/fixtures/golden_tax_vectors.json",
+        "collection": "grandfathering_vectors",
+        "id": "gf_09_bonus_shares_pre_2018"
+      }
+    },
+    {
+      "id": "golden.gf_10_with_transfer_expenses",
+      "domain": "tax.grandfathering",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "fixture",
+        "path": "backend-rs/crates/portfolio-core/tests/fixtures/golden_tax_vectors.json",
+        "collection": "grandfathering_vectors",
+        "id": "gf_10_with_transfer_expenses"
+      }
+    },
+    {
+      "id": "golden.cls_01_equity_stcg_pre_budget",
+      "domain": "tax.classification",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "fixture",
+        "path": "backend-rs/crates/portfolio-core/tests/fixtures/golden_tax_vectors.json",
+        "collection": "classification_vectors",
+        "id": "cls_01_equity_stcg_pre_budget"
+      }
+    },
+    {
+      "id": "golden.cls_02_equity_stcg_post_budget",
+      "domain": "tax.classification",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "fixture",
+        "path": "backend-rs/crates/portfolio-core/tests/fixtures/golden_tax_vectors.json",
+        "collection": "classification_vectors",
+        "id": "cls_02_equity_stcg_post_budget"
+      }
+    },
+    {
+      "id": "golden.cls_03_equity_ltcg_pre_budget",
+      "domain": "tax.classification",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "fixture",
+        "path": "backend-rs/crates/portfolio-core/tests/fixtures/golden_tax_vectors.json",
+        "collection": "classification_vectors",
+        "id": "cls_03_equity_ltcg_pre_budget"
+      }
+    },
+    {
+      "id": "golden.cls_04_equity_ltcg_post_budget",
+      "domain": "tax.classification",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "fixture",
+        "path": "backend-rs/crates/portfolio-core/tests/fixtures/golden_tax_vectors.json",
+        "collection": "classification_vectors",
+        "id": "cls_04_equity_ltcg_post_budget"
+      }
+    },
+    {
+      "id": "golden.cls_05_equity_budget_transition_day",
+      "domain": "tax.classification",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "fixture",
+        "path": "backend-rs/crates/portfolio-core/tests/fixtures/golden_tax_vectors.json",
+        "collection": "classification_vectors",
+        "id": "cls_05_equity_budget_transition_day"
+      }
+    },
+    {
+      "id": "golden.cls_06_equity_day_before_budget",
+      "domain": "tax.classification",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "fixture",
+        "path": "backend-rs/crates/portfolio-core/tests/fixtures/golden_tax_vectors.json",
+        "collection": "classification_vectors",
+        "id": "cls_06_equity_day_before_budget"
+      }
+    },
+    {
+      "id": "golden.cls_07_debt_sec50aa_short_holding",
+      "domain": "tax.classification",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "fixture",
+        "path": "backend-rs/crates/portfolio-core/tests/fixtures/golden_tax_vectors.json",
+        "collection": "classification_vectors",
+        "id": "cls_07_debt_sec50aa_short_holding"
+      }
+    },
+    {
+      "id": "golden.cls_08_debt_sec50aa_long_holding",
+      "domain": "tax.classification",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "fixture",
+        "path": "backend-rs/crates/portfolio-core/tests/fixtures/golden_tax_vectors.json",
+        "collection": "classification_vectors",
+        "id": "cls_08_debt_sec50aa_long_holding"
+      }
+    },
+    {
+      "id": "golden.cls_09_debt_pre_2023_ltcg_pre_budget",
+      "domain": "tax.classification",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "fixture",
+        "path": "backend-rs/crates/portfolio-core/tests/fixtures/golden_tax_vectors.json",
+        "collection": "classification_vectors",
+        "id": "cls_09_debt_pre_2023_ltcg_pre_budget"
+      }
+    },
+    {
+      "id": "golden.cls_10_debt_pre_2023_ltcg_post_budget",
+      "domain": "tax.classification",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "fixture",
+        "path": "backend-rs/crates/portfolio-core/tests/fixtures/golden_tax_vectors.json",
+        "collection": "classification_vectors",
+        "id": "cls_10_debt_pre_2023_ltcg_post_budget"
+      }
+    },
+    {
+      "id": "golden.cls_11_debt_pre_2023_stcg",
+      "domain": "tax.classification",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "fixture",
+        "path": "backend-rs/crates/portfolio-core/tests/fixtures/golden_tax_vectors.json",
+        "collection": "classification_vectors",
+        "id": "cls_11_debt_pre_2023_stcg"
+      }
+    }
+  ]
+}
