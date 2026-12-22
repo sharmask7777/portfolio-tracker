@@ -20,6 +20,8 @@ pub mod decision;
 pub mod fifo;
 /// Exact performance ratios, post-tax values, cash flows, and XIRR guards.
 pub mod performance;
+/// Generated statutory constants; edit the JSON source instead.
+pub mod statutory_generated;
 /// Statutory tax classification and grandfathering kernels.
 pub mod tax;
 /// Granular timeline checkpoint-policy predicates over civil dates.
