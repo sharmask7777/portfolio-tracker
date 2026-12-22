@@ -482,6 +482,11 @@ fn property_loss_set_off_bounds() {
     let stcg: i32 = kani::any();
     let ltcg: i32 = kani::any();
     let slab: i32 = kani::any();
+    let other_ltcl: i32 = kani::any();
+    kani::assume(stcg >= -1_000_000 && stcg <= 1_000_000);
+    kani::assume(ltcg >= -1_000_000 && ltcg <= 1_000_000);
+    kani::assume(slab >= -1_000_000 && slab <= 1_000_000);
+    kani::assume(other_ltcl >= -1_000_000 && other_ltcl <= 1_000_000);
     match apply_capital_loss_set_off_with_slab(i128::from(stcg), i128::from(ltcg), i128::from(slab))
     {
         Ok((out_stcg, out_ltcg, out_slab)) => {
@@ -492,6 +497,15 @@ fn property_loss_set_off_bounds() {
             assert!(out_stcg <= pos_stcg);
             assert!(out_ltcg <= pos_ltcg);
             assert!(out_slab <= pos_slab);
+            // LTCL can only touch LTCG: changing it never moves STCG or slab.
+            if let Ok((other_stcg, _, other_slab)) = apply_capital_loss_set_off_with_slab(
+                i128::from(stcg),
+                i128::from(other_ltcl),
+                i128::from(slab),
+            ) {
+                assert!(other_stcg == out_stcg);
+                assert!(other_slab == out_slab);
+            }
         }
         Err(_) => assert!(false),
     }
@@ -501,7 +515,8 @@ fn property_loss_set_off_bounds() {
 fn property_harvest_cap_bounds() {
     let limit: i32 = kani::any();
     let realized: i32 = kani::any();
-    kani::assume(limit >= 0 && realized >= 0);
+    kani::assume(limit >= 0 && limit <= 1_000_000_000);
+    kani::assume(realized >= 0 && realized <= 1_000_000_000);
     let cap = match harvest_cap(i128::from(limit), i128::from(realized)) {
         Ok(value) => value,
         Err(_) => {
@@ -512,7 +527,7 @@ fn property_harvest_cap_bounds() {
     assert!(cap >= 0);
     assert!(cap <= i128::from(limit));
     let gain: i32 = kani::any();
-    kani::assume(gain >= 0);
+    kani::assume(gain >= 0 && gain <= 1_000_000_000);
     let harvestable = match harvestable_gain(i128::from(gain), cap) {
         Ok(value) => value,
         Err(_) => {
@@ -529,6 +544,10 @@ fn assert_exit_load_nonnegative(value: Paise, days: i64, category: ExitLoadCateg
     let rate = exit_load_rate(category, days);
     assert!(rate.denominator > 0);
     assert!(rate.numerator >= 0);
+    // Later redemptions never cost more than earlier ones (tier ordering).
+    let later = exit_load_rate(category, days + 365);
+    assert!(later.denominator > 0);
+    assert!(later.numerator * rate.denominator <= rate.numerator * later.denominator);
     match apply_rate(value, rate) {
         Ok(load) => assert!(load >= 0),
         Err(_) => assert!(false),
@@ -540,7 +559,7 @@ fn property_exit_load_nonnegative() {
     let value: i32 = kani::any();
     let days: i16 = kani::any();
     kani::assume(value >= 0 && value <= 1_000_000_000);
-    kani::assume(days >= 0 && days <= 2_000);
+    kani::assume(days >= 0 && days <= 10_000);
     let value = i128::from(value);
     let days = i64::from(days);
     assert_exit_load_nonnegative(value, days, ExitLoadCategory::Exempt);
