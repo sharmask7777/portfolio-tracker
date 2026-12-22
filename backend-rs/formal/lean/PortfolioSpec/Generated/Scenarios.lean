@@ -9,13 +9,19 @@ import PortfolioSpec.Tax.AdvanceTax
 import PortfolioSpec.Tax.Rules
 import PortfolioSpec.Fifo
 import PortfolioSpec.Performance
+import PortfolioSpec.Xray
+import PortfolioSpec.Generated.SecurityCatalog
 
 namespace PortfolioSpec.Generated.Scenarios
+
+set_option maxRecDepth 100000
 
 open PortfolioSpec
 open PortfolioSpec.Dates
 open PortfolioSpec.Fifo
 open PortfolioSpec.Performance
+open PortfolioSpec.Xray
+open PortfolioSpec.Generated.SecurityCatalog
 open PortfolioSpec.Tax.Classification
 open PortfolioSpec.Tax.Grandfathering
 open PortfolioSpec.Tax.LossSetOff
@@ -1037,5 +1043,54 @@ theorem scenario_defensive_calculate_drag_attribution_with_negative_xirr :
           expectedTotalTaxDrag := 0
           expectedTotalOverallDrag := 53774
           expectedBenchmarkSpread := none }) = true := by decide
+
+theorem scenario_security_large_cap_resolution :
+    certifyCatalogCase sebiTopEquities
+      [CatalogCheck.resolve { isin := some 2, symbol := none, exactName := none, normalizedName := none, symbolWord := none, nameToken := none } (some "Financial Services") CatalogTier.large "large",
+      CatalogCheck.resolve { isin := none, symbol := some 1, exactName := none, normalizedName := none, symbolWord := none, nameToken := none } (some "Technology") CatalogTier.large "large",
+      CatalogCheck.resolve { isin := none, symbol := none, exactName := some 0, normalizedName := none, symbolWord := none, nameToken := none } (some "Energy") CatalogTier.large "large"] = true := by decide
+
+theorem scenario_security_mid_cap_resolution :
+    certifyCatalogCase sebiTopEquities
+      [CatalogCheck.resolve { isin := some 87, symbol := none, exactName := none, normalizedName := none, symbolWord := none, nameToken := none } (some "Consumer Cyclical") CatalogTier.mid "mid",
+      CatalogCheck.resolve { isin := none, symbol := some 89, exactName := none, normalizedName := none, symbolWord := none, nameToken := none } (some "Industrials") CatalogTier.mid "mid",
+      CatalogCheck.resolve { isin := none, symbol := none, exactName := none, normalizedName := some 90, symbolWord := none, nameToken := none } (some "Financial Services") CatalogTier.mid "mid"] = true := by decide
+
+theorem scenario_security_small_cap_resolution :
+    certifyCatalogCase sebiTopEquities
+      [CatalogCheck.resolve { isin := some 113, symbol := none, exactName := none, normalizedName := none, symbolWord := none, nameToken := none } (some "Technology") CatalogTier.small "small",
+      CatalogCheck.resolve { isin := none, symbol := some 115, exactName := none, normalizedName := none, symbolWord := none, nameToken := none } (some "Consumer Cyclical") CatalogTier.small "small",
+      CatalogCheck.resolve { isin := none, symbol := none, exactName := none, normalizedName := some 114, symbolWord := none, nameToken := none } (some "Financial Services") CatalogTier.small "small"] = true := by decide
+
+theorem scenario_security_unmapped_equity_fallback_to_other :
+    certifyCatalogCase sebiTopEquities
+      [CatalogCheck.resolve { isin := none, symbol := none, exactName := none, normalizedName := none, symbolWord := none, nameToken := none } none CatalogTier.other "other",
+      CatalogCheck.marketCap { isin := none, symbol := none, exactName := none, normalizedName := none, symbolWord := none, nameToken := none } CatalogTier.other,
+      CatalogCheck.sector { isin := none, symbol := none, exactName := none, normalizedName := none, symbolWord := none, nameToken := none } "Other"] = true := by decide
+
+theorem scenario_security_sebi_top_equities_dataset_integrity :
+    certifyCatalogCase sebiTopEquities
+      [CatalogCheck.integrity 100] = true := by decide
+
+theorem scenario_security_v_guard_does_not_match_visa :
+    certifyCatalogCase sebiTopEquities
+      [CatalogCheck.notSector { isin := none, symbol := none, exactName := none, normalizedName := none, symbolWord := none, nameToken := none } "Financial Services"] = true := by decide
+
+theorem scenario_defensive_fund_overlap_and_common_stock_serialize_numbers_as_floats :
+    certifyXrayCase
+      (XrayCase.overlap
+        { stockIds := [0]
+          entriesA := [{ stockId := 0, weight := 95000 }]
+          entriesB := [{ stockId := 0, weight := 62500 }]
+          expectedOverlap := 62500
+          expectedCommon := [{ stockId := 0, weightA := 95000, weightB := 62500 }] }) = true := by decide
+
+theorem scenario_defensive_build_portfolio_hierarchy_and_expense_analysis :
+    certifyXrayCase
+      (XrayCase.hierarchy
+        { activeSchemeWeights := [10000000]
+          expectedRootBps := [10000]
+          sectorWeights := [6000000, 4000000]
+          expectedSectorBps := [6000, 4000] }) = true := by decide
 
 end PortfolioSpec.Generated.Scenarios

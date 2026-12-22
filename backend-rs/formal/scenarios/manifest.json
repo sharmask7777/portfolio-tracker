@@ -50,8 +50,15 @@
         "test_reversal_lots_purchase_and_redemption",
         "test_get_metrics_as_of_date_evaluation_for_active_holding",
         "test_dividend_reinvestment_does_not_count_as_external_cash_outflow",
-        "test_calculate_drag_attribution_with_negative_xirr"
+        "test_calculate_drag_attribution_with_negative_xirr",
+        "test_fund_overlap_and_common_stock_serialize_numbers_as_floats",
+        "test_build_portfolio_hierarchy_and_expense_analysis"
       ]
+    },
+    {
+      "kind": "rust_tests",
+      "path": "backend-rs/crates/portfolio-core/tests/security_master_test.rs",
+      "prefix": "security"
     },
     {
       "kind": "rust_tests",
@@ -930,6 +937,134 @@
         }
       },
       "projection": "exact six-decimal real post-tax return and inflation/tax drag components for negative XIRR"
+    },
+    {
+      "id": "security.large_cap_resolution",
+      "domain": "security.master",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/security_master_test.rs",
+        "id": "large_cap_resolution",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/xray.json",
+          "collection": "security_cases",
+          "id": "large_cap_resolution"
+        }
+      },
+      "projection": "catalog resolution precedence and generated-catalog integrity/decision projection; string parsing and formatting remain in existing security_master_test"
+    },
+    {
+      "id": "security.mid_cap_resolution",
+      "domain": "security.master",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/security_master_test.rs",
+        "id": "mid_cap_resolution",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/xray.json",
+          "collection": "security_cases",
+          "id": "mid_cap_resolution"
+        }
+      },
+      "projection": "catalog resolution precedence and generated-catalog integrity/decision projection; string parsing and formatting remain in existing security_master_test"
+    },
+    {
+      "id": "security.small_cap_resolution",
+      "domain": "security.master",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/security_master_test.rs",
+        "id": "small_cap_resolution",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/xray.json",
+          "collection": "security_cases",
+          "id": "small_cap_resolution"
+        }
+      },
+      "projection": "catalog resolution precedence and generated-catalog integrity/decision projection; string parsing and formatting remain in existing security_master_test"
+    },
+    {
+      "id": "security.unmapped_equity_fallback_to_other",
+      "domain": "security.master",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/security_master_test.rs",
+        "id": "unmapped_equity_fallback_to_other",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/xray.json",
+          "collection": "security_cases",
+          "id": "unmapped_equity_fallback_to_other"
+        }
+      },
+      "projection": "catalog resolution precedence and generated-catalog integrity/decision projection; string parsing and formatting remain in existing security_master_test"
+    },
+    {
+      "id": "security.sebi_top_equities_dataset_integrity",
+      "domain": "security.master",
+      "obligation": "invariant",
+      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/security_master_test.rs",
+        "id": "sebi_top_equities_dataset_integrity",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/xray.json",
+          "collection": "security_cases",
+          "id": "sebi_top_equities_dataset_integrity"
+        }
+      },
+      "projection": "catalog resolution precedence and generated-catalog integrity/decision projection; string parsing and formatting remain in existing security_master_test"
+    },
+    {
+      "id": "security.v_guard_does_not_match_visa",
+      "domain": "security.master",
+      "obligation": "invariant",
+      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/security_master_test.rs",
+        "id": "v_guard_does_not_match_visa",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/xray.json",
+          "collection": "security_cases",
+          "id": "v_guard_does_not_match_visa"
+        }
+      },
+      "projection": "catalog resolution precedence and generated-catalog integrity/decision projection; string parsing and formatting remain in existing security_master_test"
+    },
+    {
+      "id": "defensive.fund_overlap_and_common_stock_serialize_numbers_as_floats",
+      "domain": "xray.overlap",
+      "obligation": "guardrail",
+      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/auditor_defensive_test.rs",
+        "id": "fund_overlap_and_common_stock_serialize_numbers_as_floats",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/xray.json",
+          "collection": "xray_cases",
+          "id": "fund_overlap_and_common_stock_serialize_numbers_as_floats"
+        }
+      },
+      "projection": "exact weighted-overlap min projection for fixture common-stock weights; JSON number serialization remains in existing auditor_defensive_test"
+    },
+    {
+      "id": "defensive.build_portfolio_hierarchy_and_expense_analysis",
+      "domain": "xray.allocation",
+      "obligation": "invariant",
+      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/auditor_defensive_test.rs",
+        "id": "build_portfolio_hierarchy_and_expense_analysis",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/xray.json",
+          "collection": "xray_cases",
+          "id": "build_portfolio_hierarchy_and_expense_analysis"
+        }
+      },
+      "projection": "exact basis-point distribution conservation for active scheme and sector projections; f64 TER expense projections remain in existing auditor_defensive_test"
     }
   ]
 }

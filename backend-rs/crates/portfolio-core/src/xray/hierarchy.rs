@@ -10,9 +10,11 @@
 //! - [`build_portfolio_hierarchy`]: 4-level `AssetClass -> Sector -> Stock -> Scheme` tree
 //!   with `exclude_arbitrage`, tail gap reconciliation, and multi-denominator weights.
 
+use crate::tax::decimal_to_scaled;
 use crate::types::Money;
 use crate::xray::catalog::CatalogHolding;
 use crate::xray::security_master::{normalize_identifier, resolve_security_classification};
+use portfolio_exact::xray::distribute_basis_points as exact_distribute_basis_points;
 use rust_decimal::Decimal;
 use rust_decimal::prelude::ToPrimitive;
 use serde::{Deserialize, Serialize};
@@ -21,6 +23,32 @@ use std::collections::BTreeMap;
 /// Distributes `total_bps` (typically `10_000` for 100.00%) across `weights` using the
 /// Hare-Niemeyer largest-remainder method so the returned basis points sum exactly to `total_bps`.
 pub fn distribute_basis_points(weights: &[Decimal], total_bps: i64) -> Vec<i64> {
+    const WEIGHT_DECIMAL_SCALE: u32 = 8;
+
+    if weights.is_empty() || total_bps <= 0 {
+        return vec![0; weights.len()];
+    }
+    let mut scaled = Vec::with_capacity(weights.len());
+    let mut convertible = true;
+    for weight in weights {
+        if let Some(value) = decimal_to_scaled(*weight, WEIGHT_DECIMAL_SCALE) {
+            scaled.push(value);
+        } else {
+            convertible = false;
+            break;
+        }
+    }
+    if convertible {
+        let mut output = vec![0_i64; weights.len()];
+        if exact_distribute_basis_points(&scaled, total_bps, &mut output).is_ok() {
+            return output;
+        }
+    }
+    distribute_basis_points_legacy(weights, total_bps)
+}
+
+/// Legacy decimal largest-remainder allocator retained as out-of-domain fallback.
+fn distribute_basis_points_legacy(weights: &[Decimal], total_bps: i64) -> Vec<i64> {
     if weights.is_empty() || total_bps <= 0 {
         return vec![0; weights.len()];
     }

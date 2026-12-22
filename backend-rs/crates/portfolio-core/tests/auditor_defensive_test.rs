@@ -107,6 +107,35 @@ fn performance_fixture_item(id: &str) -> &'static serde_json::Value {
         .unwrap_or_else(|| panic!("missing performance fixture {id}"))
 }
 
+const XRAY_SCENARIO_JSON: &str = include_str!("../../../formal/scenarios/xray.json");
+
+fn xray_scenarios() -> &'static serde_json::Value {
+    use std::sync::OnceLock;
+    static SCENARIOS: OnceLock<serde_json::Value> = OnceLock::new();
+    SCENARIOS.get_or_init(|| {
+        serde_json::from_str(XRAY_SCENARIO_JSON)
+            .unwrap_or_else(|_| panic!("valid X-Ray scenario fixture JSON"))
+    })
+}
+
+fn xray_fixture_item(id: &str) -> &'static serde_json::Value {
+    xray_scenarios()
+        .get("xray_cases")
+        .and_then(serde_json::Value::as_array)
+        .and_then(|items| {
+            items
+                .iter()
+                .find(|item| item.get("id").and_then(serde_json::Value::as_str) == Some(id))
+        })
+        .unwrap_or_else(|| panic!("missing X-Ray fixture {id}"))
+}
+
+fn fixture_bool(item: &serde_json::Value, key: &str) -> bool {
+    item.get(key)
+        .and_then(serde_json::Value::as_bool)
+        .unwrap_or_else(|| panic!("missing bool field {key}"))
+}
+
 #[test]
 fn test_get_latest_units_fractional_dust_does_not_resurrect_earlier_balance() {
     // Buy 500 units with balance 500
@@ -301,32 +330,59 @@ fn test_section_50aa_debt_loss_set_off_with_stcg() {
 
 #[test]
 fn test_fund_overlap_and_common_stock_serialize_numbers_as_floats() {
-    let stock = CommonStock {
-        name: "RELIANCE".to_string(),
-        weight_a: Decimal::from_str("9.50").unwrap(),
-        weight_b: Decimal::from_str("6.25").unwrap(),
-    };
+    let item = xray_fixture_item("fund_overlap_and_common_stock_serialize_numbers_as_floats");
+    let stocks = item
+        .get("common_stocks")
+        .and_then(serde_json::Value::as_array)
+        .unwrap_or_else(|| panic!("missing fixture common_stocks"));
+    let common_stocks: Vec<CommonStock> = stocks
+        .iter()
+        .map(|stock| CommonStock {
+            name: fixture_str(stock, "name").to_string(),
+            weight_a: Decimal::from_str(fixture_str(stock, "weight_a"))
+                .unwrap_or_else(|_| panic!("valid fixture weight_a")),
+            weight_b: Decimal::from_str(fixture_str(stock, "weight_b"))
+                .unwrap_or_else(|_| panic!("valid fixture weight_b")),
+        })
+        .collect();
     let overlap = FundOverlap {
-        fund_a: "Fund A".to_string(),
-        fund_b: "Fund B".to_string(),
-        overlap_percentage: Decimal::from_str("25.75").unwrap(),
-        common_stocks: vec![stock],
+        fund_a: fixture_str(item, "fund_a").to_string(),
+        fund_b: fixture_str(item, "fund_b").to_string(),
+        overlap_percentage: Decimal::from_str(fixture_str(item, "overlap_percentage"))
+            .unwrap_or_else(|_| panic!("valid fixture overlap_percentage")),
+        common_stocks,
     };
 
     let json_str = serde_json::to_string(&overlap).unwrap();
+    let fragments = item
+        .get("expected_json_fragments")
+        .and_then(serde_json::Value::as_array)
+        .unwrap_or_else(|| panic!("missing fixture expected_json_fragments"));
+    let overlap_fragment = fragments
+        .first()
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or_else(|| panic!("missing overlap JSON fragment"));
+    let weight_a_fragment = fragments
+        .get(1)
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or_else(|| panic!("missing weightA JSON fragment"));
+    let weight_b_fragment = fragments
+        .get(2)
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or_else(|| panic!("missing weightB JSON fragment"));
     // Verify JSON contains numeric literals, not quoted strings
     assert!(
-        json_str.contains("\"overlapPercentage\":25.75"),
+        json_str.contains(overlap_fragment),
         "overlapPercentage must serialize as float number, got: {}",
         json_str
     );
     assert!(
-        json_str.contains("\"weightA\":9.5"),
+        json_str.contains(weight_a_fragment),
         "weightA must serialize as float number, got: {}",
         json_str
     );
     assert!(
-        json_str.contains("\"weightB\":6.25"),
+        json_str.contains(weight_b_fragment),
         "weightB must serialize as float number, got: {}",
         json_str
     );
@@ -422,47 +478,84 @@ fn test_build_portfolio_hierarchy_and_expense_analysis() {
     };
     use rust_decimal::Decimal;
 
-    let schemes = vec![
-        HierarchySchemeInput {
-            scheme_name: "Nifty 50 Direct".to_string(),
-            asset_class: "Equity".to_string(),
-            is_arbitrage: false,
-            current_value: Money::new(Decimal::from(100_000)),
-            holdings: vec![CatalogHolding {
-                name: "HDFC Bank Ltd.".to_string(),
-                sector: Some("Financial Services".to_string()),
-                weight_pct: Decimal::from(60),
-            }],
-        },
-        HierarchySchemeInput {
-            scheme_name: "Arbitrage Regular".to_string(),
-            asset_class: "Arbitrage".to_string(),
-            is_arbitrage: true,
-            current_value: Money::new(Decimal::from(50_000)),
-            holdings: vec![],
-        },
-    ];
+    let item = xray_fixture_item("build_portfolio_hierarchy_and_expense_analysis");
+    let raw_schemes = item
+        .get("schemes")
+        .and_then(serde_json::Value::as_array)
+        .unwrap_or_else(|| panic!("missing fixture schemes"));
+    let schemes: Vec<HierarchySchemeInput> = raw_schemes
+        .iter()
+        .map(|scheme| {
+            let holdings = scheme
+                .get("holdings")
+                .and_then(serde_json::Value::as_array)
+                .map_or_else(Vec::new, |items| {
+                    items
+                        .iter()
+                        .map(|holding| CatalogHolding {
+                            name: fixture_str(holding, "name").to_string(),
+                            sector: holding
+                                .get("sector")
+                                .and_then(serde_json::Value::as_str)
+                                .map(str::to_string),
+                            weight_pct: Decimal::from_str(fixture_str(holding, "weight_pct"))
+                                .unwrap_or_else(|_| panic!("valid fixture weight_pct")),
+                        })
+                        .collect()
+                });
+            HierarchySchemeInput {
+                scheme_name: fixture_str(scheme, "scheme_name").to_string(),
+                asset_class: fixture_str(scheme, "asset_class").to_string(),
+                is_arbitrage: fixture_bool(scheme, "is_arbitrage"),
+                current_value: Money::from_str(fixture_str(scheme, "current_value"))
+                    .unwrap_or_else(|_| panic!("valid fixture current_value")),
+                holdings,
+            }
+        })
+        .collect();
 
-    let tree = build_portfolio_hierarchy(&schemes, true);
-    assert_eq!(tree.len(), 1);
-    assert_eq!(tree[0].parent_bps, 10_000);
+    let tree = build_portfolio_hierarchy(&schemes, fixture_bool(item, "exclude_arbitrage"));
+    let expected_tree_count = item
+        .get("expected_tree_count")
+        .and_then(serde_json::Value::as_u64)
+        .unwrap_or_else(|| panic!("missing expected_tree_count"));
+    assert_eq!(
+        tree.len(),
+        usize::try_from(expected_tree_count).unwrap_or(0)
+    );
+    let expected_root_bps = item
+        .get("expected_root_parent_bps")
+        .and_then(serde_json::Value::as_i64)
+        .unwrap_or_else(|| panic!("missing expected_root_parent_bps"));
+    assert_eq!(tree[0].parent_bps, expected_root_bps);
+    let expected_sector_bps_sum = item
+        .get("expected_sector_bps_sum")
+        .and_then(serde_json::Value::as_i64)
+        .unwrap_or_else(|| panic!("missing expected_sector_bps_sum"));
     let sector_bps_sum: i64 = tree[0].children.iter().map(|c| c.parent_bps).sum();
-    assert_eq!(sector_bps_sum, 10_000);
+    assert_eq!(sector_bps_sum, expected_sector_bps_sum);
 
-    let exp = compute_expense_analysis(&[
-        ExpenseSchemeInput {
-            scheme_name: "HDFC Flexi Cap Regular".to_string(),
-            current_value: Money::new(Decimal::from(100_000)),
-            explicit_ter_pct: None,
-        },
-        ExpenseSchemeInput {
-            scheme_name: "Parag Parikh Direct".to_string(),
-            current_value: Money::new(Decimal::from(100_000)),
-            explicit_ter_pct: None,
-        },
-    ]);
+    let raw_expenses = item
+        .get("expense_schemes")
+        .and_then(serde_json::Value::as_array)
+        .unwrap_or_else(|| panic!("missing fixture expense_schemes"));
+    let expense_schemes: Vec<ExpenseSchemeInput> = raw_expenses
+        .iter()
+        .map(|scheme| ExpenseSchemeInput {
+            scheme_name: fixture_str(scheme, "scheme_name").to_string(),
+            current_value: Money::from_str(fixture_str(scheme, "current_value"))
+                .unwrap_or_else(|_| panic!("valid fixture expense current_value")),
+            explicit_ter_pct: scheme
+                .get("explicit_ter_pct")
+                .and_then(serde_json::Value::as_f64),
+        })
+        .collect();
+    let exp = compute_expense_analysis(&expense_schemes);
     assert!(exp.potential_annual_savings.is_positive());
-    assert!(exp.weighted_avg_ter_pct > 0.5);
+    let min_ter = fixture_str(item, "expected_weighted_avg_ter_min_exclusive")
+        .parse::<f64>()
+        .unwrap_or_else(|_| panic!("valid weighted average TER threshold"));
+    assert!(exp.weighted_avg_ter_pct > min_ter);
 }
 
 #[test]

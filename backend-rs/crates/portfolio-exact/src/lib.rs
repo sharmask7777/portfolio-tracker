@@ -20,3 +20,5 @@ pub mod fifo;
 pub mod performance;
 /// Statutory tax classification and grandfathering kernels.
 pub mod tax;
+/// Exact X-Ray overlap, allocation, and catalog decision kernels.
+pub mod xray;

@@ -2258,3 +2258,135 @@ fn scenario_defensive_calculate_drag_attribution_with_negative_xirr() {
         },
     );
 }
+
+#[rustfmt::skip]
+#[kani::proof]
+#[kani::unwind(8)]
+fn scenario_security_large_cap_resolution() {
+    portfolio_formal::scenarios::xray::check_catalog_resolution_case(&[
+        portfolio_formal::scenarios::xray::CatalogResolutionCheck {
+            candidates: portfolio_exact::xray::CatalogCandidates { isin: Some(2), symbol: None, exact_name: None, normalized_name: None, symbol_word: None, name_token: None },
+            expected_index: Some(2),
+        },
+        portfolio_formal::scenarios::xray::CatalogResolutionCheck {
+            candidates: portfolio_exact::xray::CatalogCandidates { isin: None, symbol: Some(1), exact_name: None, normalized_name: None, symbol_word: None, name_token: None },
+            expected_index: Some(1),
+        },
+        portfolio_formal::scenarios::xray::CatalogResolutionCheck {
+            candidates: portfolio_exact::xray::CatalogCandidates { isin: None, symbol: None, exact_name: Some(0), normalized_name: None, symbol_word: None, name_token: None },
+            expected_index: Some(0),
+        },
+    ]);
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+#[kani::unwind(8)]
+fn scenario_security_mid_cap_resolution() {
+    portfolio_formal::scenarios::xray::check_catalog_resolution_case(&[
+        portfolio_formal::scenarios::xray::CatalogResolutionCheck {
+            candidates: portfolio_exact::xray::CatalogCandidates { isin: Some(87), symbol: None, exact_name: None, normalized_name: None, symbol_word: None, name_token: None },
+            expected_index: Some(87),
+        },
+        portfolio_formal::scenarios::xray::CatalogResolutionCheck {
+            candidates: portfolio_exact::xray::CatalogCandidates { isin: None, symbol: Some(89), exact_name: None, normalized_name: None, symbol_word: None, name_token: None },
+            expected_index: Some(89),
+        },
+        portfolio_formal::scenarios::xray::CatalogResolutionCheck {
+            candidates: portfolio_exact::xray::CatalogCandidates { isin: None, symbol: None, exact_name: None, normalized_name: Some(90), symbol_word: None, name_token: None },
+            expected_index: Some(90),
+        },
+    ]);
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+#[kani::unwind(8)]
+fn scenario_security_small_cap_resolution() {
+    portfolio_formal::scenarios::xray::check_catalog_resolution_case(&[
+        portfolio_formal::scenarios::xray::CatalogResolutionCheck {
+            candidates: portfolio_exact::xray::CatalogCandidates { isin: Some(113), symbol: None, exact_name: None, normalized_name: None, symbol_word: None, name_token: None },
+            expected_index: Some(113),
+        },
+        portfolio_formal::scenarios::xray::CatalogResolutionCheck {
+            candidates: portfolio_exact::xray::CatalogCandidates { isin: None, symbol: Some(115), exact_name: None, normalized_name: None, symbol_word: None, name_token: None },
+            expected_index: Some(115),
+        },
+        portfolio_formal::scenarios::xray::CatalogResolutionCheck {
+            candidates: portfolio_exact::xray::CatalogCandidates { isin: None, symbol: None, exact_name: None, normalized_name: Some(114), symbol_word: None, name_token: None },
+            expected_index: Some(114),
+        },
+    ]);
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+#[kani::unwind(8)]
+fn scenario_security_unmapped_equity_fallback_to_other() {
+    portfolio_formal::scenarios::xray::check_catalog_resolution_case(&[
+        portfolio_formal::scenarios::xray::CatalogResolutionCheck {
+            candidates: portfolio_exact::xray::CatalogCandidates { isin: None, symbol: None, exact_name: None, normalized_name: None, symbol_word: None, name_token: None },
+            expected_index: None,
+        },
+        portfolio_formal::scenarios::xray::CatalogResolutionCheck {
+            candidates: portfolio_exact::xray::CatalogCandidates { isin: None, symbol: None, exact_name: None, normalized_name: None, symbol_word: None, name_token: None },
+            expected_index: None,
+        },
+        portfolio_formal::scenarios::xray::CatalogResolutionCheck {
+            candidates: portfolio_exact::xray::CatalogCandidates { isin: None, symbol: None, exact_name: None, normalized_name: None, symbol_word: None, name_token: None },
+            expected_index: None,
+        },
+    ]);
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+#[kani::unwind(8)]
+fn scenario_security_sebi_top_equities_dataset_integrity() {
+    portfolio_formal::scenarios::xray::check_catalog_integrity_case();
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+#[kani::unwind(8)]
+fn scenario_security_v_guard_does_not_match_visa() {
+    portfolio_formal::scenarios::xray::check_catalog_resolution_case(&[
+        portfolio_formal::scenarios::xray::CatalogResolutionCheck {
+            candidates: portfolio_exact::xray::CatalogCandidates { isin: None, symbol: None, exact_name: None, normalized_name: None, symbol_word: None, name_token: None },
+            expected_index: None,
+        },
+    ]);
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+#[kani::unwind(8)]
+fn scenario_defensive_fund_overlap_and_common_stock_serialize_numbers_as_floats() {
+    let entries_a = [
+        portfolio_formal::scenarios::xray::WeightInput { stock_id: 0, weight: 95000 }
+    ];
+    let entries_b = [
+        portfolio_formal::scenarios::xray::WeightInput { stock_id: 0, weight: 62500 }
+    ];
+    let expected_common = [
+        portfolio_formal::scenarios::xray::CommonInput { stock_id: 0, weight_a: 95000, weight_b: 62500 }
+    ];
+    portfolio_formal::scenarios::xray::check_overlap_case(
+        &entries_a,
+        &entries_b,
+        62500,
+        &expected_common,
+    );
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+#[kani::unwind(8)]
+fn scenario_defensive_build_portfolio_hierarchy_and_expense_analysis() {
+    portfolio_formal::scenarios::xray::check_hierarchy_case(
+        &[10000000],
+        &[10000],
+        &[6000000, 4000000],
+        &[6000, 4000],
+    );
+}

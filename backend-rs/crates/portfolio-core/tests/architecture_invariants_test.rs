@@ -155,6 +155,10 @@ fn test_archunit_portfolio_exact_zero_io_and_formal_gating() {
         exact_lib.contains("pub mod performance;"),
         "ArchUnit Violation: portfolio-exact/src/lib.rs must expose the performance kernel module"
     );
+    assert!(
+        exact_lib.contains("pub mod xray;"),
+        "ArchUnit Violation: portfolio-exact/src/lib.rs must expose the xray kernel module"
+    );
 
     let exact_fifo = include_str!("../../portfolio-exact/src/fifo.rs");
     for forbidden in [
@@ -191,6 +195,24 @@ fn test_archunit_portfolio_exact_zero_io_and_formal_gating() {
         );
     }
 
+    let exact_xray = include_str!("../../portfolio-exact/src/xray.rs");
+    for forbidden in [
+        "rust_decimal",
+        "chrono::",
+        "serde::",
+        "sqlx",
+        "tokio",
+        "std::fs",
+        "std::env",
+        "Vec<",
+        "String",
+    ] {
+        assert!(
+            !exact_xray.contains(forbidden),
+            "ArchUnit Violation: portfolio-exact/src/xray.rs must remain allocation-free and zero-I/O (found '{forbidden}')"
+        );
+    }
+
     let formal_lib = include_str!("../../portfolio-formal/src/lib.rs");
     for module_name in ["arithmetic_harness", "scenarios", "generated_scenarios"] {
         let lines: Vec<&str> = formal_lib.lines().collect();
@@ -216,6 +238,7 @@ fn test_archunit_portfolio_exact_zero_io_and_formal_gating() {
         include_str!("../../portfolio-formal/src/scenarios/tax.rs"),
         include_str!("../../portfolio-formal/src/scenarios/holdings.rs"),
         include_str!("../../portfolio-formal/src/scenarios/performance.rs"),
+        include_str!("../../portfolio-formal/src/scenarios/xray.rs"),
         include_str!("../../portfolio-formal/src/generated_scenarios.rs"),
     ] {
         assert!(

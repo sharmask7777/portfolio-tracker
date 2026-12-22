@@ -1,0 +1,289 @@
+#![cfg(kani)]
+#![allow(unreachable_pub)]
+//! Kani scenario adapters and bounded properties for X-Ray overlap,
+//! basis-point allocation, allocation normalization, and security-master
+//! catalog resolution.
+//!
+//! Adapters call only `portfolio_exact::xray` kernels; no decimal, chrono,
+//! serde, formatting, or allocating code is reachable from these harnesses.
+
+use portfolio_exact::xray::{
+    CatalogCandidates, OverlapEntry, WeightEntry, distribute_basis_points, normalize_four,
+    resolve_catalog_entry, weighted_overlap,
+};
+
+const MAX_OVERLAP_FIXTURE_ENTRIES: usize = 16;
+const MAX_HIERARCHY_WEIGHTS: usize = 8;
+
+/// One weighted stock fixture entry for overlap harnesses.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WeightInput {
+    /// Deterministic stock identifier.
+    pub stock_id: u32,
+    /// Portfolio weight scaled by `10_000`.
+    pub weight: i128,
+}
+
+/// One expected common-stock row for overlap harnesses.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CommonInput {
+    /// Deterministic stock identifier.
+    pub stock_id: u32,
+    /// Expected first-fund weight.
+    pub weight_a: i128,
+    /// Expected second-fund weight.
+    pub weight_b: i128,
+}
+
+/// One catalog resolution precedence check for security-master harnesses.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CatalogResolutionCheck {
+    /// Per-pass catalog match candidates.
+    pub candidates: CatalogCandidates,
+    /// Expected winning catalog index.
+    pub expected_index: Option<usize>,
+}
+
+/// Checks one concrete weighted-overlap scenario against the exact kernel.
+pub fn check_overlap_case(
+    entries_a: &[WeightInput],
+    entries_b: &[WeightInput],
+    expected_overlap: i128,
+    expected_common: &[CommonInput],
+) {
+    assert!(entries_a.len() <= MAX_OVERLAP_FIXTURE_ENTRIES);
+    assert!(entries_b.len() <= MAX_OVERLAP_FIXTURE_ENTRIES);
+    assert!(expected_common.len() <= MAX_OVERLAP_FIXTURE_ENTRIES);
+
+    let mut a = [WeightEntry::EMPTY; MAX_OVERLAP_FIXTURE_ENTRIES];
+    let mut b = [WeightEntry::EMPTY; MAX_OVERLAP_FIXTURE_ENTRIES];
+    for (index, entry) in entries_a.iter().enumerate() {
+        a[index] = WeightEntry::new(entry.stock_id, entry.weight);
+    }
+    for (index, entry) in entries_b.iter().enumerate() {
+        b[index] = WeightEntry::new(entry.stock_id, entry.weight);
+    }
+
+    let mut common_out = [OverlapEntry::EMPTY; MAX_OVERLAP_FIXTURE_ENTRIES];
+    match weighted_overlap(
+        &a[..entries_a.len()],
+        &b[..entries_b.len()],
+        &mut common_out,
+    ) {
+        Ok(summary) => {
+            assert!(summary.overlap == expected_overlap);
+            assert!(summary.common_count == expected_common.len());
+            for (index, expected) in expected_common.iter().enumerate() {
+                let actual = common_out[index];
+                assert!(actual.stock_id == expected.stock_id);
+                assert!(actual.weight_a == expected.weight_a);
+                assert!(actual.weight_b == expected.weight_b);
+            }
+        }
+        Err(_) => assert!(false),
+    }
+}
+
+/// Checks a concrete hierarchy basis-point distribution projection.
+pub fn check_hierarchy_case(
+    active_weights: &[i128],
+    expected_root_bps: &[i64],
+    sector_weights: &[i128],
+    expected_sector_bps: &[i64],
+) {
+    assert!(active_weights.len() <= MAX_HIERARCHY_WEIGHTS);
+    assert!(sector_weights.len() <= MAX_HIERARCHY_WEIGHTS);
+    assert!(expected_root_bps.len() == active_weights.len());
+    assert!(expected_sector_bps.len() == sector_weights.len());
+
+    let mut root_out = [0_i64; MAX_HIERARCHY_WEIGHTS];
+    match distribute_basis_points(
+        active_weights,
+        10_000,
+        &mut root_out[..active_weights.len()],
+    ) {
+        Ok(()) => {
+            let mut root_sum = 0_i64;
+            for (index, expected) in expected_root_bps.iter().enumerate() {
+                assert!(root_out[index] == *expected);
+                root_sum += root_out[index];
+            }
+            assert!(root_sum == 10_000);
+        }
+        Err(_) => assert!(false),
+    }
+
+    let mut sector_out = [0_i64; MAX_HIERARCHY_WEIGHTS];
+    match distribute_basis_points(
+        sector_weights,
+        10_000,
+        &mut sector_out[..sector_weights.len()],
+    ) {
+        Ok(()) => {
+            let mut sector_sum = 0_i64;
+            for (index, expected) in expected_sector_bps.iter().enumerate() {
+                assert!(sector_out[index] == *expected);
+                sector_sum += sector_out[index];
+            }
+            assert!(sector_sum == 10_000);
+        }
+        Err(_) => assert!(false),
+    }
+}
+
+/// Checks concrete catalog precedence decision indices.
+pub fn check_catalog_resolution_case(checks: &[CatalogResolutionCheck]) {
+    for check in checks {
+        assert!(resolve_catalog_entry(check.candidates) == check.expected_index);
+    }
+}
+
+/// Representative resolver-precedence checks for catalog integrity scenarios.
+pub fn check_catalog_integrity_case() {
+    let all = CatalogCandidates {
+        isin: Some(0),
+        symbol: Some(1),
+        exact_name: Some(2),
+        normalized_name: Some(3),
+        symbol_word: Some(4),
+        name_token: Some(5),
+    };
+    assert!(resolve_catalog_entry(all) == Some(0));
+    assert!(resolve_catalog_entry(CatalogCandidates { isin: None, ..all }) == Some(1));
+    assert!(
+        resolve_catalog_entry(CatalogCandidates {
+            isin: None,
+            symbol: None,
+            ..all
+        }) == Some(2)
+    );
+    assert!(
+        resolve_catalog_entry(CatalogCandidates {
+            isin: None,
+            symbol: None,
+            exact_name: None,
+            ..all
+        }) == Some(3)
+    );
+    assert!(
+        resolve_catalog_entry(CatalogCandidates {
+            isin: None,
+            symbol: None,
+            exact_name: None,
+            normalized_name: None,
+            ..all
+        }) == Some(4)
+    );
+    assert!(
+        resolve_catalog_entry(CatalogCandidates {
+            isin: None,
+            symbol: None,
+            exact_name: None,
+            normalized_name: None,
+            symbol_word: None,
+            ..all
+        }) == Some(5)
+    );
+    assert!(resolve_catalog_entry(CatalogCandidates::default()) == None);
+}
+
+#[kani::proof]
+#[kani::unwind(4)]
+fn property_xray_overlap_bounds_symmetry_self() {
+    let a: i8 = kani::any();
+    let b: i8 = kani::any();
+    kani::assume(a >= 0 && a <= 40);
+    kani::assume(b >= 0 && b <= 40);
+    let entries_a = [WeightEntry::new(0, i128::from(a))];
+    let entries_b = [WeightEntry::new(0, i128::from(b))];
+    let mut common = [OverlapEntry::EMPTY; 1];
+    let summary = match weighted_overlap(&entries_a, &entries_b, &mut common) {
+        Ok(value) => value,
+        Err(_) => {
+            assert!(false);
+            return;
+        }
+    };
+    let ai = i128::from(a);
+    let bi = i128::from(b);
+    let expected_overlap = if ai < bi { ai } else { bi };
+    assert!(summary.overlap == expected_overlap);
+    assert!(summary.overlap >= 0);
+    assert!(summary.overlap <= ai);
+    assert!(summary.overlap <= bi);
+    assert!(summary.common_count == if expected_overlap > 0 { 1 } else { 0 });
+
+    // Concrete symmetry and self-overlap checks matching the Lean theorems.
+    let concrete_a = [WeightEntry::new(0, 10_000)];
+    let concrete_b = [WeightEntry::new(0, 25_000)];
+    let mut concrete_ab = [OverlapEntry::EMPTY; 1];
+    let mut concrete_ba = [OverlapEntry::EMPTY; 1];
+    let mut concrete_self = [OverlapEntry::EMPTY; 1];
+    let ab = match weighted_overlap(&concrete_a, &concrete_b, &mut concrete_ab) {
+        Ok(value) => value,
+        Err(_) => {
+            assert!(false);
+            return;
+        }
+    };
+    let ba = match weighted_overlap(&concrete_b, &concrete_a, &mut concrete_ba) {
+        Ok(value) => value,
+        Err(_) => {
+            assert!(false);
+            return;
+        }
+    };
+    let self_overlap = match weighted_overlap(&concrete_a, &concrete_a, &mut concrete_self) {
+        Ok(value) => value,
+        Err(_) => {
+            assert!(false);
+            return;
+        }
+    };
+    assert!(ab.overlap == 10_000);
+    assert!(ab.overlap == ba.overlap);
+    assert!(self_overlap.overlap == 10_000);
+}
+
+#[kani::proof]
+#[kani::unwind(6)]
+fn property_xray_basis_point_sum() {
+    let w0: i8 = kani::any();
+    let w1: i8 = kani::any();
+    kani::assume(w0 >= 0 && w0 <= 5);
+    kani::assume(w1 >= 0 && w1 <= 5);
+    kani::assume(i16::from(w0) + i16::from(w1) > 0);
+    let weights = [i128::from(w0), i128::from(w1)];
+    let mut out = [0_i64; 2];
+    match distribute_basis_points(&weights, 10_000, &mut out) {
+        Ok(()) => {
+            assert!(out[0] >= 0 && out[1] >= 0);
+            assert!(out[0] + out[1] == 10_000);
+        }
+        Err(_) => assert!(false),
+    }
+}
+
+#[kani::proof]
+fn property_xray_normalize_four() {
+    let cases: [[i128; 4]; 4] = [[60, 30, 10, 0], [35, 10, 5, 0], [1, 1, 1, 1], [0, 0, 0, 0]];
+    for components in cases {
+        let total = components[0] + components[1] + components[2] + components[3];
+        let rates = match normalize_four(components) {
+            Ok(value) => value,
+            Err(_) => {
+                assert!(false);
+                return;
+            }
+        };
+        for (index, rate) in rates.iter().enumerate() {
+            assert!(rate.denominator > 0);
+            assert!(rate.numerator >= 0);
+            if total == 0 {
+                assert!(rate.numerator == 0 && rate.denominator == 1);
+            } else {
+                assert!(rate.numerator * total == rate.denominator * components[index] * 100);
+            }
+        }
+    }
+}

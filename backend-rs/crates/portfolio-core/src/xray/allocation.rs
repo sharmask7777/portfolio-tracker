@@ -9,8 +9,61 @@
 //!   $$\text{Weight}_i = \frac{\text{Value}_i}{\sum_{j} \text{Value}_j}$$
 //!   $$\text{Metric}_{\text{aggregated}} = \sum_{i} \text{Weight}_i \cdot \text{Metric}_i$$
 
+use portfolio_exact::arithmetic::Rate as ExactRate;
+use portfolio_exact::xray::{WeightedFourEntry, normalize_four, weighted_four};
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
+
+use crate::tax::{decimal_to_scaled, rate_to_decimal};
+
+/// Common decimal scale for exact X-Ray allocation components and values.
+const ALLOCATION_DECIMAL_SCALE: u32 = 4;
+
+fn to_scaled_four(values: [Decimal; 4]) -> Option<[i128; 4]> {
+    let mut scaled = [0_i128; 4];
+    for (index, value) in values.into_iter().enumerate() {
+        scaled[index] = decimal_to_scaled(value, ALLOCATION_DECIMAL_SCALE)?;
+    }
+    Some(scaled)
+}
+
+fn rates_to_decimals(rates: [ExactRate; 4]) -> Option<[Decimal; 4]> {
+    let mut values = [Decimal::ZERO; 4];
+    for (index, rate) in rates.into_iter().enumerate() {
+        values[index] = rate_to_decimal(rate)?;
+    }
+    Some(values)
+}
+
+fn weighted_rates_to_decimals(rates: [ExactRate; 4]) -> Option<[Decimal; 4]> {
+    let scale_factor = 10_i128
+        .checked_pow(ALLOCATION_DECIMAL_SCALE)
+        .and_then(|value| Decimal::try_from_i128_with_scale(value, 0).ok())?;
+    let raw = rates_to_decimals(rates)?;
+    let mut values = [Decimal::ZERO; 4];
+    for (index, value) in raw.into_iter().enumerate() {
+        values[index] = value / scale_factor;
+    }
+    Some(values)
+}
+
+fn try_normalize_four_exact(components: [Decimal; 4]) -> Option<[Decimal; 4]> {
+    let total = components
+        .iter()
+        .copied()
+        .fold(Decimal::ZERO, |acc, value| acc + value);
+    if !total.is_zero() {
+        // Only delegate when the legacy per-component factor is exact in
+        // decimal, preserving bit-for-bit results for non-terminating ratios.
+        let factor = Decimal::from(100) / total;
+        if factor.checked_mul(total) != Some(Decimal::from(100)) {
+            return None;
+        }
+    }
+    let scaled = to_scaled_four(components)?;
+    let rates = normalize_four(scaled).ok()?;
+    rates_to_decimals(rates)
+}
 
 /// Market capitalization breakdown across large, mid, and small cap equities.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
@@ -48,6 +101,19 @@ impl MarketCapBreakdown {
     ///
     /// If total exposure is zero, returns [`MarketCapBreakdown::zero`].
     pub fn normalize(&self) -> Self {
+        if let Some([large_cap, mid_cap, small_cap, _]) =
+            try_normalize_four_exact([self.large_cap, self.mid_cap, self.small_cap, Decimal::ZERO])
+        {
+            return Self {
+                large_cap,
+                mid_cap,
+                small_cap,
+            };
+        }
+        self.normalize_legacy()
+    }
+
+    fn normalize_legacy(&self) -> Self {
         let total = self.total();
         if total.is_zero() {
             return Self::zero();
@@ -100,6 +166,20 @@ impl AssetAllocationBreakdown {
     ///
     /// If total exposure is zero, returns [`AssetAllocationBreakdown::zero`].
     pub fn normalize(&self) -> Self {
+        if let Some([equity, debt, cash, alternatives]) =
+            try_normalize_four_exact([self.equity, self.debt, self.cash, self.alternatives])
+        {
+            return Self {
+                equity,
+                debt,
+                cash,
+                alternatives,
+            };
+        }
+        self.normalize_legacy()
+    }
+
+    fn normalize_legacy(&self) -> Self {
         let total = self.total();
         if total.is_zero() {
             return Self::zero();
@@ -120,6 +200,52 @@ impl AssetAllocationBreakdown {
 ///
 /// If total value is zero or non-positive, returns [`MarketCapBreakdown::zero`].
 pub fn aggregate_market_cap(funds: &[(Decimal, MarketCapBreakdown)]) -> MarketCapBreakdown {
+    if let Some(exact) = try_aggregate_market_cap_exact(funds) {
+        return exact;
+    }
+    aggregate_market_cap_legacy(funds)
+}
+
+fn try_aggregate_market_cap_exact(
+    funds: &[(Decimal, MarketCapBreakdown)],
+) -> Option<MarketCapBreakdown> {
+    let total_value: Decimal = funds.iter().map(|(val, _)| (*val).max(Decimal::ZERO)).sum();
+    if total_value <= Decimal::ZERO {
+        return Some(MarketCapBreakdown::zero());
+    }
+
+    let mut entries = Vec::with_capacity(funds.len());
+    for (val, breakdown) in funds {
+        let v = (*val).max(Decimal::ZERO);
+        if v.is_zero() {
+            continue;
+        }
+        let weight = v / total_value;
+        if weight.checked_mul(total_value) != Some(v) {
+            return None;
+        }
+        let scaled_value = decimal_to_scaled(v, ALLOCATION_DECIMAL_SCALE)?;
+        let components = to_scaled_four([
+            breakdown.large_cap,
+            breakdown.mid_cap,
+            breakdown.small_cap,
+            Decimal::ZERO,
+        ])?;
+        entries.push(WeightedFourEntry {
+            value: scaled_value,
+            components,
+        });
+    }
+    let rates = weighted_four(&entries).ok()?;
+    let [large_cap, mid_cap, small_cap, _] = weighted_rates_to_decimals(rates)?;
+    Some(MarketCapBreakdown {
+        large_cap,
+        mid_cap,
+        small_cap,
+    })
+}
+
+fn aggregate_market_cap_legacy(funds: &[(Decimal, MarketCapBreakdown)]) -> MarketCapBreakdown {
     let total_value: Decimal = funds.iter().map(|(val, _)| (*val).max(Decimal::ZERO)).sum();
 
     if total_value <= Decimal::ZERO {
@@ -154,6 +280,55 @@ pub fn aggregate_market_cap(funds: &[(Decimal, MarketCapBreakdown)]) -> MarketCa
 ///
 /// If total value is zero or non-positive, returns [`AssetAllocationBreakdown::zero`].
 pub fn aggregate_asset_allocation(
+    funds: &[(Decimal, AssetAllocationBreakdown)],
+) -> AssetAllocationBreakdown {
+    if let Some(exact) = try_aggregate_asset_allocation_exact(funds) {
+        return exact;
+    }
+    aggregate_asset_allocation_legacy(funds)
+}
+
+fn try_aggregate_asset_allocation_exact(
+    funds: &[(Decimal, AssetAllocationBreakdown)],
+) -> Option<AssetAllocationBreakdown> {
+    let total_value: Decimal = funds.iter().map(|(val, _)| (*val).max(Decimal::ZERO)).sum();
+    if total_value <= Decimal::ZERO {
+        return Some(AssetAllocationBreakdown::zero());
+    }
+
+    let mut entries = Vec::with_capacity(funds.len());
+    for (val, breakdown) in funds {
+        let v = (*val).max(Decimal::ZERO);
+        if v.is_zero() {
+            continue;
+        }
+        let weight = v / total_value;
+        if weight.checked_mul(total_value) != Some(v) {
+            return None;
+        }
+        let scaled_value = decimal_to_scaled(v, ALLOCATION_DECIMAL_SCALE)?;
+        let components = to_scaled_four([
+            breakdown.equity,
+            breakdown.debt,
+            breakdown.cash,
+            breakdown.alternatives,
+        ])?;
+        entries.push(WeightedFourEntry {
+            value: scaled_value,
+            components,
+        });
+    }
+    let rates = weighted_four(&entries).ok()?;
+    let [equity, debt, cash, alternatives] = weighted_rates_to_decimals(rates)?;
+    Some(AssetAllocationBreakdown {
+        equity,
+        debt,
+        cash,
+        alternatives,
+    })
+}
+
+fn aggregate_asset_allocation_legacy(
     funds: &[(Decimal, AssetAllocationBreakdown)],
 ) -> AssetAllocationBreakdown {
     let total_value: Decimal = funds.iter().map(|(val, _)| (*val).max(Decimal::ZERO)).sum();

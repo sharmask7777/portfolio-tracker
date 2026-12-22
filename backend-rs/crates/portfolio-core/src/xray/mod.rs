@@ -2,6 +2,8 @@
 
 pub mod allocation;
 pub mod catalog;
+/// Generated SEBI/AMFI top equities catalog consumed by the Security Master.
+pub mod generated_catalog;
 pub mod hierarchy;
 pub mod overlap;
 pub mod security_master;

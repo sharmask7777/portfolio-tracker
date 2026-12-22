@@ -9,3 +9,5 @@ pub mod performance;
 pub mod tax;
 /// Pure adapters for tax loss set-off, advance tax, ITR, ELSS, and exit-load scenarios.
 pub mod tax_rules;
+/// X-Ray overlap, allocation, and security-master adapters/properties.
+pub mod xray;
