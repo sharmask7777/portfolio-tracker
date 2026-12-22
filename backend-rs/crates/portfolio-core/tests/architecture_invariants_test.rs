@@ -159,6 +159,14 @@ fn test_archunit_portfolio_exact_zero_io_and_formal_gating() {
         exact_lib.contains("pub mod xray;"),
         "ArchUnit Violation: portfolio-exact/src/lib.rs must expose the xray kernel module"
     );
+    assert!(
+        exact_lib.contains("pub mod timeline;"),
+        "ArchUnit Violation: portfolio-exact/src/lib.rs must expose the timeline kernel module"
+    );
+    assert!(
+        exact_lib.contains("pub mod decision;"),
+        "ArchUnit Violation: portfolio-exact/src/lib.rs must expose the decision kernel module"
+    );
 
     let exact_fifo = include_str!("../../portfolio-exact/src/fifo.rs");
     for forbidden in [
@@ -213,6 +221,42 @@ fn test_archunit_portfolio_exact_zero_io_and_formal_gating() {
         );
     }
 
+    let exact_timeline = include_str!("../../portfolio-exact/src/timeline.rs");
+    for forbidden in [
+        "rust_decimal",
+        "chrono::",
+        "serde::",
+        "sqlx",
+        "tokio",
+        "std::fs",
+        "std::env",
+        "Vec<",
+        "String",
+    ] {
+        assert!(
+            !exact_timeline.contains(forbidden),
+            "ArchUnit Violation: portfolio-exact/src/timeline.rs must remain allocation-free and zero-I/O (found '{forbidden}')"
+        );
+    }
+
+    let exact_decision = include_str!("../../portfolio-exact/src/decision.rs");
+    for forbidden in [
+        "rust_decimal",
+        "chrono::",
+        "serde::",
+        "sqlx",
+        "tokio",
+        "std::fs",
+        "std::env",
+        "Vec<",
+        "format!",
+    ] {
+        assert!(
+            !exact_decision.contains(forbidden),
+            "ArchUnit Violation: portfolio-exact/src/decision.rs must remain allocation-free and zero-I/O (found '{forbidden}')"
+        );
+    }
+
     let formal_lib = include_str!("../../portfolio-formal/src/lib.rs");
     for module_name in ["arithmetic_harness", "scenarios", "generated_scenarios"] {
         let lines: Vec<&str> = formal_lib.lines().collect();
@@ -239,6 +283,8 @@ fn test_archunit_portfolio_exact_zero_io_and_formal_gating() {
         include_str!("../../portfolio-formal/src/scenarios/holdings.rs"),
         include_str!("../../portfolio-formal/src/scenarios/performance.rs"),
         include_str!("../../portfolio-formal/src/scenarios/xray.rs"),
+        include_str!("../../portfolio-formal/src/scenarios/cross_domain.rs"),
+        include_str!("../../portfolio-formal/src/scenarios/timeline.rs"),
         include_str!("../../portfolio-formal/src/generated_scenarios.rs"),
     ] {
         assert!(

@@ -14,11 +14,15 @@
 pub mod arithmetic;
 /// Civil-date arithmetic and statutory date tables.
 pub mod date;
+/// Allocation-free classification, parser, insight, and profile decisions.
+pub mod decision;
 /// Fixed-buffer FIFO lot replay and holdings balance kernels.
 pub mod fifo;
 /// Exact performance ratios, post-tax values, cash flows, and XIRR guards.
 pub mod performance;
 /// Statutory tax classification and grandfathering kernels.
 pub mod tax;
+/// Granular timeline checkpoint-policy predicates over civil dates.
+pub mod timeline;
 /// Exact X-Ray overlap, allocation, and catalog decision kernels.
 pub mod xray;

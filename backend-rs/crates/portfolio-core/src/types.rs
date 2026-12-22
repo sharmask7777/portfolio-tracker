@@ -1059,22 +1059,32 @@ pub enum AssetType {
 }
 
 impl AssetType {
+    /// Maps the domain asset enum to the allocation-free decision kernel enum.
+    fn decision_kind(self) -> portfolio_exact::decision::AssetKind {
+        match self {
+            AssetType::MutualFund => portfolio_exact::decision::AssetKind::MutualFund,
+            AssetType::Stock => portfolio_exact::decision::AssetKind::Stock,
+            AssetType::FixedDeposit => portfolio_exact::decision::AssetKind::FixedDeposit,
+            AssetType::Epf => portfolio_exact::decision::AssetKind::Epf,
+            AssetType::Ppf => portfolio_exact::decision::AssetKind::Ppf,
+            AssetType::Sgb => portfolio_exact::decision::AssetKind::Sgb,
+            AssetType::PhysicalGold => portfolio_exact::decision::AssetKind::PhysicalGold,
+        }
+    }
+
     /// Returns `true` if this asset class is classified as pure equity shares.
     pub fn is_equity(&self) -> bool {
-        matches!(self, AssetType::Stock)
+        self.decision_kind().is_equity()
     }
 
     /// Returns `true` if this asset class represents alternative investments (debt, provident fund, gold).
     pub fn is_alternative(&self) -> bool {
-        matches!(
-            self,
-            AssetType::Epf | AssetType::Ppf | AssetType::Sgb | AssetType::PhysicalGold
-        )
+        self.decision_kind().is_alternative()
     }
 
     /// Returns `true` if this asset class is precious metal gold (SGB or Physical Gold).
     pub fn is_gold(&self) -> bool {
-        matches!(self, AssetType::Sgb | AssetType::PhysicalGold)
+        self.decision_kind().is_gold()
     }
 
     /// Returns the canonical uppercase string representation matching backend/database enums.

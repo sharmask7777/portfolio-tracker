@@ -303,14 +303,37 @@ def main(argv: list[str] | None = None) -> int:
     manifest_path = Path(args.manifest)
     if not manifest_path.is_absolute():
         manifest_path = Path.cwd() / manifest_path
-    errors, _manifest = validate_manifest(manifest_path)
+    errors, manifest = validate_manifest(manifest_path)
     if args.check:
         errors.extend(run_generator_check(manifest_path))
     if errors:
         for error in errors:
             print(error, file=sys.stderr)
         return 1
-    print("formal scenario registry check passed")
+    inventory = manifest.get("inventory", [])
+    expected_by_id, _sources, _inventory_errors = parse_inventory(inventory)
+    scenes = manifest.get("scenarios", [])
+    lean_text = LEAN_GENERATED.read_text(encoding="utf-8") if LEAN_GENERATED.exists() else ""
+    rust_text = RUST_GENERATED.read_text(encoding="utf-8") if RUST_GENERATED.exists() else ""
+    lean_count = sum(
+        1
+        for expected_id in expected_by_id
+        if re.search(
+            rf"\btheorem\s+scenario_{re.escape(sanitize(expected_id))}\b", lean_text
+        )
+    )
+    kani_count = sum(
+        1
+        for expected_id in expected_by_id
+        if re.search(
+            rf"\bfn\s+scenario_{re.escape(sanitize(expected_id))}\s*\(", rust_text
+        )
+    )
+    total_expected = len(expected_by_id)
+    print(
+        f"{len(scenes)}/{total_expected} scenarios registered "
+        f"(Lean: {lean_count}, Kani: {kani_count})"
+    )
     return 0
 
 

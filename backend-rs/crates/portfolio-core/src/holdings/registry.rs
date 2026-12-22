@@ -80,7 +80,14 @@ impl FamilyRegistry {
         let position = self
             .profiles
             .iter()
-            .position(|profile| profile.id == profile_id && profile.user_id == user_id)
+            .position(|profile| {
+                portfolio_exact::decision::profile_owned_by(
+                    &profile.id,
+                    &profile.user_id,
+                    profile_id,
+                    user_id,
+                )
+            })
             .ok_or_else(|| PortfolioError::ProfileNotFound(profile_id.to_string()))?;
         Ok(self.profiles.remove(position))
     }

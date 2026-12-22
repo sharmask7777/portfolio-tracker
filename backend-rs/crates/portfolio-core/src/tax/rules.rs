@@ -30,6 +30,9 @@ use portfolio_exact::tax::rules as exact_rules;
 ///
 /// Looks for standard indicators like "elss", "tax saver", or "tax plan".
 pub fn is_elss(asset_name: &str) -> bool {
+    if asset_name.is_ascii() {
+        return portfolio_exact::decision::is_elss_name(asset_name.as_bytes());
+    }
     let lower = asset_name.to_lowercase();
     lower.contains("elss") || lower.contains("tax saver") || lower.contains("tax plan")
 }
@@ -45,6 +48,18 @@ pub fn is_elss_scheme(asset_type: AssetType, asset_name: &str) -> bool {
 /// - Direct stocks (`AssetType::Stock`) are unconditionally classified as equity.
 /// - Mutual funds (`AssetType::MutualFund`) delegate to [`crate::classification::is_domestic_equity_scheme`].
 pub fn is_equity(asset_type: AssetType, asset_name: &str) -> bool {
+    if asset_name.is_ascii() {
+        let kind = match asset_type {
+            AssetType::MutualFund => portfolio_exact::decision::AssetKind::MutualFund,
+            AssetType::Stock => portfolio_exact::decision::AssetKind::Stock,
+            AssetType::FixedDeposit => portfolio_exact::decision::AssetKind::FixedDeposit,
+            AssetType::Epf => portfolio_exact::decision::AssetKind::Epf,
+            AssetType::Ppf => portfolio_exact::decision::AssetKind::Ppf,
+            AssetType::Sgb => portfolio_exact::decision::AssetKind::Sgb,
+            AssetType::PhysicalGold => portfolio_exact::decision::AssetKind::PhysicalGold,
+        };
+        return portfolio_exact::decision::is_equity_for_asset(kind, asset_name.as_bytes());
+    }
     match asset_type {
         AssetType::Stock => true,
         AssetType::MutualFund => crate::classification::is_domestic_equity_scheme(asset_name),

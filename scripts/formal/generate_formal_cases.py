@@ -2240,6 +2240,1917 @@ fn scenario_{symbol}() {{
 
 
 
+ASSET_KIND_LEAN = {
+    "MutualFund": "CrossDomain.AssetKind.mutualFund",
+    "Stock": "CrossDomain.AssetKind.stock",
+    "FixedDeposit": "CrossDomain.AssetKind.fixedDeposit",
+    "Epf": "CrossDomain.AssetKind.epf",
+    "Ppf": "CrossDomain.AssetKind.ppf",
+    "Sgb": "CrossDomain.AssetKind.sgb",
+    "PhysicalGold": "CrossDomain.AssetKind.physicalGold",
+}
+
+ASSET_KIND_RUST = {
+    "MutualFund": "AssetKind::MutualFund",
+    "Stock": "AssetKind::Stock",
+    "FixedDeposit": "AssetKind::FixedDeposit",
+    "Epf": "AssetKind::Epf",
+    "Ppf": "AssetKind::Ppf",
+    "Sgb": "AssetKind::Sgb",
+    "PhysicalGold": "AssetKind::PhysicalGold",
+}
+
+CAS_TX_KIND_LEAN = {
+    "REVERSAL": "CrossDomain.CasTxType.reversal",
+    "STAMP_DUTY": "CrossDomain.CasTxType.stampDuty",
+    "SWP": "CrossDomain.CasTxType.swp",
+    "STP_IN": "CrossDomain.CasTxType.stpIn",
+    "STP_OUT": "CrossDomain.CasTxType.stpOut",
+    "SWITCH_IN": "CrossDomain.CasTxType.switchIn",
+    "SWITCH_OUT": "CrossDomain.CasTxType.switchOut",
+    "DIVIDEND_REINVEST": "CrossDomain.CasTxType.dividendReinvest",
+    "DIVIDEND_PAYOUT": "CrossDomain.CasTxType.dividendPayout",
+    "BONUS": "CrossDomain.CasTxType.bonus",
+    "SIP": "CrossDomain.CasTxType.sip",
+    "REDEMPTION": "CrossDomain.CasTxType.redemption",
+    "PURCHASE": "CrossDomain.CasTxType.purchase",
+    "OTHER": "CrossDomain.CasTxType.other",
+}
+
+CAS_TX_KIND_RUST = {
+    "REVERSAL": "CasTxType::Reversal",
+    "STAMP_DUTY": "CasTxType::StampDuty",
+    "SWP": "CasTxType::Swp",
+    "STP_IN": "CasTxType::StpIn",
+    "STP_OUT": "CasTxType::StpOut",
+    "SWITCH_IN": "CasTxType::SwitchIn",
+    "SWITCH_OUT": "CasTxType::SwitchOut",
+    "DIVIDEND_REINVEST": "CasTxType::DividendReinvest",
+    "DIVIDEND_PAYOUT": "CasTxType::DividendPayout",
+    "BONUS": "CasTxType::Bonus",
+    "SIP": "CasTxType::Sip",
+    "REDEMPTION": "CasTxType::Redemption",
+    "PURCHASE": "CasTxType::Purchase",
+    "OTHER": "CasTxType::Other",
+}
+
+PARITY_TX_TYPE = {
+    "PURCHASE": "Purchase",
+    "PURCHASE_SIP": "PurchaseSip",
+    "REDEMPTION": "Redemption",
+    "BUY": "Buy",
+    "SELL": "Sell",
+    "SWITCH_IN": "SwitchIn",
+    "SWITCH_OUT": "SwitchOut",
+    "DIVIDEND_PAYOUT": "DividendPayout",
+    "DIVIDEND_REINVESTMENT": "DividendReinvestment",
+    "REVERSAL": "Reversal",
+    "STAMP_DUTY": "StampDuty",
+    "OTHER": "Other",
+}
+
+LEAN_GUARD_DIRECTION = {
+    "outflow": "CrossDomain.GuardDirection.outflow",
+    "inflow": "CrossDomain.GuardDirection.inflow",
+    "dividend_reinvestment": "CrossDomain.GuardDirection.dividendReinvestment",
+}
+
+RUST_GUARD_DIRECTION = {
+    "outflow": "CashFlowDirection::Outflow",
+    "inflow": "CashFlowDirection::Inflow",
+    "dividend_reinvestment": "CashFlowDirection::DividendReinvestment",
+}
+
+LEAN_TIMELINE_WEEKDAY = {
+    "Mon": "Timeline.Weekday.Mon",
+    "Tue": "Timeline.Weekday.Tue",
+    "Wed": "Timeline.Weekday.Wed",
+    "Thu": "Timeline.Weekday.Thu",
+    "Fri": "Timeline.Weekday.Fri",
+    "Sat": "Timeline.Weekday.Sat",
+    "Sun": "Timeline.Weekday.Sun",
+}
+
+
+def canonical_tax_kind(value: str) -> str:
+    mapping = {
+        "STCG": "Stcg",
+        "LTCG": "Ltcg",
+        "SLAB": "Slab",
+        "Stcg": "Stcg",
+        "Ltcg": "Ltcg",
+        "Slab": "Slab",
+    }
+    if value not in mapping:
+        raise ValueError(f"Unknown tax kind: {value!r}")
+    return mapping[value]
+
+
+def canonical_holding_kind(value: str) -> str:
+    mapping = {
+        "ShortTerm": "ShortTerm",
+        "LongTerm": "LongTerm",
+        "Short-Term": "ShortTerm",
+        "Long-Term": "LongTerm",
+    }
+    if value not in mapping:
+        raise ValueError(f"Unknown holding kind: {value!r}")
+    return mapping[value]
+
+
+def lean_asset_kind(value: str) -> str:
+    if value not in ASSET_KIND_LEAN:
+        raise ValueError(f"Unknown asset kind: {value!r}")
+    return ASSET_KIND_LEAN[value]
+
+
+def rust_asset_kind(value: str) -> str:
+    if value not in ASSET_KIND_RUST:
+        raise ValueError(f"Unknown asset kind: {value!r}")
+    return ASSET_KIND_RUST[value]
+
+
+def lean_bytes(name: str) -> str:
+    return f'(CrossDomain.bytesOf "{escape_lean_string(name)}")'
+
+
+def rust_bytes(name: str) -> str:
+    if name.isascii():
+        return f'b"{escape_rust_string(name)}"'
+    encoded = ", ".join(str(byte) for byte in name.encode("utf-8"))
+    return f"&[{encoded}]"
+
+
+def lean_tx_record(tx: dict, indent: int) -> str:
+    pad = " " * indent
+    return (
+        f"{{ date := {lean_date(tx['date'])}\n"
+        f"{pad}  kind := KernelTxKind.{lean_fifo_kind(tx['kind'])}\n"
+        f"{pad}  units := {tx['units']}\n"
+        f"{pad}  amount := {tx['amount']}\n"
+        f"{pad}  nav := {tx['nav']}\n"
+        f"{pad}  balance := {tx['balance']} }}"
+    )
+
+
+def lean_tx_list(txs: list[dict], indent: int) -> str:
+    if not txs:
+        return "[]"
+    pad = " " * indent
+    body = (",\n" + pad + "  ").join(lean_tx_record(tx, indent + 2) for tx in txs)
+    return f"[\n{pad}  {body}\n{pad}]"
+
+
+def rust_tx_array(name: str, txs: list[dict]) -> list[str]:
+    lines = [f"    let {name} = ["]
+    for tx in txs:
+        lines.append(
+            "        KernelTransaction {\n"
+            f"            date: {rust_date_inline(tx['date'])},\n"
+            f"            kind: KernelTxKind::{tx['kind']},\n"
+            f"            units: {tx['units']},\n"
+            f"            amount: {tx['amount']},\n"
+            f"            nav: {tx['nav']},\n"
+            f"            balance: {tx['balance']},\n"
+            "        },"
+        )
+    lines.append("    ];")
+    return lines
+
+
+def normalize_cross_tx(tx: dict, parity: bool = False) -> dict:
+    if parity:
+        tx_type = PARITY_TX_TYPE[tx["type"]]
+        working = {
+            "date": tx["date"],
+            "tx_type": tx_type,
+            "amount": tx["amount"],
+            "units": tx["units"],
+            "nav": tx["nav"],
+            "balance": tx["balance"],
+        }
+    else:
+        tx_type = tx["tx_type"]
+        working = tx
+    return {
+        "date": parse_date(working["date"]),
+        "kind": holdings_tx_kind(working),
+        "units": scaled_int(working["units"], 4),
+        "amount": scaled_int(working["amount"], 2),
+        "nav": scaled_int(working["nav"], 4),
+        "balance": scaled_int(working["balance"], 4),
+        "direction": cash_flow_direction(tx_type),
+    }
+
+
+def exact_ratio(current_paise: int, invested_paise: int) -> tuple[int, int]:
+    if invested_paise <= 0:
+        return (0, 1)
+    fraction = Fraction(current_paise - invested_paise, invested_paise)
+    return (fraction.numerator, fraction.denominator)
+
+
+def make_fifo_metrics_check(
+    txs: list[dict],
+    current_nav: str,
+    expected_latest_units: str,
+    expected_invested: str,
+    expected_current: str,
+    expected_total_gain: str,
+    expected_lot_count: int,
+) -> dict:
+    invested_paise = scaled_int(expected_invested, 2)
+    current_paise = scaled_int(expected_current, 2)
+    ratio_num, ratio_den = exact_ratio(current_paise, invested_paise)
+    return {
+        "kind": "fifo_metrics",
+        "transactions": txs,
+        "current_nav": scaled_int(current_nav, 4),
+        "expected_latest_units": scaled_int(expected_latest_units, 4),
+        "expected_invested": invested_paise,
+        "expected_current": current_paise,
+        "expected_total_gain": scaled_int(expected_total_gain, 2),
+        "expected_ratio_num": ratio_num,
+        "expected_ratio_den": ratio_den,
+        "expected_lot_count": expected_lot_count,
+    }
+
+
+def make_latest_units_check(txs: list[dict], expected_units: str) -> dict:
+    return {
+        "kind": "latest_units",
+        "transactions": txs,
+        "expected_latest_units": scaled_int(expected_units, 4),
+    }
+
+
+def make_metrics_tax_check(
+    txs: list[dict],
+    as_of_date: str,
+    current_nav: str,
+    tax_slab: str,
+    asset_kind: str,
+    asset_name: str,
+    expected_estimated_tax: str,
+    expected_post_tax_value: str,
+    expected_post_tax_ratio_num: int,
+    expected_post_tax_ratio_den: int,
+) -> dict:
+    return {
+        "kind": "metrics_tax",
+        "transactions": txs,
+        "as_of_date": parse_date(as_of_date),
+        "current_nav": scaled_int(current_nav, 4),
+        "tax_slab": reduced_rate(tax_slab),
+        "is_equity": is_equity_decision(asset_kind, asset_name),
+        "expected_estimated_tax": scaled_int(expected_estimated_tax, 2),
+        "expected_post_tax_value": scaled_int(expected_post_tax_value, 2),
+        "expected_post_tax_ratio_num": expected_post_tax_ratio_num,
+        "expected_post_tax_ratio_den": expected_post_tax_ratio_den,
+    }
+
+
+def make_guard_check(
+    txs: list[dict],
+    as_of_date: str,
+    current_value: str,
+    expected_holding_days: int,
+    expected_total_invested: str,
+    expected_total_redeemed: str,
+    expected_decision: str,
+) -> dict:
+    return {
+        "kind": "guard",
+        "transactions": txs,
+        "directions": [tx["direction"] for tx in txs],
+        "as_of_date": parse_date(as_of_date),
+        "current_value": scaled_int(current_value, 2),
+        "expected_holding_days": expected_holding_days,
+        "expected_total_invested": scaled_int(expected_total_invested, 2),
+        "expected_total_redeemed": scaled_int(expected_total_redeemed, 2),
+        "expected_decision": expected_decision,
+    }
+
+
+def make_realized_tax_check(
+    txs: list[dict],
+    asset_kind: str,
+    asset_name: str,
+    tax_slab: str,
+    expected_total: str,
+    expected_stcg: str | None = None,
+    expected_ltcg: str | None = None,
+    expected_slab: str | None = None,
+) -> dict:
+    return {
+        "kind": "realized_tax",
+        "transactions": txs,
+        "is_equity": is_equity_decision(asset_kind, asset_name),
+        "tax_slab": reduced_rate(tax_slab),
+        "expected_total": scaled_int(expected_total, 2),
+        "expected_stcg": None if expected_stcg is None else scaled_int(expected_stcg, 2),
+        "expected_ltcg": None if expected_ltcg is None else scaled_int(expected_ltcg, 2),
+        "expected_slab": None if expected_slab is None else scaled_int(expected_slab, 2),
+    }
+
+
+def make_gain_check(
+    asset_kind: str,
+    asset_name: str,
+    buy_date: str,
+    sell_date: str,
+    units: str,
+    buy_nav: str,
+    sell_nav: str,
+    tax_slab: str,
+    grandfather_nav: str | None,
+    transfer_expenses: str,
+    is_bonus: bool,
+    is_anchor: bool,
+    expected_is_grandfathered: bool,
+    expected_gross: str,
+    expected_deemed_cost: str,
+    expected_gain: str,
+    expected_tax_before_cess: str,
+    expected_cess: str,
+    expected_estimated_tax: str,
+    expected_holding_kind: str,
+    expected_tax_kind: str,
+    expected_section: str,
+    expected_tax_rate: str,
+) -> dict:
+    return {
+        "kind": "gain",
+        "is_equity": is_equity_decision(asset_kind, asset_name),
+        "buy_date": parse_date(buy_date),
+        "sell_date": parse_date(sell_date),
+        "units": scaled_int(units, 4),
+        "buy_nav": scaled_int(buy_nav, 4),
+        "sell_nav": scaled_int(sell_nav, 4),
+        "tax_slab": reduced_rate(tax_slab),
+        "grandfather_nav": None if grandfather_nav is None else scaled_int(grandfather_nav, 4),
+        "transfer_expenses": scaled_int(transfer_expenses, 2),
+        "is_bonus": bool(is_bonus),
+        "is_anchor": bool(is_anchor),
+        "expected_is_grandfathered": bool(expected_is_grandfathered),
+        "expected_gross": scaled_int(expected_gross, 2),
+        "expected_deemed_cost": scaled_int(expected_deemed_cost, 2),
+        "expected_gain": scaled_int(expected_gain, 2),
+        "expected_tax_before_cess": scaled_int(expected_tax_before_cess, 2),
+        "expected_cess": scaled_int(expected_cess, 2),
+        "expected_estimated_tax": scaled_int(expected_estimated_tax, 2),
+        "expected_holding_kind": canonical_holding_kind(expected_holding_kind),
+        "expected_tax_kind": canonical_tax_kind(expected_tax_kind),
+        "expected_section": expected_section,
+        "expected_tax_rate": reduced_rate(expected_tax_rate),
+    }
+
+
+def make_elss_check(
+    asset_name: str,
+    txs: list[dict],
+    as_of_date: str,
+    current_nav: str,
+    expected_is_elss: bool,
+    expected_total_units: str,
+    expected_locked_units: str,
+    expected_unlocked_units: str,
+    first_sell_units: str,
+    expected_first_allowed: bool,
+    expected_first_estimated_value: str,
+    second_sell_units: str,
+    expected_second_allowed: bool,
+) -> dict:
+    return {
+        "kind": "elss",
+        "asset_name": asset_name,
+        "transactions": txs,
+        "as_of_date": parse_date(as_of_date),
+        "current_nav": scaled_int(current_nav, 4),
+        "expected_is_elss": bool(expected_is_elss),
+        "expected_total_units": scaled_int(expected_total_units, 4),
+        "expected_locked_units": scaled_int(expected_locked_units, 4),
+        "expected_unlocked_units": scaled_int(expected_unlocked_units, 4),
+        "first_sell_units": scaled_int(first_sell_units, 4),
+        "expected_first_allowed": bool(expected_first_allowed),
+        "expected_first_estimated_value": scaled_int(
+            expected_first_estimated_value, 2
+        ),
+        "second_sell_units": scaled_int(second_sell_units, 4),
+        "expected_second_allowed": bool(expected_second_allowed),
+    }
+
+
+def make_classification_check(check: dict) -> dict:
+    return {
+        "kind": "classification",
+        "is_equity": bool(check["is_equity"]),
+        "buy_date": parse_date(check["buy_date"]),
+        "sell_date": parse_date(check["sell_date"]),
+        "tax_slab": reduced_rate(check["tax_slab"]),
+        "expected_holding_kind": canonical_holding_kind(
+            check["expected_holding_kind"]
+        ),
+        "expected_tax_kind": canonical_tax_kind(check["expected_tax_kind"]),
+        "expected_section": check["expected_section"],
+        "expected_tax_rate": reduced_rate(check["expected_tax_rate"]),
+        "expected_holding_days": int(check["expected_holding_days"]),
+    }
+
+
+def make_loss_set_off_check(item: dict) -> dict:
+    return {
+        "kind": "loss_set_off",
+        "realized_stcg": scaled_int(item["realized_stcg"], 2),
+        "realized_ltcg": scaled_int(item["realized_ltcg"], 2),
+        "realized_slab": scaled_int(item["realized_slab"], 2),
+        "expected_taxable_stcg": scaled_int(item["expected_taxable_stcg"], 2),
+        "expected_taxable_ltcg": scaled_int(item["expected_taxable_ltcg"], 2),
+        "expected_taxable_slab": scaled_int(item["expected_taxable_slab"], 2),
+        "check_fy_helpers": bool(item.get("check_fy_helpers", False)),
+    }
+
+
+def make_asset_kind_check(kind: str, flags: dict) -> dict:
+    return {
+        "kind": "asset_kind",
+        "asset_kind": kind,
+        "expected_equity": bool(flags["expected_equity"]),
+        "expected_alternative": bool(flags["expected_alternative"]),
+        "expected_gold": bool(flags["expected_gold"]),
+    }
+
+
+
+NON_DOMESTIC_EQUITY_KEYWORDS = [
+    "debt", "bond", "liquid", "gilt", "money market", "overnight",
+    "floating rate", "banking & psu", "banking and psu", "dynamic bond",
+    "credit risk", "conservative", "income", "duration", "treasury",
+    "multi asset", "dynamic asset", "equity savings", "gold", "silver",
+    "commodity", "fof", "fund of fund", "fund of funds", "international",
+    "overseas", "global", "greater china", "emerging markets", "fang+",
+    "hang seng", "nasdaq", "s&p 500", "us equity",
+]
+
+
+def domestic_equity_name_decision(name: str) -> bool:
+    lower = name.strip().lower()
+    return not any(keyword in lower for keyword in NON_DOMESTIC_EQUITY_KEYWORDS)
+
+
+def is_equity_decision(kind: str, name: str) -> bool:
+    if kind == "Stock":
+        return True
+    if kind == "MutualFund":
+        return domestic_equity_name_decision(name)
+    return False
+
+
+def make_asset_equity_check(kind: str, name: str, expected: bool) -> dict:
+    return {
+        "kind": "asset_equity_decision",
+        "asset_kind": kind,
+        "name": name,
+        "expected": bool(expected),
+    }
+
+
+
+def parser_keyword_hits(raw: str) -> int:
+    lower = raw.strip().lower()
+    hits = 0
+    if "reversal" in lower or "reversed" in lower:
+        hits |= 1
+    if "stamp duty" in lower or "stt" in lower:
+        hits |= 2
+    if "swp" in lower or "systematic withdrawal" in lower:
+        hits |= 4
+    if "stp in" in lower or "stp-in" in lower or "stp_in" in lower:
+        hits |= 8
+    if "stp out" in lower or "stp-out" in lower or "stp_out" in lower:
+        hits |= 16
+    if "switch in" in lower or "switch-in" in lower or "switch_in" in lower:
+        hits |= 32
+    if "switch out" in lower or "switch-out" in lower or "switch_out" in lower:
+        hits |= 64
+    if "reinvest" in lower:
+        hits |= 128
+    if "dividend" in lower or "idcw" in lower:
+        hits |= 256
+    if "bonus" in lower:
+        hits |= 512
+    if "sip" in lower or "systematic investment" in lower:
+        hits |= 1024
+    if "redemption" in lower or "redeem" in lower or "sell" in lower:
+        hits |= 2048
+    if "purchase" in lower or "buy" in lower or "nfo" in lower or "allotment" in lower:
+        hits |= 4096
+    return hits
+
+
+def make_cas_tx_decision_check(raw: str, expected: str) -> dict:
+    if expected not in CAS_TX_KIND_LEAN:
+        raise ValueError(f"Unknown expected CAS transaction type: {expected!r}")
+    return {
+        "kind": "cas_tx_decision",
+        "raw": raw,
+        "expected": expected,
+    }
+
+
+def make_profile_deletion_check(item: dict) -> dict:
+    profiles = item["profiles"]
+    expected_index = item.get("expected_deleted_index")
+    return {
+        "kind": "profile_deletion",
+        "profile_ids": [profile["id"] for profile in profiles],
+        "user_ids": [profile["user_id"] for profile in profiles],
+        "target_profile_id": item["target_profile_id"],
+        "target_user_id": item["user_id"],
+        "expected_deleted_index": expected_index,
+        "expected_remaining_for_user": list(
+            item.get("expected_remaining_for_user", [])
+        ),
+        "expected_other_present": item["expected_other_present"],
+    }
+
+
+def mock_checks(item: dict) -> list[dict]:
+    kind = item["kind"]
+    if kind == "consolidation":
+        folios = item["folios"]
+        tx1 = [normalize_cross_tx(tx) for tx in folios[0]["transactions"]]
+        tx2 = [normalize_cross_tx(tx) for tx in folios[1]["transactions"]]
+        checks = [
+            {
+                "kind": "consolidation",
+                "transactions1": tx1,
+                "transactions2": tx2,
+                "current_nav": scaled_int(item["current_nav"], 4),
+                "expected_units1": scaled_int(folios[0]["expected_units"], 4),
+                "expected_invested1": scaled_int(folios[0]["expected_invested"], 2),
+                "expected_current1": scaled_int(folios[0]["expected_current"], 2),
+                "expected_lot_count1": int(folios[0]["expected_lot_count"]),
+                "expected_units2": scaled_int(folios[1]["expected_units"], 4),
+                "expected_invested2": scaled_int(folios[1]["expected_invested"], 2),
+                "expected_current2": scaled_int(folios[1]["expected_current"], 2),
+                "expected_lot_count2": int(folios[1]["expected_lot_count"]),
+                "expected_total_units": scaled_int(
+                    item["expected_consolidated_units"], 4
+                ),
+                "expected_total_invested": scaled_int(
+                    item["expected_consolidated_invested"], 2
+                ),
+                "expected_total_current": scaled_int(
+                    item["expected_consolidated_current"], 2
+                ),
+                "expected_total_gain": scaled_int(
+                    item["expected_consolidated_gain"], 2
+                ),
+            }
+        ]
+        if "tax_metrics" in item:
+            tax = item["tax_metrics"]
+            folio_index = int(tax.get("folio_index", 0))
+            tax_txs = tx1 if folio_index == 0 else tx2
+            checks.append(
+                make_metrics_tax_check(
+                    tax_txs,
+                    tax["as_of_date"],
+                    item["current_nav"],
+                    tax["tax_slab"],
+                    tax["asset_kind"],
+                    tax["asset_name"],
+                    tax["expected_estimated_tax"],
+                    tax["expected_post_tax_value"],
+                    int(tax["expected_post_tax_return_num"]),
+                    int(tax["expected_post_tax_return_den"]),
+                )
+            )
+        if "guard" in item:
+            guard = item["guard"]
+            folio_index = int(guard.get("folio_index", 0))
+            guard_txs = tx1 if folio_index == 0 else tx2
+            checks.append(
+                make_guard_check(
+                    guard_txs,
+                    guard["as_of_date"],
+                    item["folios"][folio_index]["expected_current"],
+                    int(guard["expected_holding_days"]),
+                    guard["expected_total_invested"],
+                    guard["expected_total_redeemed"],
+                    guard["expected_decision"],
+                )
+            )
+        return checks
+    if kind in {"metrics", "metrics_realized"}:
+        txs = [normalize_cross_tx(tx) for tx in item["transactions"]]
+        checks = [
+            make_fifo_metrics_check(
+                txs,
+                item["current_nav"],
+                item["expected_latest_units"],
+                item["expected_invested"],
+                item["expected_current"],
+                item["expected_total_gain"],
+                int(item["expected_lot_count"]),
+            )
+        ]
+        if kind == "metrics_realized":
+            checks.append(
+                make_realized_tax_check(
+                    txs,
+                    item["asset_kind"],
+                    item["asset_name"],
+                    item["tax_slab"],
+                    item["expected_realized_total"],
+                )
+            )
+        if "asset_flags" in item:
+            checks.append(make_asset_kind_check(item["asset_kind"], item["asset_flags"]))
+        if "expected_is_equity" in item:
+            checks.append(
+                make_asset_equity_check(
+                    item["asset_kind"], item["asset_name"], item["expected_is_equity"]
+                )
+            )
+        return checks
+    if kind == "profile_deletion":
+        return [make_profile_deletion_check(item)]
+    if kind == "gain":
+        return [
+            make_gain_check(
+                item["asset_kind"],
+                item["asset_name"],
+                item["buy_date"],
+                item["sell_date"],
+                item["units"],
+                item["buy_nav"],
+                item["sell_nav"],
+                item["tax_slab"],
+                item["fmv_nav"],
+                item["transfer_expenses"],
+                item["is_bonus"],
+                item["is_anchor"],
+                item["expected_is_grandfathered"],
+                item["expected_gross"],
+                item["expected_deemed_cost"],
+                item["expected_gain"],
+                item["expected_tax_before_cess"],
+                item["expected_cess"],
+                item["expected_estimated_tax"],
+                item["expected_holding_kind"],
+                item["expected_tax_kind"],
+                item["expected_section"],
+                item["expected_tax_rate"],
+            )
+        ]
+    if kind == "elss":
+        txs = [normalize_cross_tx(tx) for tx in item["transactions"]]
+        return [
+            make_elss_check(
+                item["asset_name"],
+                txs,
+                item["as_of_date"],
+                item["current_nav"],
+                item["expected_is_elss"],
+                item["expected_total_units"],
+                item["expected_locked_units"],
+                item["expected_unlocked_units"],
+                item["first_sell_units"],
+                item["expected_first_allowed"],
+                item["expected_first_estimated_value"],
+                item["second_sell_units"],
+                item["expected_second_allowed"],
+            )
+        ]
+    if kind == "metrics_lifecycle":
+        initial_txs = [normalize_cross_tx(tx) for tx in item["transactions"]]
+        close = item["close_transaction"]["tx"]
+        combined_txs = [normalize_cross_tx(tx) for tx in item["transactions"] + [close]]
+        return [
+            make_latest_units_check(initial_txs, item["expected_initial_units"]),
+            make_fifo_metrics_check(
+                combined_txs,
+                item["current_nav_after_close"],
+                item["expected_latest_units"],
+                item["expected_invested"],
+                item["expected_current"],
+                item["expected_total_gain"],
+                int(item["expected_lot_count"]),
+            ),
+        ]
+    raise ValueError(f"Unsupported mock case kind: {kind!r}")
+
+
+def defensive_checks(item: dict) -> list[dict]:
+    kind = item["kind"]
+    if kind == "classification_sequence":
+        return [make_classification_check(check) for check in item["checks"]]
+    if kind == "equity_decisions":
+        return [
+            make_asset_equity_check(item["asset_kind"], check["name"], check["expected"])
+            for check in item["checks"]
+        ]
+    if kind == "gain":
+        return [
+            make_gain_check(
+                item["asset_kind"],
+                item["asset_name"],
+                item["buy_date"],
+                item["sell_date"],
+                item["units"],
+                item["buy_nav"],
+                item["sell_nav"],
+                item["tax_slab"],
+                item["fmv_nav"],
+                item["transfer_expenses"],
+                item["is_bonus"],
+                item["is_anchor"],
+                item["expected_is_grandfathered"],
+                item["expected_gross"],
+                item["expected_deemed_cost"],
+                item["expected_gain"],
+                item["expected_tax_before_cess"],
+                item["expected_cess"],
+                item["expected_estimated_tax"],
+                item["expected_holding_kind"],
+                item["expected_tax_kind"],
+                item["expected_section"],
+                item["expected_tax_rate"],
+            )
+        ]
+    if kind == "loss_set_off":
+        return [make_loss_set_off_check(item)]
+    if kind == "cas_tx_decisions":
+        checks = []
+        for check in item["checks"]:
+            if check["expected"] not in CAS_TX_KIND_LEAN:
+                raise ValueError(f"Unknown expected CAS transaction type: {check['expected']!r}")
+            checks.append(
+                {
+                    "kind": "cas_tx_hits",
+                    "hits": parser_keyword_hits(check["raw"]),
+                    "expected": check["expected"],
+                    "raw": check["raw"],
+                }
+            )
+        return checks
+    if kind == "classification_parser_insights":
+        checks = [
+            {
+                "kind": "domestic_equity_presence",
+                "keyword_present": not domestic_equity_name_decision(check["name"]),
+                "expected": bool(check["expected"]),
+                "name": check["name"],
+            }
+            for check in item["equity_checks"]
+        ]
+        for check in item["cas_tx_checks"]:
+            if check["expected"] not in CAS_TX_KIND_LEAN:
+                raise ValueError(f"Unknown expected CAS transaction type: {check['expected']!r}")
+            checks.append(
+                {
+                    "kind": "cas_tx_hits",
+                    "hits": parser_keyword_hits(check["raw"]),
+                    "expected": check["expected"],
+                    "raw": check["raw"],
+                }
+            )
+        insight = item["insight_input"]
+        expected = item["expected_insights"]
+        pct_value = Fraction(str(insight["max_single_stock_pct"]))
+        checks.append(
+            {
+                "kind": "insight",
+                "regular_plan_positive": Fraction(
+                    str(insight["regular_plan_value"])
+                )
+                > 0,
+                "savings_positive": Fraction(
+                    str(insight["potential_annual_ter_savings"])
+                )
+                > 0,
+                "max_single_stock_pct": float(pct_value),
+                "max_single_stock_pct_tenths": int(pct_value * 10),
+                "active_scheme_count": int(insight["active_scheme_count"]),
+                "expected_regular_drag": bool(expected["regular_drag"]),
+                "expected_single_stock_concentration": bool(
+                    expected["single_stock_concentration"]
+                ),
+                "expected_scheme_proliferation": bool(
+                    expected["scheme_proliferation"]
+                ),
+            }
+        )
+        return checks
+    if kind == "tax_rules_defensive":
+        checks = [
+            {
+                "kind": "elss_scheme_decision",
+                "asset_kind": check["asset_kind"],
+                "name": check["name"],
+                "expected": bool(check["expected"]),
+            }
+            for check in item["elss_scheme_checks"]
+        ]
+        checks.extend(
+            {
+                "kind": "lot_lock",
+                "purchase_date": parse_date(check["purchase_date"]),
+                "as_of_date": parse_date(check["as_of_date"]),
+                "expected": bool(check["expected_locked"]),
+            }
+            for check in item["lot_lock_checks"]
+        )
+        allocation = item["allocation"]
+        checks.append(
+            {
+                "kind": "allocation",
+                "components": [int(value) for value in allocation["components"]],
+                "expected_numerators": [
+                    int(value) for value in allocation["expected_numerators"]
+                ],
+                "expected_denominator": int(allocation["expected_denominator"]),
+                "expected_total_numerator": int(
+                    allocation["expected_total_numerator"]
+                ),
+            }
+        )
+        exit_checks = []
+        for check in item["exit_load_checks"]:
+            exit_checks.append(
+                {
+                    "category": check["category"],
+                    "buy_date": parse_date(check["buy_date"]),
+                    "sell_date": parse_date(check["sell_date"]),
+                    "value": scaled_int(check["value"], 2),
+                    "override_rate": None,
+                    "expected_load": scaled_int(check["expected_load"], 2),
+                }
+            )
+        checks.append({"kind": "exit_load_list", "checks": exit_checks})
+        return checks
+    raise ValueError(f"Unsupported defensive case kind: {kind!r}")
+
+
+def normalize_stock_name(name: str) -> str:
+    cleaned = "".join(ch.upper() if ch.isalnum() and ch.isascii() else " " for ch in name)
+    stop_words = {
+        "LIMITED",
+        "LTD",
+        "CORP",
+        "CORPORATION",
+        "INC",
+        "PVT",
+        "EQUITY",
+        "HOLDING",
+        "HOLDINGS",
+        "COMPANY",
+        "CO",
+    }
+    tokens = [token for token in cleaned.split() if token not in stop_words]
+    if tokens:
+        return " ".join(tokens)
+    return " ".join(cleaned.split())
+
+
+def parity_metrics_checks(
+    txs: list[dict], current_nav: str, expected: dict, lot_count: int
+) -> list[dict]:
+    checks = [
+        make_fifo_metrics_check(
+            txs,
+            current_nav,
+            expected["total_units"]
+            if "total_units" in expected
+            else expected["latest_units"]
+            if "latest_units" in expected
+            else expected["remaining_units"],
+            expected["invested_amount"],
+            expected["current_value"],
+            expected["total_gain"],
+            lot_count,
+        )
+    ]
+    return checks
+
+
+def parity_checks(item: dict) -> list[dict]:
+    category = item["category"]
+    inputs = item["inputs"]
+    expected = item["expected"]
+    if category == "scheme_consolidation":
+        folios = inputs["folios"]
+        tx1 = [normalize_cross_tx(tx, parity=True) for tx in folios[0]["transactions"]]
+        tx2 = [normalize_cross_tx(tx, parity=True) for tx in folios[1]["transactions"]]
+        return [
+            {
+                "kind": "consolidation",
+                "transactions1": tx1,
+                "transactions2": tx2,
+                "current_nav": scaled_int(inputs["current_nav"], 4),
+                "expected_units1": scaled_int(expected["folio_1_units"], 4),
+                "expected_invested1": scaled_int(expected["folio_1_invested"], 2),
+                "expected_current1": scaled_int(
+                    expected["folio_1_current_value"], 2
+                ),
+                "expected_lot_count1": 2,
+                "expected_units2": scaled_int(expected["folio_2_units"], 4),
+                "expected_invested2": scaled_int(expected["folio_2_invested"], 2),
+                "expected_current2": scaled_int(
+                    expected["folio_2_current_value"], 2
+                ),
+                "expected_lot_count2": 1,
+                "expected_total_units": scaled_int(
+                    expected["consolidated_total_units"], 4
+                ),
+                "expected_total_invested": scaled_int(
+                    expected["consolidated_invested_amount"], 2
+                ),
+                "expected_total_current": scaled_int(
+                    expected["consolidated_current_value"], 2
+                ),
+                "expected_total_gain": scaled_int(
+                    expected["consolidated_total_gain"], 2
+                ),
+            }
+        ]
+    if category == "zero_holding_fund":
+        txs = [normalize_cross_tx(tx, parity=True) for tx in inputs["transactions"]]
+        checks = [
+            make_fifo_metrics_check(
+                txs,
+                inputs["current_nav"],
+                expected["latest_units"],
+                expected["invested_amount"],
+                expected["current_value"],
+                expected["total_gain"],
+                0,
+            ),
+            make_realized_tax_check(
+                txs,
+                "MutualFund",
+                inputs["asset_name"],
+                inputs["tax_slab"],
+                expected["realized_gain_total"],
+                expected.get("realized_stcg"),
+                expected.get("realized_ltcg"),
+                None,
+            ),
+        ]
+        return checks
+    if category == "partial_redemption":
+        txs = [normalize_cross_tx(tx, parity=True) for tx in inputs["transactions"]]
+        return [
+            make_fifo_metrics_check(
+                txs,
+                inputs["current_nav"],
+                expected["remaining_units"],
+                expected["invested_amount"],
+                expected["current_value"],
+                expected["total_gain"],
+                1,
+            ),
+            make_realized_tax_check(
+                txs,
+                "MutualFund",
+                inputs["asset_name"],
+                "0.30",
+                expected["realized_gain_total"],
+            ),
+        ]
+    if category == "section_112a_grandfathering":
+        return [
+            make_gain_check(
+                "MutualFund",
+                inputs["asset_name"],
+                inputs["buy_date"],
+                inputs["sell_date"],
+                inputs["sell_units"],
+                inputs["buy_nav"],
+                inputs["sell_nav"],
+                inputs["tax_slab"],
+                inputs["grandfather_nav"],
+                "0",
+                False,
+                False,
+                expected["is_grandfathered"],
+                expected["gross_consideration"],
+                expected["deemed_cost_of_acquisition"],
+                expected["gain"],
+                expected["tax_before_cess"],
+                expected["cess"],
+                expected["estimated_tax"],
+                "LongTerm",
+                canonical_tax_kind(expected["tax_type"]),
+                expected["tax_section"],
+                expected["tax_rate"],
+            )
+        ]
+    if category == "elss_3yr_lockin":
+        txs = [normalize_cross_tx(tx, parity=True) for tx in inputs["transactions"]]
+        return [
+            make_elss_check(
+                inputs["asset_name"],
+                txs,
+                inputs["as_of_date"],
+                inputs["current_nav"],
+                expected["is_elss"],
+                expected["total_units"],
+                expected["locked_units"],
+                expected["unlocked_units"],
+                "500",
+                expected["sell_500_allowed"],
+                expected["sell_500_estimated_value"],
+                "700",
+                expected["sell_700_allowed"],
+            )
+        ]
+    if category == "alternative_assets_gold":
+        txs = [normalize_cross_tx(tx, parity=True) for tx in inputs["transactions"]]
+        return [
+            make_fifo_metrics_check(
+                txs,
+                inputs["current_price"],
+                expected["units"],
+                expected["invested_amount"],
+                expected["current_value"],
+                expected["total_gain"],
+                1,
+            ),
+            make_asset_kind_check(
+                "Sgb",
+                {
+                    "expected_equity": False,
+                    "expected_alternative": expected["is_alternative"],
+                    "expected_gold": expected["is_gold"],
+                },
+            ),
+        ]
+    if category == "debt_fund_slab_tax":
+        return [
+            make_gain_check(
+                "MutualFund",
+                inputs["asset_name"],
+                inputs["buy_date"],
+                inputs["sell_date"],
+                inputs["sell_units"],
+                inputs["buy_nav"],
+                inputs["sell_nav"],
+                inputs["tax_slab"],
+                None,
+                "0",
+                False,
+                False,
+                expected["is_grandfathered"],
+                expected["gross_consideration"],
+                expected["cost_of_acquisition"],
+                expected["gain"],
+                expected["tax_before_cess"],
+                expected["cess"],
+                expected["estimated_tax"],
+                canonical_holding_kind(expected["holding_type"]),
+                canonical_tax_kind(expected["tax_type"]),
+                expected["section"],
+                expected["tax_rate"],
+            )
+        ]
+    if category == "multi_year_sip_xirr":
+        txs = [normalize_cross_tx(tx, parity=True) for tx in inputs["transactions"]]
+        checks = parity_metrics_checks(txs, inputs["current_nav"], expected, 3)
+        as_of = parse_date(inputs["as_of_date"])
+        first_date = min(tx["date"] for tx in txs)
+        last_date = max(tx["date"] for tx in txs)
+        current_paise = scaled_int(expected["current_value"], 2)
+        if current_paise > 0 and as_of > last_date:
+            last_date = as_of
+        holding_days = (CalendarDate(*last_date) - CalendarDate(*first_date)).days
+        total_invested = 0
+        total_redeemed = 0
+        for tx, raw in zip(txs, inputs["transactions"]):
+            direction = cash_flow_direction(PARITY_TX_TYPE[raw["type"]])
+            if direction == "outflow":
+                total_invested += abs(tx["amount"])
+            elif direction == "inflow":
+                total_redeemed += abs(tx["amount"])
+        total_redeemed += current_paise
+        checks.append(
+            make_guard_check(
+                txs,
+                inputs["as_of_date"],
+                expected["current_value"],
+                holding_days,
+                str(Fraction(total_invested, 100)),
+                str(Fraction(total_redeemed, 100)),
+                "annualized",
+            )
+        )
+        return checks
+    if category == "fund_overlap":
+        def fund_entries(fund: dict) -> list[dict]:
+            result = []
+            for holding in fund["holdings"]:
+                result.append(
+                    {
+                        "normalized": normalize_stock_name(holding["name"]),
+                        "weight": scaled_int(holding["weight"], 4),
+                    }
+                )
+            return result
+        entries_a = fund_entries(inputs["fund_a"])
+        entries_b = fund_entries(inputs["fund_b"])
+        ordered_names = []
+        for entry in entries_a + entries_b:
+            if entry["normalized"] not in ordered_names:
+                ordered_names.append(entry["normalized"])
+        id_by_name = {name: index for index, name in enumerate(ordered_names)}
+        a_rows = [
+            {"stock_id": id_by_name[entry["normalized"]], "weight": entry["weight"]}
+            for entry in entries_a
+        ]
+        b_rows = [
+            {"stock_id": id_by_name[entry["normalized"]], "weight": entry["weight"]}
+            for entry in entries_b
+        ]
+        expected_common_names = [
+            normalize_stock_name(stock["name"]) for stock in expected["common_stocks"]
+        ]
+        common_rows = []
+        overlap = 0
+        for name in expected_common_names:
+            stock_id = id_by_name[name]
+            weight_a = sum(row["weight"] for row in a_rows if row["stock_id"] == stock_id)
+            weight_b = sum(row["weight"] for row in b_rows if row["stock_id"] == stock_id)
+            overlap += min(weight_a, weight_b)
+            common_rows.append(
+                {"stock_id": stock_id, "weight_a": weight_a, "weight_b": weight_b}
+            )
+        fixture_overlap = scaled_int(expected["overlap_percentage"], 4)
+        if overlap != fixture_overlap:
+            raise ValueError(
+                f"Parity overlap fixture mismatch: {overlap} != {fixture_overlap}"
+            )
+        return [
+            {
+                "kind": "overlap",
+                "stock_ids": list(range(len(ordered_names))),
+                "entries_a": a_rows,
+                "entries_b": b_rows,
+                "expected_overlap": overlap,
+                "expected_common": common_rows,
+            }
+        ]
+    if category == "post_tax_xirr_and_unrealized_tax":
+        txs = [normalize_cross_tx(tx, parity=True) for tx in inputs["transactions"]]
+        units = inputs["transactions"][-1]["balance"]
+        checks = [
+            make_fifo_metrics_check(
+                txs,
+                inputs["current_nav"],
+                units,
+                expected["invested_amount"],
+                expected["current_value"],
+                expected["total_gain"],
+                1,
+            )
+        ]
+        current_paise = scaled_int(expected["current_value"], 2)
+        invested_paise = scaled_int(expected["invested_amount"], 2)
+        tax_paise = scaled_int(expected["estimated_tax"], 2)
+        post_tax_paise = current_paise - tax_paise
+        post_num, post_den = exact_ratio(post_tax_paise, invested_paise)
+        checks.append(
+            make_metrics_tax_check(
+                txs,
+                inputs["as_of_date"],
+                inputs["current_nav"],
+                inputs["tax_slab"],
+                "MutualFund",
+                inputs["asset_name"],
+                expected["estimated_tax"],
+                str(Fraction(post_tax_paise, 100)),
+                post_num,
+                post_den,
+            )
+        )
+        as_of = parse_date(inputs["as_of_date"])
+        first_date = min(tx["date"] for tx in txs)
+        last_date = max(max(tx["date"] for tx in txs), as_of)
+        holding_days = (CalendarDate(*last_date) - CalendarDate(*first_date)).days
+        total_invested = 0
+        total_redeemed = 0
+        for tx, raw in zip(txs, inputs["transactions"]):
+            direction = cash_flow_direction(PARITY_TX_TYPE[raw["type"]])
+            if direction == "outflow":
+                total_invested += abs(tx["amount"])
+            elif direction == "inflow":
+                total_redeemed += abs(tx["amount"])
+        total_redeemed += current_paise
+        checks.append(
+            make_guard_check(
+                txs,
+                inputs["as_of_date"],
+                expected["current_value"],
+                holding_days,
+                str(Fraction(total_invested, 100)),
+                str(Fraction(total_redeemed, 100)),
+                "annualized",
+            )
+        )
+        return checks
+    raise ValueError(f"Unsupported parity category: {category!r}")
+
+
+def timeline_checks(item: dict) -> list[dict]:
+    today = parse_date(item["today"])
+    checks = []
+    for check in item["checks"]:
+        checks.append(
+            {
+                "kind": "checkpoint",
+                "date": parse_date(check["date"]),
+                "today": today,
+                "expected_without_transaction": bool(
+                    check["expected_checkpoint_without_transaction"]
+                ),
+                "expected_with_transaction": bool(
+                    check["expected_checkpoint_with_transaction"]
+                ),
+                "expected_is_first": bool(check["expected_is_first"]),
+                "expected_is_last": bool(check["expected_is_last"]),
+                "expected_weekday": check["expected_weekday"],
+            }
+        )
+    return checks
+
+
+def render_lean_tx_inline(txs: list[dict], indent: int) -> str:
+    return lean_tx_list(txs, indent)
+
+
+def render_cross_lean_atom(check: dict) -> str:
+    kind = check["kind"]
+    if kind == "consolidation":
+        return f"""CrossDomain.certifyConsolidationCase
+      {{ transactions1 := {lean_tx_list(check['transactions1'], 4)}
+        transactions2 := {lean_tx_list(check['transactions2'], 4)}
+        currentNav := {check['current_nav']}
+        expectedUnits1 := {check['expected_units1']}
+        expectedInvested1 := {check['expected_invested1']}
+        expectedCurrent1 := {check['expected_current1']}
+        expectedLotCount1 := {check['expected_lot_count1']}
+        expectedUnits2 := {check['expected_units2']}
+        expectedInvested2 := {check['expected_invested2']}
+        expectedCurrent2 := {check['expected_current2']}
+        expectedLotCount2 := {check['expected_lot_count2']}
+        expectedTotalUnits := {check['expected_total_units']}
+        expectedTotalInvested := {check['expected_total_invested']}
+        expectedTotalCurrent := {check['expected_total_current']}
+        expectedTotalGain := {check['expected_total_gain']} }}"""
+    if kind == "latest_units":
+        return f"""CrossDomain.certifyLatestUnitsCase
+      {{ transactions := {lean_tx_list(check['transactions'], 4)}
+        expectedLatestUnits := {check['expected_latest_units']} }}"""
+    if kind == "fifo_metrics":
+        return f"""CrossDomain.certifyFifoMetricsCase
+      {{ transactions := {lean_tx_list(check['transactions'], 4)}
+        currentNav := {check['current_nav']}
+        expectedLatestUnits := {check['expected_latest_units']}
+        expectedInvested := {check['expected_invested']}
+        expectedCurrent := {check['expected_current']}
+        expectedTotalGain := {check['expected_total_gain']}
+        expectedRatioNum := {check['expected_ratio_num']}
+        expectedRatioDen := {check['expected_ratio_den']}
+        expectedLotCount := {check['expected_lot_count']} }}"""
+    if kind == "metrics_tax":
+        return f"""CrossDomain.certifyMetricsTaxCase
+      {{ transactions := {lean_tx_list(check['transactions'], 4)}
+        asOf := {lean_date(check['as_of_date'])}
+        currentNav := {check['current_nav']}
+        taxSlab := {lean_rate(*check['tax_slab'])}
+        isEquity := {lean_bool(check['is_equity'])}
+        expectedEstimatedTax := {check['expected_estimated_tax']}
+        expectedPostTaxValue := {check['expected_post_tax_value']}
+        expectedPostTaxRatioNum := {check['expected_post_tax_ratio_num']}
+        expectedPostTaxRatioDen := {check['expected_post_tax_ratio_den']} }}"""
+    if kind == "guard":
+        directions = ", ".join(
+            LEAN_GUARD_DIRECTION[direction] for direction in check["directions"]
+        )
+        return f"""CrossDomain.certifyGuardCase
+      {{ transactions := {lean_tx_list(check['transactions'], 4)}
+        directions := [{directions}]
+        asOf := {lean_date(check['as_of_date'])}
+        currentValue := {check['current_value']}
+        expectedHoldingDays := {check['expected_holding_days']}
+        expectedTotalInvested := {check['expected_total_invested']}
+        expectedTotalRedeemed := {check['expected_total_redeemed']}
+        expectedDecision := {LEAN_XIRR_DECISION[check['expected_decision']]} }}"""
+    if kind == "realized_tax":
+        def optional_int(value: object) -> str:
+            return "none" if value is None else f"some ({value})"
+
+        return f"""CrossDomain.certifyRealizedTaxCase
+      {{ transactions := {lean_tx_list(check['transactions'], 4)}
+        isEquity := {lean_bool(check['is_equity'])}
+        taxSlab := {lean_rate(*check['tax_slab'])}
+        expectedTotal := {check['expected_total']}
+        expectedStcg := {optional_int(check['expected_stcg'])}
+        expectedLtcg := {optional_int(check['expected_ltcg'])}
+        expectedSlab := {optional_int(check['expected_slab'])} }}"""
+    if kind == "gain":
+        return f"""CrossDomain.certifyGainCase
+      {{ isEquity := {lean_bool(check['is_equity'])}
+        buyDate := {lean_date(check['buy_date'])}
+        sellDate := {lean_date(check['sell_date'])}
+        units := {check['units']}
+        buyNav := {check['buy_nav']}
+        sellNav := {check['sell_nav']}
+        taxSlab := {lean_rate(*check['tax_slab'])}
+        grandfatherNav := {lean_optional_nav(check['grandfather_nav'])}
+        transferExpenses := {check['transfer_expenses']}
+        isBonus := {lean_bool(check['is_bonus'])}
+        isAnchor := {lean_bool(check['is_anchor'])}
+        expectedIsGrandfathered := {lean_bool(check['expected_is_grandfathered'])}
+        expectedGross := {check['expected_gross']}
+        expectedDeemedCost := {check['expected_deemed_cost']}
+        expectedGain := {check['expected_gain']}
+        expectedTaxBeforeCess := {check['expected_tax_before_cess']}
+        expectedCess := {check['expected_cess']}
+        expectedEstimatedTax := {check['expected_estimated_tax']}
+        expectedHoldingKind := HoldingKind.{check['expected_holding_kind']}
+        expectedTaxKind := {lean_tax_kind(check['expected_tax_kind'])}
+        expectedSection := {lean_section_kind(check['expected_section'])}
+        expectedTaxRate := {lean_rate(*check['expected_tax_rate'])} }}"""
+    if kind == "elss":
+        return f"""CrossDomain.certifyElssCase
+      {{ assetName := {lean_bytes(check['asset_name'])}
+        transactions := {lean_tx_list(check['transactions'], 4)}
+        asOf := {lean_date(check['as_of_date'])}
+        currentNav := {check['current_nav']}
+        expectedIsElss := {lean_bool(check['expected_is_elss'])}
+        expectedTotalUnits := {check['expected_total_units']}
+        expectedLockedUnits := {check['expected_locked_units']}
+        expectedUnlockedUnits := {check['expected_unlocked_units']}
+        firstSellUnits := {check['first_sell_units']}
+        expectedFirstAllowed := {lean_bool(check['expected_first_allowed'])}
+        expectedFirstEstimatedValue := {check['expected_first_estimated_value']}
+        secondSellUnits := {check['second_sell_units']}
+        expectedSecondAllowed := {lean_bool(check['expected_second_allowed'])} }}"""
+    if kind == "asset_kind":
+        return (
+            "CrossDomain.certifyAssetKindCase "
+            f"{lean_asset_kind(check['asset_kind'])} "
+            f"{lean_bool(check['expected_equity'])} "
+            f"{lean_bool(check['expected_alternative'])} "
+            f"{lean_bool(check['expected_gold'])}"
+        )
+    if kind == "asset_equity_decision":
+        return (
+            "CrossDomain.certifyAssetEquityDecision "
+            f"{lean_asset_kind(check['asset_kind'])} "
+            f"{lean_bytes(check['name'])} {lean_bool(check['expected'])}"
+        )
+    if kind == "elss_scheme_decision":
+        return (
+            "CrossDomain.certifyElssSchemeDecision "
+            f"{lean_asset_kind(check['asset_kind'])} "
+            f"{lean_bytes(check['name'])} {lean_bool(check['expected'])}"
+        )
+    if kind == "cas_tx_decision":
+        return (
+            f"CrossDomain.certifyCasTxTypeDecision ({lean_bytes(check['raw'])}) "
+            f"{CAS_TX_KIND_LEAN[check['expected']]}"
+        )
+    if kind == "cas_tx_hits":
+        return (
+            f"CrossDomain.certifyCasTxHitsDecision {check['hits']} "
+            f"{CAS_TX_KIND_LEAN[check['expected']]}"
+        )
+    if kind == "domestic_equity_presence":
+        return (
+            "CrossDomain.certifyDomesticEquityPresenceDecision "
+            f"{lean_bool(check['keyword_present'])} {lean_bool(check['expected'])}"
+        )
+    if kind == "insight":
+        return f"""CrossDomain.certifyInsightCase
+      {{ regularPlanPositive := {lean_bool(check['regular_plan_positive'])}
+        savingsPositive := {lean_bool(check['savings_positive'])}
+        maxSingleStockPctTenths := {check['max_single_stock_pct_tenths']}
+        activeSchemeCount := {check['active_scheme_count']}
+        expectedRegularDrag := {lean_bool(check['expected_regular_drag'])}
+        expectedSingleStockConcentration := {lean_bool(check['expected_single_stock_concentration'])}
+        expectedSchemeProliferation := {lean_bool(check['expected_scheme_proliferation'])} }}"""
+    if kind == "profile_deletion":
+        def bytes_list(values: list[str]) -> str:
+            return "[" + ", ".join(lean_bytes(value) for value in values) + "]"
+
+        expected_index = check["expected_deleted_index"]
+        index_expr = "none" if expected_index is None else f"some {int(expected_index)}"
+        return f"""CrossDomain.certifyProfileDeletionCase
+      {{ profileIds := {bytes_list(check['profile_ids'])}
+        userIds := {bytes_list(check['user_ids'])}
+        targetProfileId := {lean_bytes(check['target_profile_id'])}
+        targetUserId := {lean_bytes(check['target_user_id'])}
+        expectedDeletedIndex := {index_expr}
+        expectedRemainingForUser := {bytes_list(check['expected_remaining_for_user'])}
+        expectedOtherPresentId := {lean_bytes(check['expected_other_present'])} }}"""
+    if kind == "classification":
+        return f"""certifyClassificationCase
+      {{ isEquity := {lean_bool(check['is_equity'])}
+        buyDate := {lean_date(check['buy_date'])}
+        sellDate := {lean_date(check['sell_date'])}
+        taxSlab := {lean_rate(*check['tax_slab'])}
+        expectedHoldingKind := HoldingKind.{check['expected_holding_kind']}
+        expectedTaxKind := {lean_tax_kind(check['expected_tax_kind'])}
+        expectedSectionKind := {lean_section_kind(check['expected_section'])}
+        expectedTaxRate := {lean_rate(*check['expected_tax_rate'])}
+        expectedHoldingDays := {check['expected_holding_days']} }}"""
+    if kind == "loss_set_off":
+        return f"""certifyLossSetOffCase
+      {{ realizedStcg := {check['realized_stcg']}
+        realizedLtcg := {check['realized_ltcg']}
+        realizedSlab := {check['realized_slab']}
+        expectedTaxableStcg := {check['expected_taxable_stcg']}
+        expectedTaxableLtcg := {check['expected_taxable_ltcg']}
+        expectedTaxableSlab := {check['expected_taxable_slab']}
+        checkFyHelpers := {lean_bool(check['check_fy_helpers'])} }}"""
+    if kind == "overlap":
+        entries_a = "[" + ", ".join(
+            f"{{ stockId := {row['stock_id']}, weight := {row['weight']} }}"
+            for row in check["entries_a"]
+        ) + "]"
+        entries_b = "[" + ", ".join(
+            f"{{ stockId := {row['stock_id']}, weight := {row['weight']} }}"
+            for row in check["entries_b"]
+        ) + "]"
+        common = "[" + ", ".join(
+            f"{{ stockId := {row['stock_id']}, weightA := {row['weight_a']}, weightB := {row['weight_b']} }}"
+            for row in check["expected_common"]
+        ) + "]"
+        stock_ids = "[" + ", ".join(str(value) for value in check["stock_ids"]) + "]"
+        return f"""certifyXrayCase
+      (XrayCase.overlap
+        {{ stockIds := {stock_ids}
+          entriesA := {entries_a}
+          entriesB := {entries_b}
+          expectedOverlap := {check['expected_overlap']}
+          expectedCommon := {common} }})"""
+    if kind == "allocation":
+        components = "[" + ", ".join(str(v) for v in check["components"]) + "]"
+        expected_numerators = (
+            "["
+            + ", ".join(str(v) for v in check["expected_numerators"])
+            + "]"
+        )
+        return f"""certifyXrayCase
+      (XrayCase.allocation
+        {{ components := {components}
+          expectedNumerators := {expected_numerators}
+          expectedDenominator := {check['expected_denominator']} }})"""
+    if kind == "exit_load_list":
+        rows = []
+        for entry in check["checks"]:
+            fields = [
+                ("category", lean_exit_category(entry["category"])),
+                ("buyDate", lean_date(entry["buy_date"])),
+                ("sellDate", lean_date(entry["sell_date"])),
+                ("value", str(entry["value"])),
+                ("overrideRate", lean_optional_rate(entry["override_rate"])),
+                ("expectedLoad", str(entry["expected_load"])),
+            ]
+            rendered = ", ".join(f"{name} := {value}" for name, value in fields)
+            rows.append(f"          {{ {rendered} }}")
+        body = ",\n".join(rows)
+        return f"""certifyRulesCase
+      (RulesCase.exitLoad [
+{body}
+      ])"""
+    if kind == "lot_lock":
+        return (
+            "CrossDomain.certifyLotLockDecision "
+            f"{lean_date(check['purchase_date'])} "
+            f"{lean_date(check['as_of_date'])} "
+            f"{lean_bool(check['expected'])}"
+        )
+    raise ValueError(f"Unsupported cross-domain check kind: {kind!r}")
+
+
+def render_cross_rust_check(
+    check: dict, statements: list[str], counter: list[int]
+) -> None:
+    kind = check["kind"]
+
+    def next_tx_var(txs: list[dict]) -> str:
+        name = f"tx_{counter[0]}"
+        counter[0] += 1
+        statements.extend(rust_tx_array(name, txs))
+        return name
+
+    if kind == "consolidation":
+        tx1 = next_tx_var(check["transactions1"])
+        tx2 = next_tx_var(check["transactions2"])
+        statements.append(
+            f"""    portfolio_formal::scenarios::cross_domain::check_consolidation_case(
+        &{tx1},
+        &{tx2},
+        {check['current_nav']},
+        {check['expected_units1']},
+        {check['expected_invested1']},
+        {check['expected_current1']},
+        {check['expected_lot_count1']},
+        {check['expected_units2']},
+        {check['expected_invested2']},
+        {check['expected_current2']},
+        {check['expected_lot_count2']},
+        {check['expected_total_units']},
+        {check['expected_total_invested']},
+        {check['expected_total_current']},
+        {check['expected_total_gain']},
+    );"""
+        )
+    elif kind == "latest_units":
+        tx = next_tx_var(check["transactions"])
+        statements.append(
+            f"""    portfolio_formal::scenarios::cross_domain::check_latest_units_case(
+        &{tx},
+        {check['expected_latest_units']},
+    );"""
+        )
+    elif kind == "fifo_metrics":
+        tx = next_tx_var(check["transactions"])
+        statements.append(
+            f"""    portfolio_formal::scenarios::cross_domain::check_fifo_metrics_case(
+        &{tx},
+        {check['current_nav']},
+        {check['expected_latest_units']},
+        {check['expected_invested']},
+        {check['expected_current']},
+        {check['expected_total_gain']},
+        {check['expected_ratio_num']},
+        {check['expected_ratio_den']},
+        {check['expected_lot_count']},
+    );"""
+        )
+    elif kind == "metrics_tax":
+        tx = next_tx_var(check["transactions"])
+        statements.append(
+            f"""    portfolio_formal::scenarios::cross_domain::check_metrics_tax_case(
+        &{tx},
+        {rust_date_inline(check['as_of_date'])},
+        {check['current_nav']},
+        {rust_rate_inline(check['tax_slab'])},
+        {rust_bool(check['is_equity'])},
+        {check['expected_estimated_tax']},
+        {check['expected_post_tax_value']},
+        {check['expected_post_tax_ratio_num']},
+        {check['expected_post_tax_ratio_den']},
+    );"""
+        )
+    elif kind == "guard":
+        tx = next_tx_var(check["transactions"])
+        directions = ",\n".join(
+            f"        {RUST_GUARD_DIRECTION[direction]}"
+            for direction in check["directions"]
+        )
+        statements.append(f"    let directions_{counter[0]} = [")
+        statements.append(directions)
+        statements.append("    ];")
+        dir_name = f"directions_{counter[0]}"
+        counter[0] += 1
+        statements.append(
+            f"""    portfolio_formal::scenarios::cross_domain::check_guard_case(
+        &{tx},
+        &{dir_name},
+        {rust_date_inline(check['as_of_date'])},
+        {check['current_value']},
+        {check['expected_holding_days']},
+        {check['expected_total_invested']},
+        {check['expected_total_redeemed']},
+        {RUST_XIRR_DECISION[check['expected_decision']]},
+    );"""
+        )
+    elif kind == "realized_tax":
+        tx = next_tx_var(check["transactions"])
+
+        def optional(value: object) -> str:
+            return "None" if value is None else f"Some({value})"
+
+        statements.append(
+            f"""    portfolio_formal::scenarios::cross_domain::check_realized_tax_case(
+        &{tx},
+        {rust_bool(check['is_equity'])},
+        {rust_rate_inline(check['tax_slab'])},
+        {check['expected_total']},
+        {optional(check['expected_stcg'])},
+        {optional(check['expected_ltcg'])},
+        {optional(check['expected_slab'])},
+    );"""
+        )
+    elif kind == "gain":
+        statements.append(
+            f"""    portfolio_formal::scenarios::cross_domain::check_gain_case(
+        {rust_bool(check['is_equity'])},
+        {rust_date_inline(check['buy_date'])},
+        {rust_date_inline(check['sell_date'])},
+        {check['units']},
+        {check['buy_nav']},
+        {check['sell_nav']},
+        {rust_rate_inline(check['tax_slab'])},
+        {rust_optional_int(check['grandfather_nav'])},
+        {check['transfer_expenses']},
+        {rust_bool(check['is_bonus'])},
+        {rust_bool(check['is_anchor'])},
+        {rust_bool(check['expected_is_grandfathered'])},
+        {check['expected_gross']},
+        {check['expected_deemed_cost']},
+        {check['expected_gain']},
+        {check['expected_tax_before_cess']},
+        {check['expected_cess']},
+        {check['expected_estimated_tax']},
+        {rust_holding_kind(check['expected_holding_kind'])},
+        {rust_tax_kind(check['expected_tax_kind'])},
+        {rust_section_kind(check['expected_section'])},
+        {rust_rate_inline(check['expected_tax_rate'])},
+    );"""
+        )
+    elif kind == "elss":
+        tx = next_tx_var(check["transactions"])
+        statements.append(
+            f"""    portfolio_formal::scenarios::cross_domain::check_elss_case(
+        {rust_bytes(check['asset_name'])},
+        &{tx},
+        {rust_date_inline(check['as_of_date'])},
+        {check['current_nav']},
+        {rust_bool(check['expected_is_elss'])},
+        {check['expected_total_units']},
+        {check['expected_locked_units']},
+        {check['expected_unlocked_units']},
+        {check['first_sell_units']},
+        {rust_bool(check['expected_first_allowed'])},
+        {check['expected_first_estimated_value']},
+        {check['second_sell_units']},
+        {rust_bool(check['expected_second_allowed'])},
+    );"""
+        )
+    elif kind == "asset_kind":
+        statements.append(
+            f"""    portfolio_formal::scenarios::cross_domain::check_asset_kind_case(
+        {rust_asset_kind(check['asset_kind'])},
+        {rust_bool(check['expected_equity'])},
+        {rust_bool(check['expected_alternative'])},
+        {rust_bool(check['expected_gold'])},
+    );"""
+        )
+    elif kind == "asset_equity_decision":
+        statements.append(
+            f"""    portfolio_formal::scenarios::cross_domain::check_asset_equity_decision(
+        {rust_asset_kind(check['asset_kind'])},
+        {rust_bytes(check['name'])},
+        {rust_bool(check['expected'])},
+    );"""
+        )
+    elif kind == "elss_scheme_decision":
+        statements.append(
+            f"""    portfolio_formal::scenarios::cross_domain::check_elss_scheme_decision(
+        {rust_asset_kind(check['asset_kind'])},
+        {rust_bytes(check['name'])},
+        {rust_bool(check['expected'])},
+    );"""
+        )
+    elif kind == "cas_tx_decision":
+        statements.append(
+            f"""    portfolio_formal::scenarios::cross_domain::check_cas_tx_type_decision(
+        {rust_bytes(check['raw'])},
+        {CAS_TX_KIND_RUST[check['expected']]},
+    );"""
+        )
+    elif kind == "cas_tx_hits":
+        statements.append(
+            f"""    portfolio_formal::scenarios::cross_domain::check_cas_tx_hits_decision(
+        {check['hits']},
+        {CAS_TX_KIND_RUST[check['expected']]},
+    );"""
+        )
+    elif kind == "domestic_equity_presence":
+        statements.append(
+            f"""    portfolio_formal::scenarios::cross_domain::check_domestic_equity_presence_decision(
+        {rust_bool(check['keyword_present'])},
+        {rust_bool(check['expected'])},
+    );"""
+        )
+    elif kind == "insight":
+        statements.append(
+            f"""    portfolio_formal::scenarios::cross_domain::check_insight_case(
+        {float(check['max_single_stock_pct'])!r},
+        {check['active_scheme_count']},
+        {rust_bool(check['expected_regular_drag'])},
+        {rust_bool(check['expected_single_stock_concentration'])},
+        {rust_bool(check['expected_scheme_proliferation'])},
+        {rust_bool(check['regular_plan_positive'])},
+        {rust_bool(check['savings_positive'])},
+    );"""
+        )
+    elif kind == "profile_deletion":
+        def rust_str_list(values: list[str]) -> str:
+            return "[" + ", ".join(
+                f'"{escape_rust_string(value)}"' for value in values
+            ) + "]"
+
+        expected_index = check["expected_deleted_index"]
+        index_expr = "None" if expected_index is None else f"Some({int(expected_index)})"
+        statements.append(
+            f"""    portfolio_formal::scenarios::cross_domain::check_profile_deletion_case(
+        &{rust_str_list(check['profile_ids'])},
+        &{rust_str_list(check['user_ids'])},
+        "{escape_rust_string(check['target_profile_id'])}",
+        "{escape_rust_string(check['target_user_id'])}",
+        {index_expr},
+        &{rust_str_list(check['expected_remaining_for_user'])},
+        "{escape_rust_string(check['expected_other_present'])}",
+    );"""
+        )
+    elif kind == "classification":
+        statements.append(
+            f"""    portfolio_formal::scenarios::tax::check_classification_case(
+        {rust_bool(check['is_equity'])},
+        {rust_date_inline(check['buy_date'])},
+        {rust_date_inline(check['sell_date'])},
+        {rust_rate_inline(check['tax_slab'])},
+        {rust_holding_kind(check['expected_holding_kind'])},
+        {rust_tax_kind(check['expected_tax_kind'])},
+        {rust_section_kind(check['expected_section'])},
+        {rust_rate_inline(check['expected_tax_rate'])},
+        {check['expected_holding_days']},
+    );"""
+        )
+    elif kind == "loss_set_off":
+        statements.append(
+            f"""    portfolio_formal::scenarios::tax_rules::check_loss_set_off_case(
+        {check['realized_stcg']},
+        {check['realized_ltcg']},
+        {check['realized_slab']},
+        {check['expected_taxable_stcg']},
+        {check['expected_taxable_ltcg']},
+        {check['expected_taxable_slab']},
+        {rust_bool(check['check_fy_helpers'])},
+    );"""
+        )
+    elif kind == "overlap":
+        entries_a = ",\n".join(
+            f"        portfolio_formal::scenarios::xray::WeightInput {{ stock_id: {row['stock_id']}, weight: {row['weight']} }}"
+            for row in check["entries_a"]
+        )
+        entries_b = ",\n".join(
+            f"        portfolio_formal::scenarios::xray::WeightInput {{ stock_id: {row['stock_id']}, weight: {row['weight']} }}"
+            for row in check["entries_b"]
+        )
+        common = ",\n".join(
+            f"        portfolio_formal::scenarios::xray::CommonInput {{ stock_id: {row['stock_id']}, weight_a: {row['weight_a']}, weight_b: {row['weight_b']} }}"
+            for row in check["expected_common"]
+        )
+        statements.extend(
+            [
+                "    let entries_a = [",
+                entries_a,
+                "    ];",
+                "    let entries_b = [",
+                entries_b,
+                "    ];",
+                "    let expected_common = [",
+                common,
+                "    ];",
+                f"""    portfolio_formal::scenarios::xray::check_overlap_case(
+        &entries_a,
+        &entries_b,
+        {check['expected_overlap']},
+        &expected_common,
+    );""",
+            ]
+        )
+    elif kind == "allocation":
+        components = "[" + ", ".join(str(v) for v in check["components"]) + "]"
+        expected_numerators = (
+            "["
+            + ", ".join(str(v) for v in check["expected_numerators"])
+            + "]"
+        )
+        statements.append(
+            f"""    portfolio_formal::scenarios::cross_domain::check_allocation_case(
+        {components},
+        {expected_numerators},
+        {check['expected_denominator']},
+        {check['expected_total_numerator']},
+    );"""
+        )
+    elif kind == "exit_load_list":
+        for entry in check["checks"]:
+            statements.append(
+                f"""    portfolio_formal::scenarios::tax_rules::check_rules_case(
+        RulesFormalCase::ExitLoad(ExitLoadCheck {{
+            category: {rust_exit_category(entry['category'])},
+            buy_date: {rust_date_inline(entry['buy_date'])},
+            sell_date: {rust_date_inline(entry['sell_date'])},
+            value: {entry['value']},
+            override_rate: {rust_optional_rate_inline(entry['override_rate'])},
+            expected_load: {entry['expected_load']},
+        }}),
+    );"""
+            )
+    elif kind == "lot_lock":
+        statements.append(
+            f"""    portfolio_formal::scenarios::cross_domain::check_lot_lock_decision(
+        {rust_date_inline(check['purchase_date'])},
+        {rust_date_inline(check['as_of_date'])},
+        {rust_bool(check['expected'])},
+    );"""
+        )
+    else:
+        raise ValueError(f"Unsupported cross-domain check kind: {kind!r}")
+
+
+def render_cross_domain_case(symbol: str, checks: list[dict]) -> tuple[str, str]:
+    atoms = [render_cross_lean_atom(check) for check in checks]
+    joined_atoms = " &&\n    ".join(atoms)
+    lean = f"""theorem scenario_{symbol} :
+    {joined_atoms} = true := by decide
+"""
+    statements: list[str] = []
+    counter = [0]
+    for check in checks:
+        render_cross_rust_check(check, statements, counter)
+    body = "\n".join(statements)
+    decision_kinds = {
+        "asset_equity_decision",
+        "cas_tx_decision",
+        "elss_scheme_decision",
+        "elss",
+        "profile_deletion",
+    }
+    unwind = 64 if any(check["kind"] in decision_kinds for check in checks) else 12
+    rust = f"""#[rustfmt::skip]
+#[kani::proof]
+#[kani::unwind({unwind})]
+fn scenario_{symbol}() {{
+{body}
+}}
+"""
+    return lean, rust
+
+
+def render_timeline_case(symbol: str, checks: list[dict]) -> tuple[str, str]:
+    atoms = []
+    for check in checks:
+        weekday = LEAN_TIMELINE_WEEKDAY[check["expected_weekday"]]
+        atoms.append(
+            f"""Timeline.certifyCheckpointCase
+      {{ date := {lean_date(check['date'])}
+        today := {lean_date(check['today'])}
+        expectedWithoutTransaction := {lean_bool(check['expected_without_transaction'])}
+        expectedWithTransaction := {lean_bool(check['expected_with_transaction'])}
+        expectedIsFirst := {lean_bool(check['expected_is_first'])}
+        expectedIsLast := {lean_bool(check['expected_is_last'])}
+        expectedWeekday := {weekday} }}"""
+        )
+    joined = " &&\n    ".join(atoms)
+    lean = f"""theorem scenario_{symbol} :
+    {joined} = true := by decide
+"""
+    calls = []
+    for check in checks:
+        calls.append(
+            f"""    portfolio_formal::scenarios::timeline::check_checkpoint_case(
+        {rust_date_inline(check['date'])},
+        {rust_date_inline(check['today'])},
+        {rust_bool(check['expected_without_transaction'])},
+        {rust_bool(check['expected_with_transaction'])},
+        {rust_bool(check['expected_is_first'])},
+        {rust_bool(check['expected_is_last'])},
+    );"""
+        )
+    rust = f"""#[rustfmt::skip]
+#[kani::proof]
+#[kani::unwind(8)]
+fn scenario_{symbol}() {{
+{chr(10).join(calls)}
+}}
+"""
+    return lean, rust
+
+
+def cross_domain_checks_for(scenario: dict, item: dict) -> list[dict]:
+    domain = scenario.get("domain")
+    if domain == "mock.cross_domain":
+        return mock_checks(item)
+    if domain == "parity.cross_domain":
+        return parity_checks(item)
+    if domain == "defensive.cross_domain":
+        return defensive_checks(item)
+    if domain == "timeline.policy":
+        return timeline_checks(item)
+    raise ValueError(f"Unsupported cross-domain domain: {domain!r}")
+
 def render_outputs(manifest: dict) -> dict[Path, str]:
     lean_sections: list[str] = []
     rust_sections: list[str] = []
@@ -2303,6 +4214,19 @@ def render_outputs(manifest: dict) -> dict[Path, str]:
             case = security_case(item, equities)
             lean_sections.append(render_security_lean(symbol, case))
             rust_sections.append(render_security_rust(symbol, case))
+        elif domain in {
+            "mock.cross_domain",
+            "parity.cross_domain",
+            "defensive.cross_domain",
+            "timeline.policy",
+        }:
+            checks = cross_domain_checks_for(scenario, item)
+            if domain == "timeline.policy":
+                lean_text, rust_text = render_timeline_case(symbol, checks)
+            else:
+                lean_text, rust_text = render_cross_domain_case(symbol, checks)
+            lean_sections.append(lean_text)
+            rust_sections.append(rust_text)
         else:
             raise ValueError(f"Unsupported domain {domain!r} for scenario {scenario.get('id')!r}")
 
@@ -2318,6 +4242,8 @@ import PortfolioSpec.Tax.Rules
 import PortfolioSpec.Fifo
 import PortfolioSpec.Performance
 import PortfolioSpec.Xray
+import PortfolioSpec.Timeline
+import PortfolioSpec.CrossDomain
 import PortfolioSpec.Generated.SecurityCatalog
 
 namespace PortfolioSpec.Generated.Scenarios
@@ -2329,6 +4255,8 @@ open PortfolioSpec.Dates
 open PortfolioSpec.Fifo
 open PortfolioSpec.Performance
 open PortfolioSpec.Xray
+open PortfolioSpec.Timeline
+open PortfolioSpec.CrossDomain
 open PortfolioSpec.Generated.SecurityCatalog
 open PortfolioSpec.Tax.Classification
 open PortfolioSpec.Tax.Grandfathering
@@ -2349,7 +4277,9 @@ open PortfolioSpec.Tax.Rules
 
 use portfolio_exact::arithmetic::Rate;
 use portfolio_exact::date::{AdvanceTaxQuarter, CivilDate};
+use portfolio_exact::decision::{AssetKind, CasTxType};
 use portfolio_exact::fifo::{KernelTransaction, KernelTxKind};
+use portfolio_exact::performance::{CashFlowDirection, XirrGuardDecision};
 use portfolio_exact::tax::itr::{ItrInvariantErrorKind, ItrInvariantInput};
 use portfolio_exact::tax::rules::ExitLoadCategory;
 use portfolio_exact::tax::{HoldingKind, TaxKind, TaxSectionKind};

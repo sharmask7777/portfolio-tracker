@@ -10,6 +10,7 @@ workspace = true
 [dependencies]
 portfolio-core = { path = "../portfolio-core" }
 portfolio-db = { path = "../portfolio-db" }
+portfolio-exact = { path = "../portfolio-exact" }
 
 tokio = { workspace = true }
 sqlx = { workspace = true }

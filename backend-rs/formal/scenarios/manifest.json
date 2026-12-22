@@ -64,6 +64,39 @@
       "kind": "rust_tests",
       "path": "backend-rs/crates/portfolio-core/tests/xirr_safeguards_test.rs",
       "prefix": "xirr"
+    },
+    {
+      "kind": "rust_tests",
+      "path": "backend-rs/crates/portfolio-core/tests/mock_portfolios.rs",
+      "prefix": "mock"
+    },
+    {
+      "kind": "fixture",
+      "path": "tests/fixtures/synthetic/portfolio_scenarios.json",
+      "collection": "scenarios",
+      "prefix": "parity"
+    },
+    {
+      "kind": "rust_tests",
+      "path": "backend-rs/crates/portfolio-worker/src/jobs/timeline_policy.rs",
+      "prefix": "timeline",
+      "include": [
+        "test_checkpoint_policy_rules"
+      ]
+    },
+    {
+      "kind": "rust_tests",
+      "path": "backend-rs/crates/portfolio-core/tests/auditor_defensive_test.rs",
+      "prefix": "defensive",
+      "include": [
+        "test_leap_year_holding_period_statutory_anniversary",
+        "test_gold_silver_and_international_funds_are_not_equity",
+        "test_grandfathering_not_applied_to_short_term_redemptions",
+        "test_section_50aa_debt_loss_set_off_with_stcg",
+        "test_normalize_cas_tx_type_ordering",
+        "test_classification_and_parser_and_insights_coverage",
+        "test_tax_rules_exit_load_and_simulation_defensive_coverage"
+      ]
     }
   ],
   "scenarios": [
@@ -1065,6 +1098,414 @@
         }
       },
       "projection": "exact basis-point distribution conservation for active scheme and sector projections; f64 TER expense projections remain in existing auditor_defensive_test"
+    },
+    {
+      "id": "mock.portfolio_1_scheme_consolidation",
+      "domain": "mock.cross_domain",
+      "obligation": "guardrail",
+      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/mock_portfolios.rs",
+        "id": "portfolio_1_scheme_consolidation",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/mock_portfolios.json",
+          "collection": "mock_cases",
+          "id": "portfolio_1_scheme_consolidation"
+        }
+      },
+      "projection": "exact FIFO units, two-folio consolidation valuation, folio-1 unrealized tax/post-tax value, and XIRR guard branch; XIRR solver rates, real XIRR deflation, and drag identity remain in mock_portfolios.rs"
+    },
+    {
+      "id": "mock.portfolio_2_fully_redeemed_zero_holdings",
+      "domain": "mock.cross_domain",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/mock_portfolios.rs",
+        "id": "portfolio_2_fully_redeemed_zero_holdings",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/mock_portfolios.json",
+          "collection": "mock_cases",
+          "id": "portfolio_2_fully_redeemed_zero_holdings"
+        }
+      },
+      "projection": "exact FIFO latest units (zero active lots) and zero valuation projection, plus realized capital-gain total; unrealized total is zero with no active lots"
+    },
+    {
+      "id": "mock.portfolio_3_partial_redemption_retained",
+      "domain": "mock.cross_domain",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/mock_portfolios.rs",
+        "id": "portfolio_3_partial_redemption_retained",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/mock_portfolios.json",
+          "collection": "mock_cases",
+          "id": "portfolio_3_partial_redemption_retained"
+        }
+      },
+      "projection": "exact FIFO remaining-units, proportional invested cost, valuation, gain, absolute-return ratio projection, and realized gain total"
+    },
+    {
+      "id": "mock.portfolio_4_direct_equity_and_mf_intersection",
+      "domain": "mock.cross_domain",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/mock_portfolios.rs",
+        "id": "portfolio_4_direct_equity_and_mf_intersection",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/mock_portfolios.json",
+          "collection": "mock_cases",
+          "id": "portfolio_4_direct_equity_and_mf_intersection"
+        }
+      },
+      "projection": "exact FIFO units/valuation/gain/absolute-return projection and AssetType::Stock equity flag projection"
+    },
+    {
+      "id": "mock.portfolio_5_pure_debt_and_liquid_funds",
+      "domain": "mock.cross_domain",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/mock_portfolios.rs",
+        "id": "portfolio_5_pure_debt_and_liquid_funds",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/mock_portfolios.json",
+          "collection": "mock_cases",
+          "id": "portfolio_5_pure_debt_and_liquid_funds"
+        }
+      },
+      "projection": "exact FIFO units/valuation/gain/absolute-return projection and domestic-equity non-equity decision projection; string keyword classification remains in mock_portfolios.rs"
+    },
+    {
+      "id": "mock.portfolio_6_alternative_assets_gold",
+      "domain": "mock.cross_domain",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/mock_portfolios.rs",
+        "id": "portfolio_6_alternative_assets_gold",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/mock_portfolios.json",
+          "collection": "mock_cases",
+          "id": "portfolio_6_alternative_assets_gold"
+        }
+      },
+      "projection": "exact FIFO units/valuation/gain/absolute-return projection and SGB alternative/gold asset-kind flags"
+    },
+    {
+      "id": "mock.portfolio_7_multi_member_cascading_deletion",
+      "domain": "mock.cross_domain",
+      "obligation": "invariant",
+      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/mock_portfolios.rs",
+        "id": "portfolio_7_multi_member_cascading_deletion",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/mock_portfolios.json",
+          "collection": "mock_cases",
+          "id": "portfolio_7_multi_member_cascading_deletion"
+        }
+      },
+      "projection": "tenant-isolated profile ownership predicate and post-delete remaining-profile projection over the fixture profile table; registry/vector lifecycle remains in mock_portfolios.rs"
+    },
+    {
+      "id": "mock.portfolio_8_grandfathering_section_112a",
+      "domain": "mock.cross_domain",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/mock_portfolios.rs",
+        "id": "portfolio_8_grandfathering_section_112a",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/mock_portfolios.json",
+          "collection": "mock_cases",
+          "id": "portfolio_8_grandfathering_section_112a"
+        }
+      },
+      "projection": "exact Section 55(2)(ac) deemed cost, gain, statutory classification, and tax/cess projection"
+    },
+    {
+      "id": "mock.portfolio_9_elss_3yr_lockin",
+      "domain": "mock.cross_domain",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/mock_portfolios.rs",
+        "id": "portfolio_9_elss_3yr_lockin",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/mock_portfolios.json",
+          "collection": "mock_cases",
+          "id": "portfolio_9_elss_3yr_lockin"
+        }
+      },
+      "projection": "ELSS name decision, FIFO latest units, locked/unlocked unit projection, redemption allowance, and estimated redemption value; per-lot gain records and error enum details remain in mock_portfolios.rs"
+    },
+    {
+      "id": "mock.portfolio_10_folio_lifecycle_manual_close",
+      "domain": "mock.cross_domain",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/mock_portfolios.rs",
+        "id": "portfolio_10_folio_lifecycle_manual_close",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/mock_portfolios.json",
+          "collection": "mock_cases",
+          "id": "portfolio_10_folio_lifecycle_manual_close"
+        }
+      },
+      "projection": "exact initial/closed latest units and post-close zero valuation projection; MANUAL_CLOSE external_id metadata remains in mock_portfolios.rs"
+    },
+    {
+      "id": "parity.scenario_01_scheme_consolidation",
+      "domain": "parity.cross_domain",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "fixture",
+        "path": "tests/fixtures/synthetic/portfolio_scenarios.json",
+        "collection": "scenarios",
+        "id": "scenario_01_scheme_consolidation"
+      },
+      "projection": "exact per-folio FIFO units and valuation plus consolidated scheme unit/invested/current/gain sum projection"
+    },
+    {
+      "id": "parity.scenario_02_zero_holding_fund",
+      "domain": "parity.cross_domain",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "fixture",
+        "path": "tests/fixtures/synthetic/portfolio_scenarios.json",
+        "collection": "scenarios",
+        "id": "scenario_02_zero_holding_fund"
+      },
+      "projection": "exact zero latest units and zero valuation, zero active-lot count, realized total/STCG/LTCG projection; unrealized total is zero with no active lots"
+    },
+    {
+      "id": "parity.scenario_03_partial_redemptions",
+      "domain": "parity.cross_domain",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "fixture",
+        "path": "tests/fixtures/synthetic/portfolio_scenarios.json",
+        "collection": "scenarios",
+        "id": "scenario_03_partial_redemptions"
+      },
+      "projection": "exact FIFO remaining units, proportional invested cost, valuation, gain, absolute-return ratio, and realized gain total projection"
+    },
+    {
+      "id": "parity.scenario_04_section_112a_grandfathering",
+      "domain": "parity.cross_domain",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "fixture",
+        "path": "tests/fixtures/synthetic/portfolio_scenarios.json",
+        "collection": "scenarios",
+        "id": "scenario_04_section_112a_grandfathering"
+      },
+      "projection": "exact Section 55(2)(ac) deemed cost, gross consideration, gain, classification, tax rate, tax before cess, cess, and estimated tax projection"
+    },
+    {
+      "id": "parity.scenario_05_elss_3yr_lockin",
+      "domain": "parity.cross_domain",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "fixture",
+        "path": "tests/fixtures/synthetic/portfolio_scenarios.json",
+        "collection": "scenarios",
+        "id": "scenario_05_elss_3yr_lockin"
+      },
+      "projection": "ELSS name decision, FIFO total/locked/unlocked units, sell-500/sell-700 allowance, and estimated redemption value projection"
+    },
+    {
+      "id": "parity.scenario_06_alternative_assets_gold",
+      "domain": "parity.cross_domain",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "fixture",
+        "path": "tests/fixtures/synthetic/portfolio_scenarios.json",
+        "collection": "scenarios",
+        "id": "scenario_06_alternative_assets_gold"
+      },
+      "projection": "exact FIFO units/valuation/gain/absolute-return projection and SGB alternative/gold classification flags"
+    },
+    {
+      "id": "parity.scenario_07_debt_fund_slab_tax",
+      "domain": "parity.cross_domain",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "fixture",
+        "path": "tests/fixtures/synthetic/portfolio_scenarios.json",
+        "collection": "scenarios",
+        "id": "scenario_07_debt_fund_slab_tax"
+      },
+      "projection": "exact Section 50AA debt slab classification, deemed cost, gross/gain, tax rate, tax before cess, cess, estimated tax, and non-grandfathering projection"
+    },
+    {
+      "id": "parity.scenario_08_multi_year_sip_xirr",
+      "domain": "parity.cross_domain",
+      "obligation": "guardrail",
+      "source": {
+        "kind": "fixture",
+        "path": "tests/fixtures/synthetic/portfolio_scenarios.json",
+        "collection": "scenarios",
+        "id": "scenario_08_multi_year_sip_xirr"
+      },
+      "projection": "exact multi-lot FIFO units/invested/current/gain projection and XIRR duration/flow guard branch; annualized XIRR solver tolerance remains in the parity harness"
+    },
+    {
+      "id": "parity.scenario_09_fund_overlap",
+      "domain": "parity.cross_domain",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "fixture",
+        "path": "tests/fixtures/synthetic/portfolio_scenarios.json",
+        "collection": "scenarios",
+        "id": "scenario_09_fund_overlap"
+      },
+      "projection": "exact weighted overlap min-sum, symmetry, ordering, and common-stock weight projection after deterministic generator-side normalized-name IDs; string normalization remains in the parity harness"
+    },
+    {
+      "id": "parity.scenario_10_post_tax_xirr_and_unrealized_tax",
+      "domain": "parity.cross_domain",
+      "obligation": "guardrail",
+      "source": {
+        "kind": "fixture",
+        "path": "tests/fixtures/synthetic/portfolio_scenarios.json",
+        "collection": "scenarios",
+        "id": "scenario_10_post_tax_xirr_and_unrealized_tax"
+      },
+      "projection": "exact units/invested/current/gain, unrealized tax, post-tax value/ratio projection, and XIRR guard branch; solver positivity and post-tax ordering remain in the parity harness"
+    },
+    {
+      "id": "timeline.checkpoint_policy_rules",
+      "domain": "timeline.policy",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-worker/src/jobs/timeline_policy.rs",
+        "id": "checkpoint_policy_rules",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/timeline.json",
+          "collection": "timeline_cases",
+          "id": "checkpoint_policy_rules"
+        }
+      },
+      "projection": "exact checkpoint predicate, month first/last predicates, and modeled weekday projection over fixture dates; Chrono weekday display remains in timeline_policy.rs"
+    },
+    {
+      "id": "defensive.leap_year_holding_period_statutory_anniversary",
+      "domain": "defensive.cross_domain",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/auditor_defensive_test.rs",
+        "id": "leap_year_holding_period_statutory_anniversary",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/defensive_remaining.json",
+          "collection": "defensive_cases",
+          "id": "leap_year_holding_period_statutory_anniversary"
+        }
+      },
+      "projection": "exact holding-period anniversary classification projection (holding kind, tax kind, section, rate, holding days)"
+    },
+    {
+      "id": "defensive.gold_silver_and_international_funds_are_not_equity",
+      "domain": "defensive.cross_domain",
+      "obligation": "guardrail",
+      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/auditor_defensive_test.rs",
+        "id": "gold_silver_and_international_funds_are_not_equity",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/defensive_remaining.json",
+          "collection": "defensive_cases",
+          "id": "gold_silver_and_international_funds_are_not_equity"
+        }
+      },
+      "projection": "pure domestic-equity decision projection via allocation-free keyword kernel; string classification remains authority in auditor_defensive_test.rs"
+    },
+    {
+      "id": "defensive.grandfathering_not_applied_to_short_term_redemptions",
+      "domain": "defensive.cross_domain",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/auditor_defensive_test.rs",
+        "id": "grandfathering_not_applied_to_short_term_redemptions",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/defensive_remaining.json",
+          "collection": "defensive_cases",
+          "id": "grandfathering_not_applied_to_short_term_redemptions"
+        }
+      },
+      "projection": "exact non-grandfathering and actual-cost deemed-cost/gain/tax projection for a short-term redemption"
+    },
+    {
+      "id": "defensive.section_50aa_debt_loss_set_off_with_stcg",
+      "domain": "defensive.cross_domain",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/auditor_defensive_test.rs",
+        "id": "section_50aa_debt_loss_set_off_with_stcg",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/defensive_remaining.json",
+          "collection": "defensive_cases",
+          "id": "section_50aa_debt_loss_set_off_with_stcg"
+        }
+      },
+      "projection": "exact Section 70/50AA loss set-off waterfall projection"
+    },
+    {
+      "id": "defensive.normalize_cas_tx_type_ordering",
+      "domain": "defensive.cross_domain",
+      "obligation": "guardrail",
+      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/auditor_defensive_test.rs",
+        "id": "normalize_cas_tx_type_ordering",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/defensive_remaining.json",
+          "collection": "defensive_cases",
+          "id": "normalize_cas_tx_type_ordering"
+        }
+      },
+      "projection": "pure CAS keyword-precedence decision projection from generator-resolved hit masks; raw-string normalization remains in auditor_defensive_test.rs"
+    },
+    {
+      "id": "defensive.classification_and_parser_and_insights_coverage",
+      "domain": "defensive.cross_domain",
+      "obligation": "guardrail",
+      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/auditor_defensive_test.rs",
+        "id": "classification_and_parser_and_insights_coverage",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/defensive_remaining.json",
+          "collection": "defensive_cases",
+          "id": "classification_and_parser_and_insights_coverage"
+        }
+      },
+      "projection": "pure domestic-equity presence, CAS keyword-precedence hit-mask, and insight-threshold decision projections; generator-side keyword hit resolution, AssetCategory display/color formatting, and insight message strings remain in auditor_defensive_test.rs"
+    },
+    {
+      "id": "defensive.tax_rules_exit_load_and_simulation_defensive_coverage",
+      "domain": "defensive.cross_domain",
+      "obligation": "guardrail",
+      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/auditor_defensive_test.rs",
+        "id": "tax_rules_exit_load_and_simulation_defensive_coverage",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/defensive_remaining.json",
+          "collection": "defensive_cases",
+          "id": "tax_rules_exit_load_and_simulation_defensive_coverage"
+        }
+      },
+      "projection": "exact ELSS scheme decision, lot lock-in, allocation normalization, and exit-load tier projections; metadata string parsing, fund-name category resolution, and sell-simulation error branches remain in auditor_defensive_test.rs"
     }
   ]
 }

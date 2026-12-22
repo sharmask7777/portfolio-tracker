@@ -7,7 +7,9 @@
 
 use portfolio_exact::arithmetic::Rate;
 use portfolio_exact::date::{AdvanceTaxQuarter, CivilDate};
+use portfolio_exact::decision::{AssetKind, CasTxType};
 use portfolio_exact::fifo::{KernelTransaction, KernelTxKind};
+use portfolio_exact::performance::{CashFlowDirection, XirrGuardDecision};
 use portfolio_exact::tax::itr::{ItrInvariantErrorKind, ItrInvariantInput};
 use portfolio_exact::tax::rules::ExitLoadCategory;
 use portfolio_exact::tax::{HoldingKind, TaxKind, TaxSectionKind};
@@ -2388,5 +2390,1423 @@ fn scenario_defensive_build_portfolio_hierarchy_and_expense_analysis() {
         &[10000],
         &[6000000, 4000000],
         &[6000, 4000],
+    );
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+#[kani::unwind(12)]
+fn scenario_mock_portfolio_1_scheme_consolidation() {
+    let tx_0 = [
+        KernelTransaction {
+            date: CivilDate { year: 2023, month: 1, day: 10 },
+            kind: KernelTxKind::Addition,
+            units: 5000000,
+            amount: -5000000,
+            nav: 1000000,
+            balance: 5000000,
+        },
+        KernelTransaction {
+            date: CivilDate { year: 2023, month: 6, day: 15 },
+            kind: KernelTxKind::Addition,
+            units: 4000000,
+            amount: -5000000,
+            nav: 1250000,
+            balance: 9000000,
+        },
+    ];
+    let tx_1 = [
+        KernelTransaction {
+            date: CivilDate { year: 2023, month: 3, day: 20 },
+            kind: KernelTxKind::Addition,
+            units: 2500000,
+            amount: -3000000,
+            nav: 1200000,
+            balance: 2500000,
+        },
+    ];
+    portfolio_formal::scenarios::cross_domain::check_consolidation_case(
+        &tx_0,
+        &tx_1,
+        1500000,
+        9000000,
+        10000000,
+        13500000,
+        2,
+        2500000,
+        3000000,
+        3750000,
+        1,
+        11500000,
+        13000000,
+        17250000,
+        4250000,
+    );
+    let tx_2 = [
+        KernelTransaction {
+            date: CivilDate { year: 2023, month: 1, day: 10 },
+            kind: KernelTxKind::Addition,
+            units: 5000000,
+            amount: -5000000,
+            nav: 1000000,
+            balance: 5000000,
+        },
+        KernelTransaction {
+            date: CivilDate { year: 2023, month: 6, day: 15 },
+            kind: KernelTxKind::Addition,
+            units: 4000000,
+            amount: -5000000,
+            nav: 1250000,
+            balance: 9000000,
+        },
+    ];
+    portfolio_formal::scenarios::cross_domain::check_metrics_tax_case(
+        &tx_2,
+        CivilDate { year: 2024, month: 1, day: 10 },
+        1500000,
+        Rate { numerator: 3, denominator: 10 },
+        true,
+        416000,
+        13084000,
+        30840,
+        100000,
+    );
+    let tx_3 = [
+        KernelTransaction {
+            date: CivilDate { year: 2023, month: 1, day: 10 },
+            kind: KernelTxKind::Addition,
+            units: 5000000,
+            amount: -5000000,
+            nav: 1000000,
+            balance: 5000000,
+        },
+        KernelTransaction {
+            date: CivilDate { year: 2023, month: 6, day: 15 },
+            kind: KernelTxKind::Addition,
+            units: 4000000,
+            amount: -5000000,
+            nav: 1250000,
+            balance: 9000000,
+        },
+    ];
+    let directions_4 = [
+        CashFlowDirection::Outflow,
+        CashFlowDirection::Outflow
+    ];
+    portfolio_formal::scenarios::cross_domain::check_guard_case(
+        &tx_3,
+        &directions_4,
+        CivilDate { year: 2024, month: 1, day: 10 },
+        13500000,
+        365,
+        10000000,
+        13500000,
+        portfolio_exact::performance::XirrGuardDecision::Annualized,
+    );
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+#[kani::unwind(12)]
+fn scenario_mock_portfolio_2_fully_redeemed_zero_holdings() {
+    let tx_0 = [
+        KernelTransaction {
+            date: CivilDate { year: 2022, month: 1, day: 1 },
+            kind: KernelTxKind::Addition,
+            units: 10000000,
+            amount: -10000000,
+            nav: 1000000,
+            balance: 10000000,
+        },
+        KernelTransaction {
+            date: CivilDate { year: 2023, month: 5, day: 15 },
+            kind: KernelTxKind::Redemption,
+            units: -10000000,
+            amount: 15000000,
+            nav: 1500000,
+            balance: 0,
+        },
+    ];
+    portfolio_formal::scenarios::cross_domain::check_fifo_metrics_case(
+        &tx_0,
+        1600000,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+    );
+    let tx_1 = [
+        KernelTransaction {
+            date: CivilDate { year: 2022, month: 1, day: 1 },
+            kind: KernelTxKind::Addition,
+            units: 10000000,
+            amount: -10000000,
+            nav: 1000000,
+            balance: 10000000,
+        },
+        KernelTransaction {
+            date: CivilDate { year: 2023, month: 5, day: 15 },
+            kind: KernelTxKind::Redemption,
+            units: -10000000,
+            amount: 15000000,
+            nav: 1500000,
+            balance: 0,
+        },
+    ];
+    portfolio_formal::scenarios::cross_domain::check_realized_tax_case(
+        &tx_1,
+        true,
+        Rate { numerator: 3, denominator: 10 },
+        5000000,
+        None,
+        None,
+        None,
+    );
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+#[kani::unwind(12)]
+fn scenario_mock_portfolio_3_partial_redemption_retained() {
+    let tx_0 = [
+        KernelTransaction {
+            date: CivilDate { year: 2022, month: 2, day: 1 },
+            kind: KernelTxKind::Addition,
+            units: 20000000,
+            amount: -20000000,
+            nav: 1000000,
+            balance: 20000000,
+        },
+        KernelTransaction {
+            date: CivilDate { year: 2023, month: 4, day: 10 },
+            kind: KernelTxKind::Redemption,
+            units: -10000000,
+            amount: 14000000,
+            nav: 1400000,
+            balance: 10000000,
+        },
+    ];
+    portfolio_formal::scenarios::cross_domain::check_fifo_metrics_case(
+        &tx_0,
+        1800000,
+        10000000,
+        10000000,
+        18000000,
+        8000000,
+        4,
+        5,
+        1,
+    );
+    let tx_1 = [
+        KernelTransaction {
+            date: CivilDate { year: 2022, month: 2, day: 1 },
+            kind: KernelTxKind::Addition,
+            units: 20000000,
+            amount: -20000000,
+            nav: 1000000,
+            balance: 20000000,
+        },
+        KernelTransaction {
+            date: CivilDate { year: 2023, month: 4, day: 10 },
+            kind: KernelTxKind::Redemption,
+            units: -10000000,
+            amount: 14000000,
+            nav: 1400000,
+            balance: 10000000,
+        },
+    ];
+    portfolio_formal::scenarios::cross_domain::check_realized_tax_case(
+        &tx_1,
+        true,
+        Rate { numerator: 3, denominator: 10 },
+        4000000,
+        None,
+        None,
+        None,
+    );
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+#[kani::unwind(12)]
+fn scenario_mock_portfolio_4_direct_equity_and_mf_intersection() {
+    let tx_0 = [
+        KernelTransaction {
+            date: CivilDate { year: 2024, month: 1, day: 5 },
+            kind: KernelTxKind::Addition,
+            units: 1000000,
+            amount: -15000000,
+            nav: 15000000,
+            balance: 1000000,
+        },
+    ];
+    portfolio_formal::scenarios::cross_domain::check_fifo_metrics_case(
+        &tx_0,
+        18500000,
+        1000000,
+        15000000,
+        18500000,
+        3500000,
+        7,
+        30,
+        1,
+    );
+    portfolio_formal::scenarios::cross_domain::check_asset_kind_case(
+        AssetKind::Stock,
+        true,
+        false,
+        false,
+    );
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+#[kani::unwind(64)]
+fn scenario_mock_portfolio_5_pure_debt_and_liquid_funds() {
+    let tx_0 = [
+        KernelTransaction {
+            date: CivilDate { year: 2024, month: 1, day: 1 },
+            kind: KernelTxKind::Addition,
+            units: 5000000,
+            amount: -50000000,
+            nav: 10000000,
+            balance: 5000000,
+        },
+    ];
+    portfolio_formal::scenarios::cross_domain::check_fifo_metrics_case(
+        &tx_0,
+        10500000,
+        5000000,
+        50000000,
+        52500000,
+        2500000,
+        1,
+        20,
+        1,
+    );
+    portfolio_formal::scenarios::cross_domain::check_asset_equity_decision(
+        AssetKind::MutualFund,
+        b"Alpha Liquid Cash Fund",
+        false,
+    );
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+#[kani::unwind(12)]
+fn scenario_mock_portfolio_6_alternative_assets_gold() {
+    let tx_0 = [
+        KernelTransaction {
+            date: CivilDate { year: 2022, month: 1, day: 1 },
+            kind: KernelTxKind::Addition,
+            units: 500000,
+            amount: -25000000,
+            nav: 50000000,
+            balance: 500000,
+        },
+    ];
+    portfolio_formal::scenarios::cross_domain::check_fifo_metrics_case(
+        &tx_0,
+        72000000,
+        500000,
+        25000000,
+        36000000,
+        11000000,
+        11,
+        25,
+        1,
+    );
+    portfolio_formal::scenarios::cross_domain::check_asset_kind_case(
+        AssetKind::Sgb,
+        false,
+        true,
+        true,
+    );
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+#[kani::unwind(64)]
+fn scenario_mock_portfolio_7_multi_member_cascading_deletion() {
+    portfolio_formal::scenarios::cross_domain::check_profile_deletion_case(
+        &["profile-solaria-primary", "profile-child-solaria", "profile-other-user"],
+        &["user-solaria-main", "user-solaria-main", "user-other"],
+        "profile-child-solaria",
+        "user-solaria-main",
+        Some(1),
+        &["profile-solaria-primary"],
+        "profile-other-user",
+    );
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+#[kani::unwind(12)]
+fn scenario_mock_portfolio_8_grandfathering_section_112a() {
+    portfolio_formal::scenarios::cross_domain::check_gain_case(
+        true,
+        CivilDate { year: 2016, month: 4, day: 1 },
+        CivilDate { year: 2024, month: 8, day: 15 },
+        10000000,
+        400000,
+        1200000,
+        Rate { numerator: 3, denominator: 10 },
+        Some(700000),
+        0,
+        false,
+        false,
+        true,
+        12000000,
+        7000000,
+        5000000,
+        625000,
+        25000,
+        650000,
+        HoldingKind::LongTerm,
+        TaxKind::Ltcg,
+        TaxSectionKind::Sec112A12_5,
+        Rate { numerator: 1, denominator: 8 },
+    );
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+#[kani::unwind(64)]
+fn scenario_mock_portfolio_9_elss_3yr_lockin() {
+    let tx_0 = [
+        KernelTransaction {
+            date: CivilDate { year: 2020, month: 1, day: 1 },
+            kind: KernelTxKind::Addition,
+            units: 5000000,
+            amount: -5000000,
+            nav: 1000000,
+            balance: 5000000,
+        },
+        KernelTransaction {
+            date: CivilDate { year: 2023, month: 1, day: 1 },
+            kind: KernelTxKind::Addition,
+            units: 4000000,
+            amount: -5000000,
+            nav: 1250000,
+            balance: 9000000,
+        },
+    ];
+    portfolio_formal::scenarios::cross_domain::check_elss_case(
+        b"Apex ELSS Tax Shield Fund",
+        &tx_0,
+        CivilDate { year: 2024, month: 1, day: 1 },
+        1250000,
+        true,
+        9000000,
+        4000000,
+        5000000,
+        5000000,
+        true,
+        6250000,
+        7000000,
+        false,
+    );
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+#[kani::unwind(12)]
+fn scenario_mock_portfolio_10_folio_lifecycle_manual_close() {
+    let tx_0 = [
+        KernelTransaction {
+            date: CivilDate { year: 2023, month: 1, day: 1 },
+            kind: KernelTxKind::Addition,
+            units: 6000000,
+            amount: -6000000,
+            nav: 1000000,
+            balance: 6000000,
+        },
+    ];
+    portfolio_formal::scenarios::cross_domain::check_latest_units_case(
+        &tx_0,
+        6000000,
+    );
+    let tx_1 = [
+        KernelTransaction {
+            date: CivilDate { year: 2023, month: 1, day: 1 },
+            kind: KernelTxKind::Addition,
+            units: 6000000,
+            amount: -6000000,
+            nav: 1000000,
+            balance: 6000000,
+        },
+        KernelTransaction {
+            date: CivilDate { year: 2023, month: 6, day: 1 },
+            kind: KernelTxKind::Redemption,
+            units: -6000000,
+            amount: 6600000,
+            nav: 1100000,
+            balance: 0,
+        },
+    ];
+    portfolio_formal::scenarios::cross_domain::check_fifo_metrics_case(
+        &tx_1,
+        1100000,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+    );
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+#[kani::unwind(12)]
+fn scenario_parity_scenario_01_scheme_consolidation() {
+    let tx_0 = [
+        KernelTransaction {
+            date: CivilDate { year: 2023, month: 1, day: 10 },
+            kind: KernelTxKind::Addition,
+            units: 5000000,
+            amount: -5000000,
+            nav: 1000000,
+            balance: 5000000,
+        },
+        KernelTransaction {
+            date: CivilDate { year: 2023, month: 6, day: 15 },
+            kind: KernelTxKind::Addition,
+            units: 4000000,
+            amount: -5000000,
+            nav: 1250000,
+            balance: 9000000,
+        },
+    ];
+    let tx_1 = [
+        KernelTransaction {
+            date: CivilDate { year: 2023, month: 3, day: 20 },
+            kind: KernelTxKind::Addition,
+            units: 2500000,
+            amount: -3000000,
+            nav: 1200000,
+            balance: 2500000,
+        },
+    ];
+    portfolio_formal::scenarios::cross_domain::check_consolidation_case(
+        &tx_0,
+        &tx_1,
+        1500000,
+        9000000,
+        10000000,
+        13500000,
+        2,
+        2500000,
+        3000000,
+        3750000,
+        1,
+        11500000,
+        13000000,
+        17250000,
+        4250000,
+    );
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+#[kani::unwind(12)]
+fn scenario_parity_scenario_02_zero_holding_fund() {
+    let tx_0 = [
+        KernelTransaction {
+            date: CivilDate { year: 2022, month: 1, day: 1 },
+            kind: KernelTxKind::Addition,
+            units: 10000000,
+            amount: -10000000,
+            nav: 1000000,
+            balance: 10000000,
+        },
+        KernelTransaction {
+            date: CivilDate { year: 2023, month: 5, day: 15 },
+            kind: KernelTxKind::Redemption,
+            units: -10000000,
+            amount: 15000000,
+            nav: 1500000,
+            balance: 0,
+        },
+    ];
+    portfolio_formal::scenarios::cross_domain::check_fifo_metrics_case(
+        &tx_0,
+        1600000,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+    );
+    let tx_1 = [
+        KernelTransaction {
+            date: CivilDate { year: 2022, month: 1, day: 1 },
+            kind: KernelTxKind::Addition,
+            units: 10000000,
+            amount: -10000000,
+            nav: 1000000,
+            balance: 10000000,
+        },
+        KernelTransaction {
+            date: CivilDate { year: 2023, month: 5, day: 15 },
+            kind: KernelTxKind::Redemption,
+            units: -10000000,
+            amount: 15000000,
+            nav: 1500000,
+            balance: 0,
+        },
+    ];
+    portfolio_formal::scenarios::cross_domain::check_realized_tax_case(
+        &tx_1,
+        true,
+        Rate { numerator: 3, denominator: 10 },
+        5000000,
+        Some(0),
+        Some(5000000),
+        None,
+    );
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+#[kani::unwind(12)]
+fn scenario_parity_scenario_03_partial_redemptions() {
+    let tx_0 = [
+        KernelTransaction {
+            date: CivilDate { year: 2022, month: 2, day: 1 },
+            kind: KernelTxKind::Addition,
+            units: 20000000,
+            amount: -20000000,
+            nav: 1000000,
+            balance: 20000000,
+        },
+        KernelTransaction {
+            date: CivilDate { year: 2023, month: 4, day: 10 },
+            kind: KernelTxKind::Redemption,
+            units: -10000000,
+            amount: 14000000,
+            nav: 1400000,
+            balance: 10000000,
+        },
+    ];
+    portfolio_formal::scenarios::cross_domain::check_fifo_metrics_case(
+        &tx_0,
+        1800000,
+        10000000,
+        10000000,
+        18000000,
+        8000000,
+        4,
+        5,
+        1,
+    );
+    let tx_1 = [
+        KernelTransaction {
+            date: CivilDate { year: 2022, month: 2, day: 1 },
+            kind: KernelTxKind::Addition,
+            units: 20000000,
+            amount: -20000000,
+            nav: 1000000,
+            balance: 20000000,
+        },
+        KernelTransaction {
+            date: CivilDate { year: 2023, month: 4, day: 10 },
+            kind: KernelTxKind::Redemption,
+            units: -10000000,
+            amount: 14000000,
+            nav: 1400000,
+            balance: 10000000,
+        },
+    ];
+    portfolio_formal::scenarios::cross_domain::check_realized_tax_case(
+        &tx_1,
+        true,
+        Rate { numerator: 3, denominator: 10 },
+        4000000,
+        None,
+        None,
+        None,
+    );
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+#[kani::unwind(12)]
+fn scenario_parity_scenario_04_section_112a_grandfathering() {
+    portfolio_formal::scenarios::cross_domain::check_gain_case(
+        true,
+        CivilDate { year: 2016, month: 4, day: 1 },
+        CivilDate { year: 2024, month: 8, day: 15 },
+        10000000,
+        400000,
+        1200000,
+        Rate { numerator: 3, denominator: 10 },
+        Some(700000),
+        0,
+        false,
+        false,
+        true,
+        12000000,
+        7000000,
+        5000000,
+        625000,
+        25000,
+        650000,
+        HoldingKind::LongTerm,
+        TaxKind::Ltcg,
+        TaxSectionKind::Sec112A12_5,
+        Rate { numerator: 1, denominator: 8 },
+    );
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+#[kani::unwind(64)]
+fn scenario_parity_scenario_05_elss_3yr_lockin() {
+    let tx_0 = [
+        KernelTransaction {
+            date: CivilDate { year: 2020, month: 1, day: 1 },
+            kind: KernelTxKind::Addition,
+            units: 5000000,
+            amount: -5000000,
+            nav: 1000000,
+            balance: 5000000,
+        },
+        KernelTransaction {
+            date: CivilDate { year: 2023, month: 1, day: 1 },
+            kind: KernelTxKind::Addition,
+            units: 4000000,
+            amount: -5000000,
+            nav: 1250000,
+            balance: 9000000,
+        },
+    ];
+    portfolio_formal::scenarios::cross_domain::check_elss_case(
+        b"Apex ELSS Tax Shield Fund",
+        &tx_0,
+        CivilDate { year: 2024, month: 1, day: 1 },
+        1250000,
+        true,
+        9000000,
+        4000000,
+        5000000,
+        5000000,
+        true,
+        6250000,
+        7000000,
+        false,
+    );
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+#[kani::unwind(12)]
+fn scenario_parity_scenario_06_alternative_assets_gold() {
+    let tx_0 = [
+        KernelTransaction {
+            date: CivilDate { year: 2022, month: 1, day: 1 },
+            kind: KernelTxKind::Addition,
+            units: 500000,
+            amount: -25000000,
+            nav: 50000000,
+            balance: 500000,
+        },
+    ];
+    portfolio_formal::scenarios::cross_domain::check_fifo_metrics_case(
+        &tx_0,
+        72000000,
+        500000,
+        25000000,
+        36000000,
+        11000000,
+        11,
+        25,
+        1,
+    );
+    portfolio_formal::scenarios::cross_domain::check_asset_kind_case(
+        AssetKind::Sgb,
+        false,
+        true,
+        true,
+    );
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+#[kani::unwind(12)]
+fn scenario_parity_scenario_07_debt_fund_slab_tax() {
+    portfolio_formal::scenarios::cross_domain::check_gain_case(
+        false,
+        CivilDate { year: 2023, month: 4, day: 2 },
+        CivilDate { year: 2027, month: 4, day: 2 },
+        10000000,
+        1000000,
+        1300000,
+        Rate { numerator: 3, denominator: 10 },
+        None,
+        0,
+        false,
+        false,
+        false,
+        13000000,
+        10000000,
+        3000000,
+        900000,
+        36000,
+        936000,
+        HoldingKind::ShortTerm,
+        TaxKind::Slab,
+        TaxSectionKind::Sec50AA,
+        Rate { numerator: 3, denominator: 10 },
+    );
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+#[kani::unwind(12)]
+fn scenario_parity_scenario_08_multi_year_sip_xirr() {
+    let tx_0 = [
+        KernelTransaction {
+            date: CivilDate { year: 2021, month: 1, day: 1 },
+            kind: KernelTxKind::Addition,
+            units: 10000000,
+            amount: -10000000,
+            nav: 1000000,
+            balance: 10000000,
+        },
+        KernelTransaction {
+            date: CivilDate { year: 2022, month: 1, day: 1 },
+            kind: KernelTxKind::Addition,
+            units: 8000000,
+            amount: -10000000,
+            nav: 1250000,
+            balance: 18000000,
+        },
+        KernelTransaction {
+            date: CivilDate { year: 2023, month: 1, day: 1 },
+            kind: KernelTxKind::Addition,
+            units: 5000000,
+            amount: -10000000,
+            nav: 2000000,
+            balance: 23000000,
+        },
+    ];
+    portfolio_formal::scenarios::cross_domain::check_fifo_metrics_case(
+        &tx_0,
+        2200000,
+        23000000,
+        30000000,
+        50600000,
+        20600000,
+        103,
+        150,
+        3,
+    );
+    let tx_1 = [
+        KernelTransaction {
+            date: CivilDate { year: 2021, month: 1, day: 1 },
+            kind: KernelTxKind::Addition,
+            units: 10000000,
+            amount: -10000000,
+            nav: 1000000,
+            balance: 10000000,
+        },
+        KernelTransaction {
+            date: CivilDate { year: 2022, month: 1, day: 1 },
+            kind: KernelTxKind::Addition,
+            units: 8000000,
+            amount: -10000000,
+            nav: 1250000,
+            balance: 18000000,
+        },
+        KernelTransaction {
+            date: CivilDate { year: 2023, month: 1, day: 1 },
+            kind: KernelTxKind::Addition,
+            units: 5000000,
+            amount: -10000000,
+            nav: 2000000,
+            balance: 23000000,
+        },
+    ];
+    let directions_2 = [
+        CashFlowDirection::Outflow,
+        CashFlowDirection::Outflow,
+        CashFlowDirection::Outflow
+    ];
+    portfolio_formal::scenarios::cross_domain::check_guard_case(
+        &tx_1,
+        &directions_2,
+        CivilDate { year: 2024, month: 1, day: 1 },
+        50600000,
+        1095,
+        30000000,
+        50600000,
+        portfolio_exact::performance::XirrGuardDecision::Annualized,
+    );
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+#[kani::unwind(12)]
+fn scenario_parity_scenario_09_fund_overlap() {
+    let entries_a = [
+        portfolio_formal::scenarios::xray::WeightInput { stock_id: 0, weight: 100000 },
+        portfolio_formal::scenarios::xray::WeightInput { stock_id: 1, weight: 85000 },
+        portfolio_formal::scenarios::xray::WeightInput { stock_id: 2, weight: 70000 },
+        portfolio_formal::scenarios::xray::WeightInput { stock_id: 3, weight: 50000 }
+    ];
+    let entries_b = [
+        portfolio_formal::scenarios::xray::WeightInput { stock_id: 0, weight: 60000 },
+        portfolio_formal::scenarios::xray::WeightInput { stock_id: 1, weight: 90000 },
+        portfolio_formal::scenarios::xray::WeightInput { stock_id: 4, weight: 80000 },
+        portfolio_formal::scenarios::xray::WeightInput { stock_id: 2, weight: 70000 }
+    ];
+    let expected_common = [
+        portfolio_formal::scenarios::xray::CommonInput { stock_id: 0, weight_a: 100000, weight_b: 60000 },
+        portfolio_formal::scenarios::xray::CommonInput { stock_id: 1, weight_a: 85000, weight_b: 90000 },
+        portfolio_formal::scenarios::xray::CommonInput { stock_id: 2, weight_a: 70000, weight_b: 70000 }
+    ];
+    portfolio_formal::scenarios::xray::check_overlap_case(
+        &entries_a,
+        &entries_b,
+        215000,
+        &expected_common,
+    );
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+#[kani::unwind(12)]
+fn scenario_parity_scenario_10_post_tax_xirr_and_unrealized_tax() {
+    let tx_0 = [
+        KernelTransaction {
+            date: CivilDate { year: 2024, month: 1, day: 1 },
+            kind: KernelTxKind::Addition,
+            units: 10000000,
+            amount: 10000000,
+            nav: 1000000,
+            balance: 10000000,
+        },
+    ];
+    portfolio_formal::scenarios::cross_domain::check_fifo_metrics_case(
+        &tx_0,
+        1500000,
+        10000000,
+        10000000,
+        15000000,
+        5000000,
+        1,
+        2,
+        1,
+    );
+    let tx_1 = [
+        KernelTransaction {
+            date: CivilDate { year: 2024, month: 1, day: 1 },
+            kind: KernelTxKind::Addition,
+            units: 10000000,
+            amount: 10000000,
+            nav: 1000000,
+            balance: 10000000,
+        },
+    ];
+    portfolio_formal::scenarios::cross_domain::check_metrics_tax_case(
+        &tx_1,
+        CivilDate { year: 2025, month: 1, day: 1 },
+        1500000,
+        Rate { numerator: 3, denominator: 10 },
+        true,
+        650000,
+        14350000,
+        87,
+        200,
+    );
+    let tx_2 = [
+        KernelTransaction {
+            date: CivilDate { year: 2024, month: 1, day: 1 },
+            kind: KernelTxKind::Addition,
+            units: 10000000,
+            amount: 10000000,
+            nav: 1000000,
+            balance: 10000000,
+        },
+    ];
+    let directions_3 = [
+        CashFlowDirection::Outflow
+    ];
+    portfolio_formal::scenarios::cross_domain::check_guard_case(
+        &tx_2,
+        &directions_3,
+        CivilDate { year: 2025, month: 1, day: 1 },
+        15000000,
+        366,
+        10000000,
+        15000000,
+        portfolio_exact::performance::XirrGuardDecision::Annualized,
+    );
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+#[kani::unwind(8)]
+fn scenario_timeline_checkpoint_policy_rules() {
+    portfolio_formal::scenarios::timeline::check_checkpoint_case(
+        CivilDate { year: 2024, month: 5, day: 15 },
+        CivilDate { year: 2026, month: 11, day: 18 },
+        false,
+        true,
+        false,
+        false,
+    );
+    portfolio_formal::scenarios::timeline::check_checkpoint_case(
+        CivilDate { year: 2024, month: 5, day: 1 },
+        CivilDate { year: 2026, month: 11, day: 18 },
+        true,
+        true,
+        true,
+        false,
+    );
+    portfolio_formal::scenarios::timeline::check_checkpoint_case(
+        CivilDate { year: 2024, month: 5, day: 31 },
+        CivilDate { year: 2026, month: 11, day: 18 },
+        true,
+        true,
+        false,
+        true,
+    );
+    portfolio_formal::scenarios::timeline::check_checkpoint_case(
+        CivilDate { year: 2024, month: 2, day: 29 },
+        CivilDate { year: 2026, month: 11, day: 18 },
+        true,
+        true,
+        false,
+        true,
+    );
+    portfolio_formal::scenarios::timeline::check_checkpoint_case(
+        CivilDate { year: 2024, month: 5, day: 17 },
+        CivilDate { year: 2026, month: 11, day: 18 },
+        true,
+        true,
+        false,
+        false,
+    );
+    portfolio_formal::scenarios::timeline::check_checkpoint_case(
+        CivilDate { year: 2026, month: 10, day: 20 },
+        CivilDate { year: 2026, month: 11, day: 18 },
+        true,
+        true,
+        false,
+        false,
+    );
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+#[kani::unwind(12)]
+fn scenario_defensive_leap_year_holding_period_statutory_anniversary() {
+    portfolio_formal::scenarios::tax::check_classification_case(
+        true,
+        CivilDate { year: 2024, month: 1, day: 1 },
+        CivilDate { year: 2024, month: 12, day: 31 },
+        Rate { numerator: 3, denominator: 10 },
+        HoldingKind::ShortTerm,
+        TaxKind::Stcg,
+        TaxSectionKind::Sec111A20,
+        Rate { numerator: 1, denominator: 5 },
+        365,
+    );
+    portfolio_formal::scenarios::tax::check_classification_case(
+        true,
+        CivilDate { year: 2024, month: 1, day: 1 },
+        CivilDate { year: 2025, month: 1, day: 2 },
+        Rate { numerator: 3, denominator: 10 },
+        HoldingKind::LongTerm,
+        TaxKind::Ltcg,
+        TaxSectionKind::Sec112A12_5,
+        Rate { numerator: 1, denominator: 8 },
+        367,
+    );
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+#[kani::unwind(64)]
+fn scenario_defensive_gold_silver_and_international_funds_are_not_equity() {
+    portfolio_formal::scenarios::cross_domain::check_asset_equity_decision(
+        AssetKind::MutualFund,
+        b"Nippon India ETF Gold BeES",
+        false,
+    );
+    portfolio_formal::scenarios::cross_domain::check_asset_equity_decision(
+        AssetKind::MutualFund,
+        b"HDFC Gold Fund",
+        false,
+    );
+    portfolio_formal::scenarios::cross_domain::check_asset_equity_decision(
+        AssetKind::MutualFund,
+        b"ICICI Prudential Silver ETF",
+        false,
+    );
+    portfolio_formal::scenarios::cross_domain::check_asset_equity_decision(
+        AssetKind::MutualFund,
+        b"Motilal Oswal Nasdaq 100 FoF",
+        false,
+    );
+    portfolio_formal::scenarios::cross_domain::check_asset_equity_decision(
+        AssetKind::MutualFund,
+        b"Franklin Asian Equity Fund of Fund",
+        false,
+    );
+    portfolio_formal::scenarios::cross_domain::check_asset_equity_decision(
+        AssetKind::MutualFund,
+        b"DSP World Gold Fund",
+        false,
+    );
+    portfolio_formal::scenarios::cross_domain::check_asset_equity_decision(
+        AssetKind::MutualFund,
+        b"Parag Parikh Flexi Cap Fund",
+        true,
+    );
+    portfolio_formal::scenarios::cross_domain::check_asset_equity_decision(
+        AssetKind::MutualFund,
+        b"SBI Small Cap Fund",
+        true,
+    );
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+#[kani::unwind(12)]
+fn scenario_defensive_grandfathering_not_applied_to_short_term_redemptions() {
+    portfolio_formal::scenarios::cross_domain::check_gain_case(
+        true,
+        CivilDate { year: 2018, month: 1, day: 5 },
+        CivilDate { year: 2018, month: 5, day: 10 },
+        1000000,
+        500000,
+        800000,
+        Rate { numerator: 3, denominator: 10 },
+        Some(700000),
+        0,
+        false,
+        false,
+        false,
+        800000,
+        500000,
+        300000,
+        45000,
+        1800,
+        46800,
+        HoldingKind::ShortTerm,
+        TaxKind::Stcg,
+        TaxSectionKind::Sec111A15,
+        Rate { numerator: 3, denominator: 20 },
+    );
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+#[kani::unwind(12)]
+fn scenario_defensive_section_50aa_debt_loss_set_off_with_stcg() {
+    portfolio_formal::scenarios::tax_rules::check_loss_set_off_case(
+        5000000,
+        3000000,
+        -2000000,
+        3000000,
+        3000000,
+        0,
+        false,
+    );
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+#[kani::unwind(12)]
+fn scenario_defensive_normalize_cas_tx_type_ordering() {
+    portfolio_formal::scenarios::cross_domain::check_cas_tx_hits_decision(
+        1025,
+        CasTxType::Reversal,
+    );
+    portfolio_formal::scenarios::cross_domain::check_cas_tx_hits_decision(
+        384,
+        CasTxType::DividendReinvest,
+    );
+    portfolio_formal::scenarios::cross_domain::check_cas_tx_hits_decision(
+        4224,
+        CasTxType::DividendReinvest,
+    );
+    portfolio_formal::scenarios::cross_domain::check_cas_tx_hits_decision(
+        4,
+        CasTxType::Swp,
+    );
+    portfolio_formal::scenarios::cross_domain::check_cas_tx_hits_decision(
+        8,
+        CasTxType::StpIn,
+    );
+    portfolio_formal::scenarios::cross_domain::check_cas_tx_hits_decision(
+        16,
+        CasTxType::StpOut,
+    );
+    portfolio_formal::scenarios::cross_domain::check_cas_tx_hits_decision(
+        4608,
+        CasTxType::Bonus,
+    );
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+#[kani::unwind(12)]
+fn scenario_defensive_classification_and_parser_and_insights_coverage() {
+    portfolio_formal::scenarios::cross_domain::check_domestic_equity_presence_decision(
+        true,
+        false,
+    );
+    portfolio_formal::scenarios::cross_domain::check_domestic_equity_presence_decision(
+        true,
+        false,
+    );
+    portfolio_formal::scenarios::cross_domain::check_domestic_equity_presence_decision(
+        true,
+        false,
+    );
+    portfolio_formal::scenarios::cross_domain::check_domestic_equity_presence_decision(
+        true,
+        false,
+    );
+    portfolio_formal::scenarios::cross_domain::check_domestic_equity_presence_decision(
+        true,
+        false,
+    );
+    portfolio_formal::scenarios::cross_domain::check_domestic_equity_presence_decision(
+        true,
+        false,
+    );
+    portfolio_formal::scenarios::cross_domain::check_domestic_equity_presence_decision(
+        false,
+        true,
+    );
+    portfolio_formal::scenarios::cross_domain::check_cas_tx_hits_decision(
+        4097,
+        CasTxType::Reversal,
+    );
+    portfolio_formal::scenarios::cross_domain::check_cas_tx_hits_decision(
+        2,
+        CasTxType::StampDuty,
+    );
+    portfolio_formal::scenarios::cross_domain::check_cas_tx_hits_decision(
+        4,
+        CasTxType::Swp,
+    );
+    portfolio_formal::scenarios::cross_domain::check_cas_tx_hits_decision(
+        8,
+        CasTxType::StpIn,
+    );
+    portfolio_formal::scenarios::cross_domain::check_cas_tx_hits_decision(
+        16,
+        CasTxType::StpOut,
+    );
+    portfolio_formal::scenarios::cross_domain::check_cas_tx_hits_decision(
+        32,
+        CasTxType::SwitchIn,
+    );
+    portfolio_formal::scenarios::cross_domain::check_cas_tx_hits_decision(
+        64,
+        CasTxType::SwitchOut,
+    );
+    portfolio_formal::scenarios::cross_domain::check_cas_tx_hits_decision(
+        384,
+        CasTxType::DividendReinvest,
+    );
+    portfolio_formal::scenarios::cross_domain::check_cas_tx_hits_decision(
+        256,
+        CasTxType::DividendPayout,
+    );
+    portfolio_formal::scenarios::cross_domain::check_cas_tx_hits_decision(
+        4608,
+        CasTxType::Bonus,
+    );
+    portfolio_formal::scenarios::cross_domain::check_cas_tx_hits_decision(
+        1024,
+        CasTxType::Sip,
+    );
+    portfolio_formal::scenarios::cross_domain::check_cas_tx_hits_decision(
+        2048,
+        CasTxType::Redemption,
+    );
+    portfolio_formal::scenarios::cross_domain::check_cas_tx_hits_decision(
+        4096,
+        CasTxType::Purchase,
+    );
+    portfolio_formal::scenarios::cross_domain::check_cas_tx_hits_decision(
+        4096,
+        CasTxType::Purchase,
+    );
+    portfolio_formal::scenarios::cross_domain::check_cas_tx_hits_decision(
+        4096,
+        CasTxType::Purchase,
+    );
+    portfolio_formal::scenarios::cross_domain::check_cas_tx_hits_decision(
+        4096,
+        CasTxType::Purchase,
+    );
+    portfolio_formal::scenarios::cross_domain::check_cas_tx_hits_decision(
+        0,
+        CasTxType::Other,
+    );
+    portfolio_formal::scenarios::cross_domain::check_insight_case(
+        15.0,
+        18,
+        false,
+        true,
+        true,
+        false,
+        false,
+    );
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+#[kani::unwind(64)]
+fn scenario_defensive_tax_rules_exit_load_and_simulation_defensive_coverage() {
+    portfolio_formal::scenarios::cross_domain::check_elss_scheme_decision(
+        AssetKind::MutualFund,
+        b"Mirae Asset ELSS Tax Saver Fund",
+        true,
+    );
+    portfolio_formal::scenarios::cross_domain::check_elss_scheme_decision(
+        AssetKind::Stock,
+        b"Mirae Asset ELSS Tax Saver Fund",
+        false,
+    );
+    portfolio_formal::scenarios::cross_domain::check_lot_lock_decision(
+        CivilDate { year: 2023, month: 1, day: 1 },
+        CivilDate { year: 2024, month: 1, day: 1 },
+        true,
+    );
+    portfolio_formal::scenarios::cross_domain::check_lot_lock_decision(
+        CivilDate { year: 2020, month: 1, day: 1 },
+        CivilDate { year: 2024, month: 1, day: 1 },
+        false,
+    );
+    portfolio_formal::scenarios::cross_domain::check_allocation_case(
+        [60, 30, 10, 0],
+        [6000, 3000, 1000, 0],
+        100,
+        100,
+    );
+    portfolio_formal::scenarios::tax_rules::check_rules_case(
+        RulesFormalCase::ExitLoad(ExitLoadCheck {
+            category: ExitLoadCategory::Liquid,
+            buy_date: CivilDate { year: 2023, month: 1, day: 1 },
+            sell_date: CivilDate { year: 2023, month: 1, day: 2 },
+            value: 10000000,
+            override_rate: None,
+            expected_load: 700,
+        }),
+    );
+    portfolio_formal::scenarios::tax_rules::check_rules_case(
+        RulesFormalCase::ExitLoad(ExitLoadCheck {
+            category: ExitLoadCategory::Liquid,
+            buy_date: CivilDate { year: 2023, month: 1, day: 1 },
+            sell_date: CivilDate { year: 2023, month: 1, day: 3 },
+            value: 10000000,
+            override_rate: None,
+            expected_load: 650,
+        }),
+    );
+    portfolio_formal::scenarios::tax_rules::check_rules_case(
+        RulesFormalCase::ExitLoad(ExitLoadCheck {
+            category: ExitLoadCategory::Liquid,
+            buy_date: CivilDate { year: 2023, month: 1, day: 1 },
+            sell_date: CivilDate { year: 2023, month: 1, day: 4 },
+            value: 10000000,
+            override_rate: None,
+            expected_load: 600,
+        }),
+    );
+    portfolio_formal::scenarios::tax_rules::check_rules_case(
+        RulesFormalCase::ExitLoad(ExitLoadCheck {
+            category: ExitLoadCategory::Liquid,
+            buy_date: CivilDate { year: 2023, month: 1, day: 1 },
+            sell_date: CivilDate { year: 2023, month: 1, day: 5 },
+            value: 10000000,
+            override_rate: None,
+            expected_load: 550,
+        }),
+    );
+    portfolio_formal::scenarios::tax_rules::check_rules_case(
+        RulesFormalCase::ExitLoad(ExitLoadCheck {
+            category: ExitLoadCategory::Liquid,
+            buy_date: CivilDate { year: 2023, month: 1, day: 1 },
+            sell_date: CivilDate { year: 2023, month: 1, day: 6 },
+            value: 10000000,
+            override_rate: None,
+            expected_load: 500,
+        }),
+    );
+    portfolio_formal::scenarios::tax_rules::check_rules_case(
+        RulesFormalCase::ExitLoad(ExitLoadCheck {
+            category: ExitLoadCategory::Liquid,
+            buy_date: CivilDate { year: 2023, month: 1, day: 1 },
+            sell_date: CivilDate { year: 2023, month: 1, day: 7 },
+            value: 10000000,
+            override_rate: None,
+            expected_load: 450,
+        }),
+    );
+    portfolio_formal::scenarios::tax_rules::check_rules_case(
+        RulesFormalCase::ExitLoad(ExitLoadCheck {
+            category: ExitLoadCategory::Liquid,
+            buy_date: CivilDate { year: 2023, month: 1, day: 1 },
+            sell_date: CivilDate { year: 2023, month: 1, day: 9 },
+            value: 10000000,
+            override_rate: None,
+            expected_load: 0,
+        }),
+    );
+    portfolio_formal::scenarios::tax_rules::check_rules_case(
+        RulesFormalCase::ExitLoad(ExitLoadCheck {
+            category: ExitLoadCategory::Arbitrage,
+            buy_date: CivilDate { year: 2023, month: 1, day: 1 },
+            sell_date: CivilDate { year: 2023, month: 1, day: 16 },
+            value: 10000000,
+            override_rate: None,
+            expected_load: 25000,
+        }),
+    );
+    portfolio_formal::scenarios::tax_rules::check_rules_case(
+        RulesFormalCase::ExitLoad(ExitLoadCheck {
+            category: ExitLoadCategory::Arbitrage,
+            buy_date: CivilDate { year: 2023, month: 1, day: 1 },
+            sell_date: CivilDate { year: 2023, month: 2, day: 5 },
+            value: 10000000,
+            override_rate: None,
+            expected_load: 0,
+        }),
+    );
+    portfolio_formal::scenarios::tax_rules::check_rules_case(
+        RulesFormalCase::ExitLoad(ExitLoadCheck {
+            category: ExitLoadCategory::Debt,
+            buy_date: CivilDate { year: 2023, month: 1, day: 1 },
+            sell_date: CivilDate { year: 2023, month: 2, day: 15 },
+            value: 10000000,
+            override_rate: None,
+            expected_load: 50000,
+        }),
+    );
+    portfolio_formal::scenarios::tax_rules::check_rules_case(
+        RulesFormalCase::ExitLoad(ExitLoadCheck {
+            category: ExitLoadCategory::Debt,
+            buy_date: CivilDate { year: 2023, month: 1, day: 1 },
+            sell_date: CivilDate { year: 2023, month: 5, day: 1 },
+            value: 10000000,
+            override_rate: None,
+            expected_load: 0,
+        }),
     );
 }

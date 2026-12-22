@@ -11,6 +11,14 @@
 /// - `SWP`, `STP IN`, `STP OUT`, `SWITCH IN`, `SWITCH OUT`, and `BONUS` are matched
 ///   explicitly before generic `PURCHASE` / `REDEMPTION` fallbacks.
 pub fn normalize_cas_tx_type(raw: &str) -> &'static str {
+    if raw.is_ascii() {
+        return portfolio_exact::decision::normalize_cas_tx_type(raw.as_bytes()).as_str();
+    }
+    normalize_cas_tx_type_legacy(raw)
+}
+
+/// Legacy Unicode-trimming implementation retained for non-ASCII descriptions.
+fn normalize_cas_tx_type_legacy(raw: &str) -> &'static str {
     let upper = raw.trim().to_ascii_uppercase();
 
     if upper.contains("REVERSAL") || upper.contains("REVERSED") {

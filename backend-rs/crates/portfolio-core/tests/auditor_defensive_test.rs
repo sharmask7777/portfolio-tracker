@@ -136,6 +136,87 @@ fn fixture_bool(item: &serde_json::Value, key: &str) -> bool {
         .unwrap_or_else(|| panic!("missing bool field {key}"))
 }
 
+const DEFENSIVE_SCENARIO_JSON: &str =
+    include_str!("../../../formal/scenarios/defensive_remaining.json");
+
+fn defensive_scenarios() -> &'static serde_json::Value {
+    use std::sync::OnceLock;
+    static SCENARIOS: OnceLock<serde_json::Value> = OnceLock::new();
+    SCENARIOS.get_or_init(|| {
+        serde_json::from_str(DEFENSIVE_SCENARIO_JSON)
+            .unwrap_or_else(|_| panic!("valid defensive scenario fixture JSON"))
+    })
+}
+
+fn defensive_fixture_item(id: &str) -> &'static serde_json::Value {
+    defensive_scenarios()
+        .get("defensive_cases")
+        .and_then(serde_json::Value::as_array)
+        .and_then(|items| {
+            items
+                .iter()
+                .find(|item| item.get("id").and_then(serde_json::Value::as_str) == Some(id))
+        })
+        .unwrap_or_else(|| panic!("missing defensive fixture {id}"))
+}
+
+fn fixture_date(item: &serde_json::Value, key: &str) -> NaiveDate {
+    NaiveDate::from_str(fixture_str(item, key))
+        .unwrap_or_else(|_| panic!("valid fixture date {key}"))
+}
+
+fn fixture_asset_type(value: &str) -> AssetType {
+    match value {
+        "MutualFund" => AssetType::MutualFund,
+        "Stock" => AssetType::Stock,
+        "FixedDeposit" => AssetType::FixedDeposit,
+        "Epf" => AssetType::Epf,
+        "Ppf" => AssetType::Ppf,
+        "Sgb" => AssetType::Sgb,
+        "PhysicalGold" => AssetType::PhysicalGold,
+        other => panic!("unsupported fixture asset kind {other}"),
+    }
+}
+
+fn fixture_holding_type(value: &str) -> HoldingType {
+    match value {
+        "ShortTerm" => HoldingType::ShortTerm,
+        "LongTerm" => HoldingType::LongTerm,
+        other => panic!("unsupported fixture holding kind {other}"),
+    }
+}
+
+fn fixture_tax_type(value: &str) -> TaxType {
+    match value {
+        "Stcg" => TaxType::Stcg,
+        "Ltcg" => TaxType::Ltcg,
+        "Slab" => TaxType::Slab,
+        other => panic!("unsupported fixture tax type {other}"),
+    }
+}
+
+fn units(value: &str) -> Units {
+    Units::from_str(value).unwrap_or_else(|_| panic!("valid fixture units {value}"))
+}
+
+fn nav(value: &str) -> Nav {
+    Nav::from_str(value).unwrap_or_else(|_| panic!("valid fixture nav {value}"))
+}
+
+fn fixture_asset_category(value: &str) -> portfolio_core::classification::AssetCategory {
+    use portfolio_core::classification::AssetCategory;
+    match value {
+        "Equity" => AssetCategory::Equity,
+        "Debt" => AssetCategory::Debt,
+        "Hybrid" => AssetCategory::Hybrid,
+        "Gold" => AssetCategory::Gold,
+        "Cash" => AssetCategory::Cash,
+        "Arbitrage" => AssetCategory::Arbitrage,
+        "Other" => AssetCategory::Other,
+        other => panic!("unsupported fixture asset category {other}"),
+    }
+}
+
 #[test]
 fn test_get_latest_units_fractional_dust_does_not_resurrect_earlier_balance() {
     // Buy 500 units with balance 500
@@ -216,84 +297,72 @@ fn test_dividend_reinvestment_does_not_count_as_external_cash_outflow() {
 fn test_leap_year_holding_period_statutory_anniversary() {
     // Bought on 2024-01-01 (2024 is leap year, 366 days).
     // Sold on 2024-12-31: exactly 365 days elapsed, but NOT more than 12 months (anniversary is 2025-01-01).
-    let buy_date = NaiveDate::from_ymd_opt(2024, 1, 1).unwrap();
-    let sell_date = NaiveDate::from_ymd_opt(2024, 12, 31).unwrap();
-
-    let classification = TaxClassification::classify(
-        true,
-        buy_date,
-        sell_date,
-        Decimal::from_str("0.30").unwrap(),
-    );
-    assert_eq!(
-        classification.holding_type,
-        HoldingType::ShortTerm,
-        "Selling before completing 12 months in a leap year is Short-Term Capital Gain (<= 12 months)!"
-    );
-    assert_eq!(classification.tax_type, TaxType::Stcg);
-
     // Sold on 2025-01-02: more than 12 months -> Long-Term
-    let sell_date_lt = NaiveDate::from_ymd_opt(2025, 1, 2).unwrap();
-    let classification_lt = TaxClassification::classify(
-        true,
-        buy_date,
-        sell_date_lt,
-        Decimal::from_str("0.30").unwrap(),
-    );
-    assert_eq!(classification_lt.holding_type, HoldingType::LongTerm);
-    assert_eq!(classification_lt.tax_type, TaxType::Ltcg);
+    let item = defensive_fixture_item("leap_year_holding_period_statutory_anniversary");
+    let checks = item
+        .get("checks")
+        .and_then(serde_json::Value::as_array)
+        .unwrap_or_else(|| panic!("missing fixture checks"));
+    for check in checks {
+        let buy_date = fixture_date(check, "buy_date");
+        let sell_date = fixture_date(check, "sell_date");
+        let classification = TaxClassification::classify(
+            fixture_bool(check, "is_equity"),
+            buy_date,
+            sell_date,
+            Decimal::from_str(fixture_str(check, "tax_slab")).unwrap(),
+        );
+        assert_eq!(
+            classification.holding_type,
+            fixture_holding_type(fixture_str(check, "expected_holding_kind")),
+            "Selling before completing 12 months in a leap year is Short-Term Capital Gain (<= 12 months)!"
+        );
+        assert_eq!(
+            classification.tax_type,
+            fixture_tax_type(fixture_str(check, "expected_tax_kind"))
+        );
+    }
 }
 
 #[test]
 fn test_gold_silver_and_international_funds_are_not_equity() {
-    assert!(!is_equity(
-        AssetType::MutualFund,
-        "Nippon India ETF Gold BeES"
-    ));
-    assert!(!is_equity(AssetType::MutualFund, "HDFC Gold Fund"));
-    assert!(!is_equity(
-        AssetType::MutualFund,
-        "ICICI Prudential Silver ETF"
-    ));
-    assert!(!is_equity(
-        AssetType::MutualFund,
-        "Motilal Oswal Nasdaq 100 FoF"
-    ));
-    assert!(!is_equity(
-        AssetType::MutualFund,
-        "Franklin Asian Equity Fund of Fund"
-    ));
-    assert!(!is_equity(AssetType::MutualFund, "DSP World Gold Fund"));
-
-    // Domestic equity funds remain equity
-    assert!(is_equity(
-        AssetType::MutualFund,
-        "Parag Parikh Flexi Cap Fund"
-    ));
-    assert!(is_equity(AssetType::MutualFund, "SBI Small Cap Fund"));
+    let item = defensive_fixture_item("gold_silver_and_international_funds_are_not_equity");
+    let asset_type = fixture_asset_type(fixture_str(item, "asset_kind"));
+    let checks = item
+        .get("checks")
+        .and_then(serde_json::Value::as_array)
+        .unwrap_or_else(|| panic!("missing fixture checks"));
+    for check in checks {
+        assert_eq!(
+            is_equity(asset_type, fixture_str(check, "name")),
+            fixture_bool(check, "expected")
+        );
+    }
 }
 
 #[test]
 fn test_grandfathering_not_applied_to_short_term_redemptions() {
     // Bought 2018-01-05 (before Jan 31, 2018), but sold 2018-05-10 (holding period ~4 months, STCG)
-    let buy_date = NaiveDate::from_ymd_opt(2018, 1, 5).unwrap();
-    let sell_date = NaiveDate::from_ymd_opt(2018, 5, 10).unwrap();
-    let units = Units::from_str("100.0000").unwrap();
-    let buy_nav = Nav::from_str("50.0000").unwrap();
-    let sell_nav = Nav::from_str("80.0000").unwrap();
-    let fmv = Some(Nav::from_str("70.0000").unwrap());
+    let item = defensive_fixture_item("grandfathering_not_applied_to_short_term_redemptions");
+    let buy_date = fixture_date(item, "buy_date");
+    let sell_date = fixture_date(item, "sell_date");
+    let sell_units = units(fixture_str(item, "units"));
+    let buy_nav = nav(fixture_str(item, "buy_nav"));
+    let sell_nav = nav(fixture_str(item, "sell_nav"));
+    let fmv = Some(nav(fixture_str(item, "fmv_nav")));
 
     let (deemed_cost, is_gf, _, _, _) = compute_deemed_cost(
-        buy_date, sell_date, units, buy_nav, sell_nav, fmv, true, false,
+        buy_date, sell_date, sell_units, buy_nav, sell_nav, fmv, true, false,
     );
 
-    assert!(
-        !is_gf,
+    assert_eq!(
+        is_gf,
+        fixture_bool(item, "expected_is_grandfathered"),
         "Short-term capital asset can never be grandfathered under Section 55(2)(ac)!"
     );
     assert_eq!(
         deemed_cost,
-        buy_nav * units,
+        Money::from_str(fixture_str(item, "expected_deemed_cost")).unwrap(),
         "Deemed cost for short-term gain must be actual cost of acquisition!"
     );
 }
@@ -304,26 +373,27 @@ fn test_section_50aa_debt_loss_set_off_with_stcg() {
     // - Section 50AA Debt STCL of -₹20,000 (realized_slab = -20000)
     // - Equity STCG of +₹50,000 (realized_stcg = +50000)
     // - Equity LTCG of +₹30,000 (realized_ltcg = +30000)
-    let stcg = Money::from_str("50000.00").unwrap();
-    let ltcg = Money::from_str("30000.00").unwrap();
-    let slab_loss = Money::from_str("-20000.00").unwrap();
+    let item = defensive_fixture_item("section_50aa_debt_loss_set_off_with_stcg");
+    let stcg = Money::from_str(fixture_str(item, "realized_stcg")).unwrap();
+    let ltcg = Money::from_str(fixture_str(item, "realized_ltcg")).unwrap();
+    let slab_loss = Money::from_str(fixture_str(item, "realized_slab")).unwrap();
 
     let (taxable_stcg, taxable_ltcg, taxable_slab) =
         apply_capital_loss_set_off_with_slab(stcg, ltcg, slab_loss);
 
     assert_eq!(
         taxable_slab,
-        Money::ZERO,
+        Money::from_str(fixture_str(item, "expected_taxable_slab")).unwrap(),
         "Slab loss should be fully absorbed"
     );
     assert_eq!(
         taxable_stcg,
-        Money::from_str("30000.00").unwrap(),
+        Money::from_str(fixture_str(item, "expected_taxable_stcg")).unwrap(),
         "Section 50AA STCL of 20,000 should set off Equity STCG down to 30,000!"
     );
     assert_eq!(
         taxable_ltcg,
-        Money::from_str("30000.00").unwrap(),
+        Money::from_str(fixture_str(item, "expected_taxable_ltcg")).unwrap(),
         "LTCG remains untouched since STCL was absorbed by STCG"
     );
 }
@@ -453,19 +523,17 @@ fn test_reversal_lots_purchase_and_redemption() {
 fn test_normalize_cas_tx_type_ordering() {
     use portfolio_core::parser::normalize_cas_tx_type;
 
-    assert_eq!(normalize_cas_tx_type("SIP Reversal"), "REVERSAL");
-    assert_eq!(
-        normalize_cas_tx_type("Dividend Reinvestment"),
-        "DIVIDEND_REINVEST"
-    );
-    assert_eq!(
-        normalize_cas_tx_type("Purchase Reinvest"),
-        "DIVIDEND_REINVEST"
-    );
-    assert_eq!(normalize_cas_tx_type("SWP"), "SWP");
-    assert_eq!(normalize_cas_tx_type("STP In"), "STP_IN");
-    assert_eq!(normalize_cas_tx_type("STP Out"), "STP_OUT");
-    assert_eq!(normalize_cas_tx_type("Bonus Allotment"), "BONUS");
+    let item = defensive_fixture_item("normalize_cas_tx_type_ordering");
+    let checks = item
+        .get("checks")
+        .and_then(serde_json::Value::as_array)
+        .unwrap_or_else(|| panic!("missing fixture checks"));
+    for check in checks {
+        assert_eq!(
+            normalize_cas_tx_type(fixture_str(check, "raw")),
+            fixture_str(check, "expected")
+        );
+    }
 }
 
 #[test]
@@ -585,321 +653,241 @@ fn test_calculate_drag_attribution_with_negative_xirr() {
 
 #[test]
 fn test_classification_and_parser_and_insights_coverage() {
-    use portfolio_core::classification::{AssetCategory, is_domestic_equity_scheme};
+    use portfolio_core::classification::is_domestic_equity_scheme;
     use portfolio_core::insights::{InsightInput, generate_smart_insights};
     use portfolio_core::parser::normalize_cas_tx_type;
 
+    let item = defensive_fixture_item("classification_and_parser_and_insights_coverage");
+
     // Test AssetCategory methods
-    for cat in [
-        AssetCategory::Equity,
-        AssetCategory::Debt,
-        AssetCategory::Hybrid,
-        AssetCategory::Gold,
-        AssetCategory::Cash,
-        AssetCategory::Arbitrage,
-        AssetCategory::Other,
-    ] {
+    let categories = item
+        .get("asset_categories")
+        .and_then(serde_json::Value::as_array)
+        .unwrap_or_else(|| panic!("missing asset_categories fixture"));
+    for category in categories {
+        let cat = fixture_asset_category(
+            category
+                .as_str()
+                .unwrap_or_else(|| panic!("valid asset category")),
+        );
         assert_ne!(cat.display_name(), "");
         assert_ne!(cat.color(), "");
     }
 
     // Test is_domestic_equity_scheme keywords
-    assert!(!is_domestic_equity_scheme(
-        "Aditya Birla Sun Life Liquid Fund"
-    ));
-    assert!(!is_domestic_equity_scheme("HDFC Short Term Debt Fund"));
-    assert!(!is_domestic_equity_scheme(
-        "ICICI Prudential Multi Asset Fund"
-    ));
-    assert!(!is_domestic_equity_scheme("Nippon India Gold ETF"));
-    assert!(!is_domestic_equity_scheme(
-        "SBI International Global Opportunities Fund"
-    ));
-    assert!(!is_domestic_equity_scheme(
-        "Franklin Templeton Treasury Bill Fund"
-    ));
-    assert!(is_domestic_equity_scheme("UTI Nifty 50 Index Fund"));
+    let equity_checks = item
+        .get("equity_checks")
+        .and_then(serde_json::Value::as_array)
+        .unwrap_or_else(|| panic!("missing equity_checks fixture"));
+    for check in equity_checks {
+        assert_eq!(
+            is_domestic_equity_scheme(fixture_str(check, "name")),
+            fixture_bool(check, "expected")
+        );
+    }
 
     // Test normalize_cas_tx_type cases
-    assert_eq!(normalize_cas_tx_type("REVERSAL OF PURCHASE"), "REVERSAL");
-    assert_eq!(normalize_cas_tx_type("STAMP DUTY CHARGED"), "STAMP_DUTY");
-    assert_eq!(normalize_cas_tx_type("SYSTEMATIC WITHDRAWAL PLAN"), "SWP");
-    assert_eq!(normalize_cas_tx_type("STP IN FROM SCHEME"), "STP_IN");
-    assert_eq!(normalize_cas_tx_type("STP OUT TO SCHEME"), "STP_OUT");
-    assert_eq!(normalize_cas_tx_type("SWITCH IN FROM OTHER"), "SWITCH_IN");
-    assert_eq!(normalize_cas_tx_type("SWITCH OUT TO OTHER"), "SWITCH_OUT");
-    assert_eq!(
-        normalize_cas_tx_type("DIVIDEND REINVESTMENT"),
-        "DIVIDEND_REINVEST"
-    );
-    assert_eq!(normalize_cas_tx_type("IDCW PAYOUT"), "DIVIDEND_PAYOUT");
-    assert_eq!(normalize_cas_tx_type("BONUS ISSUE ALLOTMENT"), "BONUS");
-    assert_eq!(normalize_cas_tx_type("SIP REGISTRATION INSTALLMENT"), "SIP");
-    assert_eq!(normalize_cas_tx_type("REDEMPTION PROCEEDS"), "REDEMPTION");
-    assert_eq!(normalize_cas_tx_type("PURCHASE OF UNITS"), "PURCHASE");
-    assert_eq!(normalize_cas_tx_type("BUY TRANSACTION"), "PURCHASE");
-    assert_eq!(normalize_cas_tx_type("NFO ALLOTMENT"), "PURCHASE");
-    assert_eq!(normalize_cas_tx_type("ALLOTMENT UNITS"), "PURCHASE");
-    assert_eq!(normalize_cas_tx_type("UNRECOGNIZED TRANSACTION"), "OTHER");
+    let cas_checks = item
+        .get("cas_tx_checks")
+        .and_then(serde_json::Value::as_array)
+        .unwrap_or_else(|| panic!("missing cas_tx_checks fixture"));
+    for check in cas_checks {
+        assert_eq!(
+            normalize_cas_tx_type(fixture_str(check, "raw")),
+            fixture_str(check, "expected")
+        );
+    }
 
     // Test smart insights proliferation
+    let insight_input = item
+        .get("insight_input")
+        .unwrap_or_else(|| panic!("missing insight_input fixture"));
     let insights = generate_smart_insights(&InsightInput {
-        total_value: Money::from_str("1000000.00").unwrap(),
-        regular_plan_value: Money::ZERO,
-        potential_annual_ter_savings: Money::ZERO,
-        max_single_stock_pct: 15.0,
-        max_single_stock_name: Some("RELIANCE".to_string()),
-        active_scheme_count: 18,
+        total_value: Money::from_str(fixture_str(insight_input, "total_value")).unwrap(),
+        regular_plan_value: Money::from_str(fixture_str(insight_input, "regular_plan_value"))
+            .unwrap(),
+        potential_annual_ter_savings: Money::from_str(fixture_str(
+            insight_input,
+            "potential_annual_ter_savings",
+        ))
+        .unwrap(),
+        max_single_stock_pct: fixture_str(insight_input, "max_single_stock_pct")
+            .parse::<f64>()
+            .unwrap(),
+        max_single_stock_name: Some(
+            fixture_str(insight_input, "max_single_stock_name").to_string(),
+        ),
+        active_scheme_count: usize::try_from(
+            insight_input
+                .get("active_scheme_count")
+                .and_then(serde_json::Value::as_u64)
+                .unwrap_or_else(|| panic!("missing active_scheme_count")),
+        )
+        .unwrap(),
     });
-    assert!(insights.iter().any(|i| i.code == "SCHEME_PROLIFERATION"));
-    assert!(
-        insights
-            .iter()
-            .any(|i| i.code == "SINGLE_STOCK_CONCENTRATION")
-    );
+    let expected_insights = item
+        .get("expected_insights")
+        .unwrap_or_else(|| panic!("missing expected_insights fixture"));
+    let expected_codes = expected_insights
+        .get("codes")
+        .and_then(serde_json::Value::as_array)
+        .unwrap_or_else(|| panic!("missing expected insight codes"));
+    for code in expected_codes {
+        let expected_code = code
+            .as_str()
+            .unwrap_or_else(|| panic!("valid expected insight code"));
+        assert!(insights.iter().any(|i| i.code == expected_code));
+    }
 }
 
 #[test]
 fn test_tax_rules_exit_load_and_simulation_defensive_coverage() {
-    use portfolio_core::holdings::{Transaction, TransactionType};
     use portfolio_core::tax::{
         get_exit_load, parse_exit_load_from_metadata, simulate_sell_transactions_with_metadata,
     };
-    use portfolio_core::types::{AssetType, Money, Nav, Units};
+    use portfolio_core::types::Money;
     use rust_decimal::Decimal;
     use std::str::FromStr;
 
+    let item = defensive_fixture_item("tax_rules_exit_load_and_simulation_defensive_coverage");
+
     // Exit load metadata string parsing
-    assert_eq!(
-        parse_exit_load_from_metadata("Nil beyond 365 days", 400),
-        Some(Decimal::ZERO)
-    );
-    assert_eq!(
-        parse_exit_load_from_metadata("No exit load after 90 days", 100),
-        Some(Decimal::ZERO)
-    );
-    assert_eq!(
-        parse_exit_load_from_metadata("No exit load after 90 days", 30),
-        None
-    );
-    assert_eq!(
-        parse_exit_load_from_metadata("1% if redeemed within 365 days", 180),
-        Some(Decimal::from_str("0.01").unwrap())
-    );
-    assert_eq!(
-        parse_exit_load_from_metadata("1% if redeemed within 365 days", 400),
-        Some(Decimal::ZERO)
-    );
-    assert_eq!(
-        parse_exit_load_from_metadata("nil", 10),
-        Some(Decimal::ZERO)
-    );
-    assert_eq!(parse_exit_load_from_metadata("", 10), None);
+    let metadata_checks = item
+        .get("metadata_parse_checks")
+        .and_then(serde_json::Value::as_array)
+        .unwrap_or_else(|| panic!("missing metadata_parse_checks fixture"));
+    for check in metadata_checks {
+        let expected = check
+            .get("expected_rate")
+            .and_then(serde_json::Value::as_str)
+            .map(|value| Decimal::from_str(value).unwrap());
+        assert_eq!(
+            parse_exit_load_from_metadata(
+                fixture_str(check, "metadata"),
+                check
+                    .get("holding_days")
+                    .and_then(serde_json::Value::as_i64)
+                    .unwrap_or_else(|| panic!("missing holding_days"))
+            ),
+            expected
+        );
+    }
 
     // Test is_elss_scheme and is_lot_locked
     use portfolio_core::tax::{is_elss_scheme, is_lot_locked};
-    assert!(is_elss_scheme(
-        AssetType::MutualFund,
-        "Mirae Asset ELSS Tax Saver Fund"
-    ));
-    assert!(!is_elss_scheme(
-        AssetType::Stock,
-        "Mirae Asset ELSS Tax Saver Fund"
-    ));
-    assert!(is_lot_locked(
-        NaiveDate::from_ymd_opt(2023, 1, 1).unwrap(),
-        NaiveDate::from_ymd_opt(2024, 1, 1).unwrap()
-    ));
-    assert!(!is_lot_locked(
-        NaiveDate::from_ymd_opt(2020, 1, 1).unwrap(),
-        NaiveDate::from_ymd_opt(2024, 1, 1).unwrap()
-    ));
+    let elss_checks = item
+        .get("elss_scheme_checks")
+        .and_then(serde_json::Value::as_array)
+        .unwrap_or_else(|| panic!("missing elss_scheme_checks fixture"));
+    for check in elss_checks {
+        assert_eq!(
+            is_elss_scheme(
+                fixture_asset_type(fixture_str(check, "asset_kind")),
+                fixture_str(check, "name")
+            ),
+            fixture_bool(check, "expected")
+        );
+    }
+    let lock_checks = item
+        .get("lot_lock_checks")
+        .and_then(serde_json::Value::as_array)
+        .unwrap_or_else(|| panic!("missing lot_lock_checks fixture"));
+    for check in lock_checks {
+        assert_eq!(
+            is_lot_locked(
+                fixture_date(check, "purchase_date"),
+                fixture_date(check, "as_of_date")
+            ),
+            fixture_bool(check, "expected_locked")
+        );
+    }
 
     // Test AssetAllocationBreakdown normalize with non-zero
     use portfolio_core::xray::AssetAllocationBreakdown;
+    let allocation = item
+        .get("allocation")
+        .unwrap_or_else(|| panic!("missing allocation fixture"));
+    let components = allocation
+        .get("components")
+        .and_then(serde_json::Value::as_array)
+        .unwrap_or_else(|| panic!("missing allocation components"));
+    let component = |index: usize| {
+        Decimal::from_str(
+            components[index]
+                .as_str()
+                .unwrap_or_else(|| panic!("valid allocation component")),
+        )
+        .unwrap()
+    };
     let alloc = AssetAllocationBreakdown {
-        equity: Decimal::from(60),
-        debt: Decimal::from(30),
-        cash: Decimal::from(10),
-        alternatives: Decimal::ZERO,
+        equity: component(0),
+        debt: component(1),
+        cash: component(2),
+        alternatives: component(3),
     };
     let norm = alloc.normalize();
-    assert_eq!(norm.total(), Decimal::from(100));
-
-    let d0 = NaiveDate::from_ymd_opt(2023, 1, 1).unwrap();
-    let liquid_val = Money::from_str("100000.00").unwrap();
-
-    // Liquid graduated schedule
-    assert!(
-        get_exit_load(
-            "Nippon India Liquid Fund",
-            AssetType::MutualFund,
-            d0,
-            d0 + chrono::Duration::days(1),
-            liquid_val,
-            None
-        )
-        .to_decimal()
-            > Decimal::ZERO
-    );
-    assert!(
-        get_exit_load(
-            "Nippon India Liquid Fund",
-            AssetType::MutualFund,
-            d0,
-            d0 + chrono::Duration::days(2),
-            liquid_val,
-            None
-        )
-        .to_decimal()
-            > Decimal::ZERO
-    );
-    assert!(
-        get_exit_load(
-            "Nippon India Liquid Fund",
-            AssetType::MutualFund,
-            d0,
-            d0 + chrono::Duration::days(3),
-            liquid_val,
-            None
-        )
-        .to_decimal()
-            > Decimal::ZERO
-    );
-    assert!(
-        get_exit_load(
-            "Nippon India Liquid Fund",
-            AssetType::MutualFund,
-            d0,
-            d0 + chrono::Duration::days(4),
-            liquid_val,
-            None
-        )
-        .to_decimal()
-            > Decimal::ZERO
-    );
-    assert!(
-        get_exit_load(
-            "Nippon India Liquid Fund",
-            AssetType::MutualFund,
-            d0,
-            d0 + chrono::Duration::days(5),
-            liquid_val,
-            None
-        )
-        .to_decimal()
-            > Decimal::ZERO
-    );
-    assert!(
-        get_exit_load(
-            "Nippon India Liquid Fund",
-            AssetType::MutualFund,
-            d0,
-            d0 + chrono::Duration::days(6),
-            liquid_val,
-            None
-        )
-        .to_decimal()
-            > Decimal::ZERO
-    );
+    let expected_total = allocation
+        .get("expected_total_numerator")
+        .and_then(serde_json::Value::as_i64)
+        .unwrap_or_else(|| panic!("missing expected_total_numerator"));
+    let expected_denominator = allocation
+        .get("expected_denominator")
+        .and_then(serde_json::Value::as_i64)
+        .unwrap_or_else(|| panic!("missing expected_denominator"));
     assert_eq!(
-        get_exit_load(
-            "Nippon India Liquid Fund",
-            AssetType::MutualFund,
-            d0,
-            d0 + chrono::Duration::days(8),
-            liquid_val,
-            None
-        ),
-        Money::ZERO
+        norm.total(),
+        Decimal::from(expected_total) * Decimal::from(expected_denominator)
+            / Decimal::from(expected_denominator)
     );
 
-    // Arbitrage fund exit load
-    assert!(
-        get_exit_load(
-            "Kotak Equity Arbitrage Fund",
-            AssetType::MutualFund,
-            d0,
-            d0 + chrono::Duration::days(15),
-            liquid_val,
-            None
-        )
-        .to_decimal()
-            > Decimal::ZERO
-    );
-    assert_eq!(
-        get_exit_load(
-            "Kotak Equity Arbitrage Fund",
-            AssetType::MutualFund,
-            d0,
-            d0 + chrono::Duration::days(35),
-            liquid_val,
-            None
-        ),
-        Money::ZERO
-    );
-
-    // Debt fund default exit load (<90 days vs >=90 days)
-    assert!(
-        get_exit_load(
-            "HDFC Corporate Bond Fund",
-            AssetType::MutualFund,
-            d0,
-            d0 + chrono::Duration::days(45),
-            liquid_val,
-            None
-        )
-        .to_decimal()
-            > Decimal::ZERO
-    );
-    assert_eq!(
-        get_exit_load(
-            "HDFC Corporate Bond Fund",
-            AssetType::MutualFund,
-            d0,
-            d0 + chrono::Duration::days(120),
-            liquid_val,
-            None
-        ),
-        Money::ZERO
-    );
+    let exit_checks = item
+        .get("exit_load_checks")
+        .and_then(serde_json::Value::as_array)
+        .unwrap_or_else(|| panic!("missing exit_load_checks fixture"));
+    for check in exit_checks {
+        let value = Money::from_str(fixture_str(check, "value")).unwrap();
+        let load = get_exit_load(
+            fixture_str(check, "fund_name"),
+            fixture_asset_type(fixture_str(check, "asset_kind")),
+            fixture_date(check, "buy_date"),
+            fixture_date(check, "sell_date"),
+            value,
+            None,
+        );
+        match fixture_str(check, "expected_relation") {
+            "positive" => {
+                assert!(load.to_decimal() > Decimal::ZERO);
+            }
+            "zero" => assert_eq!(load, Money::ZERO),
+            other => panic!("unsupported expected relation {other}"),
+        }
+    }
 
     // simulate_sell_transactions_with_metadata error branches
-    let tx = Transaction::new(
-        "tx-1",
-        NaiveDate::from_ymd_opt(2023, 1, 1).unwrap(),
-        TransactionType::Purchase,
-        Money::from_str("10000.00").unwrap(),
-        Units::from_str("100.0000").unwrap(),
-        Nav::from_str("100.0000").unwrap(),
-        Units::from_str("100.0000").unwrap(),
+    let sell_errors = item
+        .get("sell_error_checks")
+        .unwrap_or_else(|| panic!("missing sell_error_checks fixture"));
+    let tx = parse_fixture_transaction(
+        sell_errors
+            .get("transaction")
+            .unwrap_or_else(|| panic!("missing sell error transaction")),
     );
-
-    // 1. Zero units error
-    let res_zero = simulate_sell_transactions_with_metadata(
-        "HDFC Top 100",
-        AssetType::MutualFund,
-        std::slice::from_ref(&tx),
-        Units::ZERO,
-        NaiveDate::from_ymd_opt(2023, 6, 1).unwrap(),
-        Nav::from_str("110.0000").unwrap(),
-        Decimal::from_str("0.30").unwrap(),
-        None,
-        None,
-    );
-    assert!(res_zero.is_err());
-
-    // 2. Insufficient units error
-    let res_insuff = simulate_sell_transactions_with_metadata(
-        "HDFC Top 100",
-        AssetType::MutualFund,
-        &[tx],
-        Units::from_str("200.0000").unwrap(),
-        NaiveDate::from_ymd_opt(2023, 6, 1).unwrap(),
-        Nav::from_str("110.0000").unwrap(),
-        Decimal::from_str("0.30").unwrap(),
-        None,
-        None,
-    );
-    assert!(res_insuff.is_err());
+    for check in sell_errors
+        .get("checks")
+        .and_then(serde_json::Value::as_array)
+        .unwrap_or_else(|| panic!("missing sell_error_checks.checks"))
+    {
+        let result = simulate_sell_transactions_with_metadata(
+            fixture_str(sell_errors, "asset_name"),
+            fixture_asset_type(fixture_str(sell_errors, "asset_kind")),
+            std::slice::from_ref(&tx),
+            units(fixture_str(check, "units")),
+            fixture_date(sell_errors, "sell_date"),
+            nav(fixture_str(sell_errors, "current_nav")),
+            Decimal::from_str(fixture_str(sell_errors, "tax_slab")).unwrap(),
+            None,
+            None,
+        );
+        assert_eq!(result.is_err(), fixture_bool(check, "expected_error"));
+    }
 }

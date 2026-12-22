@@ -98,6 +98,14 @@ const NON_DOMESTIC_EQUITY_KEYWORDS: &[&str] = &[
 /// Debt, liquid, overnight, floating rate, banking & PSU, dynamic bond, credit risk,
 /// multi-asset, dynamic asset, equity savings, gold/silver, FoF, and international funds return `false`.
 pub fn is_domestic_equity_scheme(name: &str) -> bool {
+    if name.is_ascii() {
+        return portfolio_exact::decision::is_domestic_equity_name(name.as_bytes());
+    }
+    is_domestic_equity_scheme_legacy(name)
+}
+
+/// Legacy Unicode-aware lowercase keyword check retained for non-ASCII names.
+fn is_domestic_equity_scheme_legacy(name: &str) -> bool {
     let lower = name.trim().to_lowercase();
     !NON_DOMESTIC_EQUITY_KEYWORDS
         .iter()

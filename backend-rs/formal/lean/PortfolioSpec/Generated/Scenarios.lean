@@ -10,6 +10,8 @@ import PortfolioSpec.Tax.Rules
 import PortfolioSpec.Fifo
 import PortfolioSpec.Performance
 import PortfolioSpec.Xray
+import PortfolioSpec.Timeline
+import PortfolioSpec.CrossDomain
 import PortfolioSpec.Generated.SecurityCatalog
 
 namespace PortfolioSpec.Generated.Scenarios
@@ -21,6 +23,8 @@ open PortfolioSpec.Dates
 open PortfolioSpec.Fifo
 open PortfolioSpec.Performance
 open PortfolioSpec.Xray
+open PortfolioSpec.Timeline
+open PortfolioSpec.CrossDomain
 open PortfolioSpec.Generated.SecurityCatalog
 open PortfolioSpec.Tax.Classification
 open PortfolioSpec.Tax.Grandfathering
@@ -1092,5 +1096,873 @@ theorem scenario_defensive_build_portfolio_hierarchy_and_expense_analysis :
           expectedRootBps := [10000]
           sectorWeights := [6000000, 4000000]
           expectedSectorBps := [6000, 4000] }) = true := by decide
+
+theorem scenario_mock_portfolio_1_scheme_consolidation :
+    CrossDomain.certifyConsolidationCase
+      { transactions1 := [
+      { date := { year := 2023, month := 1, day := 10 }
+        kind := KernelTxKind.addition
+        units := 5000000
+        amount := -5000000
+        nav := 1000000
+        balance := 5000000 },
+      { date := { year := 2023, month := 6, day := 15 }
+        kind := KernelTxKind.addition
+        units := 4000000
+        amount := -5000000
+        nav := 1250000
+        balance := 9000000 }
+    ]
+        transactions2 := [
+      { date := { year := 2023, month := 3, day := 20 }
+        kind := KernelTxKind.addition
+        units := 2500000
+        amount := -3000000
+        nav := 1200000
+        balance := 2500000 }
+    ]
+        currentNav := 1500000
+        expectedUnits1 := 9000000
+        expectedInvested1 := 10000000
+        expectedCurrent1 := 13500000
+        expectedLotCount1 := 2
+        expectedUnits2 := 2500000
+        expectedInvested2 := 3000000
+        expectedCurrent2 := 3750000
+        expectedLotCount2 := 1
+        expectedTotalUnits := 11500000
+        expectedTotalInvested := 13000000
+        expectedTotalCurrent := 17250000
+        expectedTotalGain := 4250000 } &&
+    CrossDomain.certifyMetricsTaxCase
+      { transactions := [
+      { date := { year := 2023, month := 1, day := 10 }
+        kind := KernelTxKind.addition
+        units := 5000000
+        amount := -5000000
+        nav := 1000000
+        balance := 5000000 },
+      { date := { year := 2023, month := 6, day := 15 }
+        kind := KernelTxKind.addition
+        units := 4000000
+        amount := -5000000
+        nav := 1250000
+        balance := 9000000 }
+    ]
+        asOf := { year := 2024, month := 1, day := 10 }
+        currentNav := 1500000
+        taxSlab := { num := 3, den := 10 }
+        isEquity := true
+        expectedEstimatedTax := 416000
+        expectedPostTaxValue := 13084000
+        expectedPostTaxRatioNum := 30840
+        expectedPostTaxRatioDen := 100000 } &&
+    CrossDomain.certifyGuardCase
+      { transactions := [
+      { date := { year := 2023, month := 1, day := 10 }
+        kind := KernelTxKind.addition
+        units := 5000000
+        amount := -5000000
+        nav := 1000000
+        balance := 5000000 },
+      { date := { year := 2023, month := 6, day := 15 }
+        kind := KernelTxKind.addition
+        units := 4000000
+        amount := -5000000
+        nav := 1250000
+        balance := 9000000 }
+    ]
+        directions := [CrossDomain.GuardDirection.outflow, CrossDomain.GuardDirection.outflow]
+        asOf := { year := 2024, month := 1, day := 10 }
+        currentValue := 13500000
+        expectedHoldingDays := 365
+        expectedTotalInvested := 10000000
+        expectedTotalRedeemed := 13500000
+        expectedDecision := XirrGuardDecision.annualized } = true := by decide
+
+theorem scenario_mock_portfolio_2_fully_redeemed_zero_holdings :
+    CrossDomain.certifyFifoMetricsCase
+      { transactions := [
+      { date := { year := 2022, month := 1, day := 1 }
+        kind := KernelTxKind.addition
+        units := 10000000
+        amount := -10000000
+        nav := 1000000
+        balance := 10000000 },
+      { date := { year := 2023, month := 5, day := 15 }
+        kind := KernelTxKind.redemption
+        units := -10000000
+        amount := 15000000
+        nav := 1500000
+        balance := 0 }
+    ]
+        currentNav := 1600000
+        expectedLatestUnits := 0
+        expectedInvested := 0
+        expectedCurrent := 0
+        expectedTotalGain := 0
+        expectedRatioNum := 0
+        expectedRatioDen := 1
+        expectedLotCount := 0 } &&
+    CrossDomain.certifyRealizedTaxCase
+      { transactions := [
+      { date := { year := 2022, month := 1, day := 1 }
+        kind := KernelTxKind.addition
+        units := 10000000
+        amount := -10000000
+        nav := 1000000
+        balance := 10000000 },
+      { date := { year := 2023, month := 5, day := 15 }
+        kind := KernelTxKind.redemption
+        units := -10000000
+        amount := 15000000
+        nav := 1500000
+        balance := 0 }
+    ]
+        isEquity := true
+        taxSlab := { num := 3, den := 10 }
+        expectedTotal := 5000000
+        expectedStcg := none
+        expectedLtcg := none
+        expectedSlab := none } = true := by decide
+
+theorem scenario_mock_portfolio_3_partial_redemption_retained :
+    CrossDomain.certifyFifoMetricsCase
+      { transactions := [
+      { date := { year := 2022, month := 2, day := 1 }
+        kind := KernelTxKind.addition
+        units := 20000000
+        amount := -20000000
+        nav := 1000000
+        balance := 20000000 },
+      { date := { year := 2023, month := 4, day := 10 }
+        kind := KernelTxKind.redemption
+        units := -10000000
+        amount := 14000000
+        nav := 1400000
+        balance := 10000000 }
+    ]
+        currentNav := 1800000
+        expectedLatestUnits := 10000000
+        expectedInvested := 10000000
+        expectedCurrent := 18000000
+        expectedTotalGain := 8000000
+        expectedRatioNum := 4
+        expectedRatioDen := 5
+        expectedLotCount := 1 } &&
+    CrossDomain.certifyRealizedTaxCase
+      { transactions := [
+      { date := { year := 2022, month := 2, day := 1 }
+        kind := KernelTxKind.addition
+        units := 20000000
+        amount := -20000000
+        nav := 1000000
+        balance := 20000000 },
+      { date := { year := 2023, month := 4, day := 10 }
+        kind := KernelTxKind.redemption
+        units := -10000000
+        amount := 14000000
+        nav := 1400000
+        balance := 10000000 }
+    ]
+        isEquity := true
+        taxSlab := { num := 3, den := 10 }
+        expectedTotal := 4000000
+        expectedStcg := none
+        expectedLtcg := none
+        expectedSlab := none } = true := by decide
+
+theorem scenario_mock_portfolio_4_direct_equity_and_mf_intersection :
+    CrossDomain.certifyFifoMetricsCase
+      { transactions := [
+      { date := { year := 2024, month := 1, day := 5 }
+        kind := KernelTxKind.addition
+        units := 1000000
+        amount := -15000000
+        nav := 15000000
+        balance := 1000000 }
+    ]
+        currentNav := 18500000
+        expectedLatestUnits := 1000000
+        expectedInvested := 15000000
+        expectedCurrent := 18500000
+        expectedTotalGain := 3500000
+        expectedRatioNum := 7
+        expectedRatioDen := 30
+        expectedLotCount := 1 } &&
+    CrossDomain.certifyAssetKindCase CrossDomain.AssetKind.stock true false false = true := by decide
+
+theorem scenario_mock_portfolio_5_pure_debt_and_liquid_funds :
+    CrossDomain.certifyFifoMetricsCase
+      { transactions := [
+      { date := { year := 2024, month := 1, day := 1 }
+        kind := KernelTxKind.addition
+        units := 5000000
+        amount := -50000000
+        nav := 10000000
+        balance := 5000000 }
+    ]
+        currentNav := 10500000
+        expectedLatestUnits := 5000000
+        expectedInvested := 50000000
+        expectedCurrent := 52500000
+        expectedTotalGain := 2500000
+        expectedRatioNum := 1
+        expectedRatioDen := 20
+        expectedLotCount := 1 } &&
+    CrossDomain.certifyAssetEquityDecision CrossDomain.AssetKind.mutualFund (CrossDomain.bytesOf "Alpha Liquid Cash Fund") false = true := by decide
+
+theorem scenario_mock_portfolio_6_alternative_assets_gold :
+    CrossDomain.certifyFifoMetricsCase
+      { transactions := [
+      { date := { year := 2022, month := 1, day := 1 }
+        kind := KernelTxKind.addition
+        units := 500000
+        amount := -25000000
+        nav := 50000000
+        balance := 500000 }
+    ]
+        currentNav := 72000000
+        expectedLatestUnits := 500000
+        expectedInvested := 25000000
+        expectedCurrent := 36000000
+        expectedTotalGain := 11000000
+        expectedRatioNum := 11
+        expectedRatioDen := 25
+        expectedLotCount := 1 } &&
+    CrossDomain.certifyAssetKindCase CrossDomain.AssetKind.sgb false true true = true := by decide
+
+theorem scenario_mock_portfolio_7_multi_member_cascading_deletion :
+    CrossDomain.certifyProfileDeletionCase
+      { profileIds := [(CrossDomain.bytesOf "profile-solaria-primary"), (CrossDomain.bytesOf "profile-child-solaria"), (CrossDomain.bytesOf "profile-other-user")]
+        userIds := [(CrossDomain.bytesOf "user-solaria-main"), (CrossDomain.bytesOf "user-solaria-main"), (CrossDomain.bytesOf "user-other")]
+        targetProfileId := (CrossDomain.bytesOf "profile-child-solaria")
+        targetUserId := (CrossDomain.bytesOf "user-solaria-main")
+        expectedDeletedIndex := some 1
+        expectedRemainingForUser := [(CrossDomain.bytesOf "profile-solaria-primary")]
+        expectedOtherPresentId := (CrossDomain.bytesOf "profile-other-user") } = true := by decide
+
+theorem scenario_mock_portfolio_8_grandfathering_section_112a :
+    CrossDomain.certifyGainCase
+      { isEquity := true
+        buyDate := { year := 2016, month := 4, day := 1 }
+        sellDate := { year := 2024, month := 8, day := 15 }
+        units := 10000000
+        buyNav := 400000
+        sellNav := 1200000
+        taxSlab := { num := 3, den := 10 }
+        grandfatherNav := some 700000
+        transferExpenses := 0
+        isBonus := false
+        isAnchor := false
+        expectedIsGrandfathered := true
+        expectedGross := 12000000
+        expectedDeemedCost := 7000000
+        expectedGain := 5000000
+        expectedTaxBeforeCess := 625000
+        expectedCess := 25000
+        expectedEstimatedTax := 650000
+        expectedHoldingKind := HoldingKind.LongTerm
+        expectedTaxKind := TaxKind.Ltcg
+        expectedSection := TaxSectionKind.Sec112A12_5
+        expectedTaxRate := { num := 1, den := 8 } } = true := by decide
+
+theorem scenario_mock_portfolio_9_elss_3yr_lockin :
+    CrossDomain.certifyElssCase
+      { assetName := (CrossDomain.bytesOf "Apex ELSS Tax Shield Fund")
+        transactions := [
+      { date := { year := 2020, month := 1, day := 1 }
+        kind := KernelTxKind.addition
+        units := 5000000
+        amount := -5000000
+        nav := 1000000
+        balance := 5000000 },
+      { date := { year := 2023, month := 1, day := 1 }
+        kind := KernelTxKind.addition
+        units := 4000000
+        amount := -5000000
+        nav := 1250000
+        balance := 9000000 }
+    ]
+        asOf := { year := 2024, month := 1, day := 1 }
+        currentNav := 1250000
+        expectedIsElss := true
+        expectedTotalUnits := 9000000
+        expectedLockedUnits := 4000000
+        expectedUnlockedUnits := 5000000
+        firstSellUnits := 5000000
+        expectedFirstAllowed := true
+        expectedFirstEstimatedValue := 6250000
+        secondSellUnits := 7000000
+        expectedSecondAllowed := false } = true := by decide
+
+theorem scenario_mock_portfolio_10_folio_lifecycle_manual_close :
+    CrossDomain.certifyLatestUnitsCase
+      { transactions := [
+      { date := { year := 2023, month := 1, day := 1 }
+        kind := KernelTxKind.addition
+        units := 6000000
+        amount := -6000000
+        nav := 1000000
+        balance := 6000000 }
+    ]
+        expectedLatestUnits := 6000000 } &&
+    CrossDomain.certifyFifoMetricsCase
+      { transactions := [
+      { date := { year := 2023, month := 1, day := 1 }
+        kind := KernelTxKind.addition
+        units := 6000000
+        amount := -6000000
+        nav := 1000000
+        balance := 6000000 },
+      { date := { year := 2023, month := 6, day := 1 }
+        kind := KernelTxKind.redemption
+        units := -6000000
+        amount := 6600000
+        nav := 1100000
+        balance := 0 }
+    ]
+        currentNav := 1100000
+        expectedLatestUnits := 0
+        expectedInvested := 0
+        expectedCurrent := 0
+        expectedTotalGain := 0
+        expectedRatioNum := 0
+        expectedRatioDen := 1
+        expectedLotCount := 0 } = true := by decide
+
+theorem scenario_parity_scenario_01_scheme_consolidation :
+    CrossDomain.certifyConsolidationCase
+      { transactions1 := [
+      { date := { year := 2023, month := 1, day := 10 }
+        kind := KernelTxKind.addition
+        units := 5000000
+        amount := -5000000
+        nav := 1000000
+        balance := 5000000 },
+      { date := { year := 2023, month := 6, day := 15 }
+        kind := KernelTxKind.addition
+        units := 4000000
+        amount := -5000000
+        nav := 1250000
+        balance := 9000000 }
+    ]
+        transactions2 := [
+      { date := { year := 2023, month := 3, day := 20 }
+        kind := KernelTxKind.addition
+        units := 2500000
+        amount := -3000000
+        nav := 1200000
+        balance := 2500000 }
+    ]
+        currentNav := 1500000
+        expectedUnits1 := 9000000
+        expectedInvested1 := 10000000
+        expectedCurrent1 := 13500000
+        expectedLotCount1 := 2
+        expectedUnits2 := 2500000
+        expectedInvested2 := 3000000
+        expectedCurrent2 := 3750000
+        expectedLotCount2 := 1
+        expectedTotalUnits := 11500000
+        expectedTotalInvested := 13000000
+        expectedTotalCurrent := 17250000
+        expectedTotalGain := 4250000 } = true := by decide
+
+theorem scenario_parity_scenario_02_zero_holding_fund :
+    CrossDomain.certifyFifoMetricsCase
+      { transactions := [
+      { date := { year := 2022, month := 1, day := 1 }
+        kind := KernelTxKind.addition
+        units := 10000000
+        amount := -10000000
+        nav := 1000000
+        balance := 10000000 },
+      { date := { year := 2023, month := 5, day := 15 }
+        kind := KernelTxKind.redemption
+        units := -10000000
+        amount := 15000000
+        nav := 1500000
+        balance := 0 }
+    ]
+        currentNav := 1600000
+        expectedLatestUnits := 0
+        expectedInvested := 0
+        expectedCurrent := 0
+        expectedTotalGain := 0
+        expectedRatioNum := 0
+        expectedRatioDen := 1
+        expectedLotCount := 0 } &&
+    CrossDomain.certifyRealizedTaxCase
+      { transactions := [
+      { date := { year := 2022, month := 1, day := 1 }
+        kind := KernelTxKind.addition
+        units := 10000000
+        amount := -10000000
+        nav := 1000000
+        balance := 10000000 },
+      { date := { year := 2023, month := 5, day := 15 }
+        kind := KernelTxKind.redemption
+        units := -10000000
+        amount := 15000000
+        nav := 1500000
+        balance := 0 }
+    ]
+        isEquity := true
+        taxSlab := { num := 3, den := 10 }
+        expectedTotal := 5000000
+        expectedStcg := some (0)
+        expectedLtcg := some (5000000)
+        expectedSlab := none } = true := by decide
+
+theorem scenario_parity_scenario_03_partial_redemptions :
+    CrossDomain.certifyFifoMetricsCase
+      { transactions := [
+      { date := { year := 2022, month := 2, day := 1 }
+        kind := KernelTxKind.addition
+        units := 20000000
+        amount := -20000000
+        nav := 1000000
+        balance := 20000000 },
+      { date := { year := 2023, month := 4, day := 10 }
+        kind := KernelTxKind.redemption
+        units := -10000000
+        amount := 14000000
+        nav := 1400000
+        balance := 10000000 }
+    ]
+        currentNav := 1800000
+        expectedLatestUnits := 10000000
+        expectedInvested := 10000000
+        expectedCurrent := 18000000
+        expectedTotalGain := 8000000
+        expectedRatioNum := 4
+        expectedRatioDen := 5
+        expectedLotCount := 1 } &&
+    CrossDomain.certifyRealizedTaxCase
+      { transactions := [
+      { date := { year := 2022, month := 2, day := 1 }
+        kind := KernelTxKind.addition
+        units := 20000000
+        amount := -20000000
+        nav := 1000000
+        balance := 20000000 },
+      { date := { year := 2023, month := 4, day := 10 }
+        kind := KernelTxKind.redemption
+        units := -10000000
+        amount := 14000000
+        nav := 1400000
+        balance := 10000000 }
+    ]
+        isEquity := true
+        taxSlab := { num := 3, den := 10 }
+        expectedTotal := 4000000
+        expectedStcg := none
+        expectedLtcg := none
+        expectedSlab := none } = true := by decide
+
+theorem scenario_parity_scenario_04_section_112a_grandfathering :
+    CrossDomain.certifyGainCase
+      { isEquity := true
+        buyDate := { year := 2016, month := 4, day := 1 }
+        sellDate := { year := 2024, month := 8, day := 15 }
+        units := 10000000
+        buyNav := 400000
+        sellNav := 1200000
+        taxSlab := { num := 3, den := 10 }
+        grandfatherNav := some 700000
+        transferExpenses := 0
+        isBonus := false
+        isAnchor := false
+        expectedIsGrandfathered := true
+        expectedGross := 12000000
+        expectedDeemedCost := 7000000
+        expectedGain := 5000000
+        expectedTaxBeforeCess := 625000
+        expectedCess := 25000
+        expectedEstimatedTax := 650000
+        expectedHoldingKind := HoldingKind.LongTerm
+        expectedTaxKind := TaxKind.Ltcg
+        expectedSection := TaxSectionKind.Sec112A12_5
+        expectedTaxRate := { num := 1, den := 8 } } = true := by decide
+
+theorem scenario_parity_scenario_05_elss_3yr_lockin :
+    CrossDomain.certifyElssCase
+      { assetName := (CrossDomain.bytesOf "Apex ELSS Tax Shield Fund")
+        transactions := [
+      { date := { year := 2020, month := 1, day := 1 }
+        kind := KernelTxKind.addition
+        units := 5000000
+        amount := -5000000
+        nav := 1000000
+        balance := 5000000 },
+      { date := { year := 2023, month := 1, day := 1 }
+        kind := KernelTxKind.addition
+        units := 4000000
+        amount := -5000000
+        nav := 1250000
+        balance := 9000000 }
+    ]
+        asOf := { year := 2024, month := 1, day := 1 }
+        currentNav := 1250000
+        expectedIsElss := true
+        expectedTotalUnits := 9000000
+        expectedLockedUnits := 4000000
+        expectedUnlockedUnits := 5000000
+        firstSellUnits := 5000000
+        expectedFirstAllowed := true
+        expectedFirstEstimatedValue := 6250000
+        secondSellUnits := 7000000
+        expectedSecondAllowed := false } = true := by decide
+
+theorem scenario_parity_scenario_06_alternative_assets_gold :
+    CrossDomain.certifyFifoMetricsCase
+      { transactions := [
+      { date := { year := 2022, month := 1, day := 1 }
+        kind := KernelTxKind.addition
+        units := 500000
+        amount := -25000000
+        nav := 50000000
+        balance := 500000 }
+    ]
+        currentNav := 72000000
+        expectedLatestUnits := 500000
+        expectedInvested := 25000000
+        expectedCurrent := 36000000
+        expectedTotalGain := 11000000
+        expectedRatioNum := 11
+        expectedRatioDen := 25
+        expectedLotCount := 1 } &&
+    CrossDomain.certifyAssetKindCase CrossDomain.AssetKind.sgb false true true = true := by decide
+
+theorem scenario_parity_scenario_07_debt_fund_slab_tax :
+    CrossDomain.certifyGainCase
+      { isEquity := false
+        buyDate := { year := 2023, month := 4, day := 2 }
+        sellDate := { year := 2027, month := 4, day := 2 }
+        units := 10000000
+        buyNav := 1000000
+        sellNav := 1300000
+        taxSlab := { num := 3, den := 10 }
+        grandfatherNav := none
+        transferExpenses := 0
+        isBonus := false
+        isAnchor := false
+        expectedIsGrandfathered := false
+        expectedGross := 13000000
+        expectedDeemedCost := 10000000
+        expectedGain := 3000000
+        expectedTaxBeforeCess := 900000
+        expectedCess := 36000
+        expectedEstimatedTax := 936000
+        expectedHoldingKind := HoldingKind.ShortTerm
+        expectedTaxKind := TaxKind.Slab
+        expectedSection := TaxSectionKind.Sec50AA
+        expectedTaxRate := { num := 3, den := 10 } } = true := by decide
+
+theorem scenario_parity_scenario_08_multi_year_sip_xirr :
+    CrossDomain.certifyFifoMetricsCase
+      { transactions := [
+      { date := { year := 2021, month := 1, day := 1 }
+        kind := KernelTxKind.addition
+        units := 10000000
+        amount := -10000000
+        nav := 1000000
+        balance := 10000000 },
+      { date := { year := 2022, month := 1, day := 1 }
+        kind := KernelTxKind.addition
+        units := 8000000
+        amount := -10000000
+        nav := 1250000
+        balance := 18000000 },
+      { date := { year := 2023, month := 1, day := 1 }
+        kind := KernelTxKind.addition
+        units := 5000000
+        amount := -10000000
+        nav := 2000000
+        balance := 23000000 }
+    ]
+        currentNav := 2200000
+        expectedLatestUnits := 23000000
+        expectedInvested := 30000000
+        expectedCurrent := 50600000
+        expectedTotalGain := 20600000
+        expectedRatioNum := 103
+        expectedRatioDen := 150
+        expectedLotCount := 3 } &&
+    CrossDomain.certifyGuardCase
+      { transactions := [
+      { date := { year := 2021, month := 1, day := 1 }
+        kind := KernelTxKind.addition
+        units := 10000000
+        amount := -10000000
+        nav := 1000000
+        balance := 10000000 },
+      { date := { year := 2022, month := 1, day := 1 }
+        kind := KernelTxKind.addition
+        units := 8000000
+        amount := -10000000
+        nav := 1250000
+        balance := 18000000 },
+      { date := { year := 2023, month := 1, day := 1 }
+        kind := KernelTxKind.addition
+        units := 5000000
+        amount := -10000000
+        nav := 2000000
+        balance := 23000000 }
+    ]
+        directions := [CrossDomain.GuardDirection.outflow, CrossDomain.GuardDirection.outflow, CrossDomain.GuardDirection.outflow]
+        asOf := { year := 2024, month := 1, day := 1 }
+        currentValue := 50600000
+        expectedHoldingDays := 1095
+        expectedTotalInvested := 30000000
+        expectedTotalRedeemed := 50600000
+        expectedDecision := XirrGuardDecision.annualized } = true := by decide
+
+theorem scenario_parity_scenario_09_fund_overlap :
+    certifyXrayCase
+      (XrayCase.overlap
+        { stockIds := [0, 1, 2, 3, 4]
+          entriesA := [{ stockId := 0, weight := 100000 }, { stockId := 1, weight := 85000 }, { stockId := 2, weight := 70000 }, { stockId := 3, weight := 50000 }]
+          entriesB := [{ stockId := 0, weight := 60000 }, { stockId := 1, weight := 90000 }, { stockId := 4, weight := 80000 }, { stockId := 2, weight := 70000 }]
+          expectedOverlap := 215000
+          expectedCommon := [{ stockId := 0, weightA := 100000, weightB := 60000 }, { stockId := 1, weightA := 85000, weightB := 90000 }, { stockId := 2, weightA := 70000, weightB := 70000 }] }) = true := by decide
+
+theorem scenario_parity_scenario_10_post_tax_xirr_and_unrealized_tax :
+    CrossDomain.certifyFifoMetricsCase
+      { transactions := [
+      { date := { year := 2024, month := 1, day := 1 }
+        kind := KernelTxKind.addition
+        units := 10000000
+        amount := 10000000
+        nav := 1000000
+        balance := 10000000 }
+    ]
+        currentNav := 1500000
+        expectedLatestUnits := 10000000
+        expectedInvested := 10000000
+        expectedCurrent := 15000000
+        expectedTotalGain := 5000000
+        expectedRatioNum := 1
+        expectedRatioDen := 2
+        expectedLotCount := 1 } &&
+    CrossDomain.certifyMetricsTaxCase
+      { transactions := [
+      { date := { year := 2024, month := 1, day := 1 }
+        kind := KernelTxKind.addition
+        units := 10000000
+        amount := 10000000
+        nav := 1000000
+        balance := 10000000 }
+    ]
+        asOf := { year := 2025, month := 1, day := 1 }
+        currentNav := 1500000
+        taxSlab := { num := 3, den := 10 }
+        isEquity := true
+        expectedEstimatedTax := 650000
+        expectedPostTaxValue := 14350000
+        expectedPostTaxRatioNum := 87
+        expectedPostTaxRatioDen := 200 } &&
+    CrossDomain.certifyGuardCase
+      { transactions := [
+      { date := { year := 2024, month := 1, day := 1 }
+        kind := KernelTxKind.addition
+        units := 10000000
+        amount := 10000000
+        nav := 1000000
+        balance := 10000000 }
+    ]
+        directions := [CrossDomain.GuardDirection.outflow]
+        asOf := { year := 2025, month := 1, day := 1 }
+        currentValue := 15000000
+        expectedHoldingDays := 366
+        expectedTotalInvested := 10000000
+        expectedTotalRedeemed := 15000000
+        expectedDecision := XirrGuardDecision.annualized } = true := by decide
+
+theorem scenario_timeline_checkpoint_policy_rules :
+    Timeline.certifyCheckpointCase
+      { date := { year := 2024, month := 5, day := 15 }
+        today := { year := 2026, month := 11, day := 18 }
+        expectedWithoutTransaction := false
+        expectedWithTransaction := true
+        expectedIsFirst := false
+        expectedIsLast := false
+        expectedWeekday := Timeline.Weekday.Wed } &&
+    Timeline.certifyCheckpointCase
+      { date := { year := 2024, month := 5, day := 1 }
+        today := { year := 2026, month := 11, day := 18 }
+        expectedWithoutTransaction := true
+        expectedWithTransaction := true
+        expectedIsFirst := true
+        expectedIsLast := false
+        expectedWeekday := Timeline.Weekday.Wed } &&
+    Timeline.certifyCheckpointCase
+      { date := { year := 2024, month := 5, day := 31 }
+        today := { year := 2026, month := 11, day := 18 }
+        expectedWithoutTransaction := true
+        expectedWithTransaction := true
+        expectedIsFirst := false
+        expectedIsLast := true
+        expectedWeekday := Timeline.Weekday.Fri } &&
+    Timeline.certifyCheckpointCase
+      { date := { year := 2024, month := 2, day := 29 }
+        today := { year := 2026, month := 11, day := 18 }
+        expectedWithoutTransaction := true
+        expectedWithTransaction := true
+        expectedIsFirst := false
+        expectedIsLast := true
+        expectedWeekday := Timeline.Weekday.Thu } &&
+    Timeline.certifyCheckpointCase
+      { date := { year := 2024, month := 5, day := 17 }
+        today := { year := 2026, month := 11, day := 18 }
+        expectedWithoutTransaction := true
+        expectedWithTransaction := true
+        expectedIsFirst := false
+        expectedIsLast := false
+        expectedWeekday := Timeline.Weekday.Fri } &&
+    Timeline.certifyCheckpointCase
+      { date := { year := 2026, month := 10, day := 20 }
+        today := { year := 2026, month := 11, day := 18 }
+        expectedWithoutTransaction := true
+        expectedWithTransaction := true
+        expectedIsFirst := false
+        expectedIsLast := false
+        expectedWeekday := Timeline.Weekday.Tue } = true := by decide
+
+theorem scenario_defensive_leap_year_holding_period_statutory_anniversary :
+    certifyClassificationCase
+      { isEquity := true
+        buyDate := { year := 2024, month := 1, day := 1 }
+        sellDate := { year := 2024, month := 12, day := 31 }
+        taxSlab := { num := 3, den := 10 }
+        expectedHoldingKind := HoldingKind.ShortTerm
+        expectedTaxKind := TaxKind.Stcg
+        expectedSectionKind := TaxSectionKind.Sec111A20
+        expectedTaxRate := { num := 1, den := 5 }
+        expectedHoldingDays := 365 } &&
+    certifyClassificationCase
+      { isEquity := true
+        buyDate := { year := 2024, month := 1, day := 1 }
+        sellDate := { year := 2025, month := 1, day := 2 }
+        taxSlab := { num := 3, den := 10 }
+        expectedHoldingKind := HoldingKind.LongTerm
+        expectedTaxKind := TaxKind.Ltcg
+        expectedSectionKind := TaxSectionKind.Sec112A12_5
+        expectedTaxRate := { num := 1, den := 8 }
+        expectedHoldingDays := 367 } = true := by decide
+
+theorem scenario_defensive_gold_silver_and_international_funds_are_not_equity :
+    CrossDomain.certifyAssetEquityDecision CrossDomain.AssetKind.mutualFund (CrossDomain.bytesOf "Nippon India ETF Gold BeES") false &&
+    CrossDomain.certifyAssetEquityDecision CrossDomain.AssetKind.mutualFund (CrossDomain.bytesOf "HDFC Gold Fund") false &&
+    CrossDomain.certifyAssetEquityDecision CrossDomain.AssetKind.mutualFund (CrossDomain.bytesOf "ICICI Prudential Silver ETF") false &&
+    CrossDomain.certifyAssetEquityDecision CrossDomain.AssetKind.mutualFund (CrossDomain.bytesOf "Motilal Oswal Nasdaq 100 FoF") false &&
+    CrossDomain.certifyAssetEquityDecision CrossDomain.AssetKind.mutualFund (CrossDomain.bytesOf "Franklin Asian Equity Fund of Fund") false &&
+    CrossDomain.certifyAssetEquityDecision CrossDomain.AssetKind.mutualFund (CrossDomain.bytesOf "DSP World Gold Fund") false &&
+    CrossDomain.certifyAssetEquityDecision CrossDomain.AssetKind.mutualFund (CrossDomain.bytesOf "Parag Parikh Flexi Cap Fund") true &&
+    CrossDomain.certifyAssetEquityDecision CrossDomain.AssetKind.mutualFund (CrossDomain.bytesOf "SBI Small Cap Fund") true = true := by decide
+
+theorem scenario_defensive_grandfathering_not_applied_to_short_term_redemptions :
+    CrossDomain.certifyGainCase
+      { isEquity := true
+        buyDate := { year := 2018, month := 1, day := 5 }
+        sellDate := { year := 2018, month := 5, day := 10 }
+        units := 1000000
+        buyNav := 500000
+        sellNav := 800000
+        taxSlab := { num := 3, den := 10 }
+        grandfatherNav := some 700000
+        transferExpenses := 0
+        isBonus := false
+        isAnchor := false
+        expectedIsGrandfathered := false
+        expectedGross := 800000
+        expectedDeemedCost := 500000
+        expectedGain := 300000
+        expectedTaxBeforeCess := 45000
+        expectedCess := 1800
+        expectedEstimatedTax := 46800
+        expectedHoldingKind := HoldingKind.ShortTerm
+        expectedTaxKind := TaxKind.Stcg
+        expectedSection := TaxSectionKind.Sec111A15
+        expectedTaxRate := { num := 3, den := 20 } } = true := by decide
+
+theorem scenario_defensive_section_50aa_debt_loss_set_off_with_stcg :
+    certifyLossSetOffCase
+      { realizedStcg := 5000000
+        realizedLtcg := 3000000
+        realizedSlab := -2000000
+        expectedTaxableStcg := 3000000
+        expectedTaxableLtcg := 3000000
+        expectedTaxableSlab := 0
+        checkFyHelpers := false } = true := by decide
+
+theorem scenario_defensive_normalize_cas_tx_type_ordering :
+    CrossDomain.certifyCasTxHitsDecision 1025 CrossDomain.CasTxType.reversal &&
+    CrossDomain.certifyCasTxHitsDecision 384 CrossDomain.CasTxType.dividendReinvest &&
+    CrossDomain.certifyCasTxHitsDecision 4224 CrossDomain.CasTxType.dividendReinvest &&
+    CrossDomain.certifyCasTxHitsDecision 4 CrossDomain.CasTxType.swp &&
+    CrossDomain.certifyCasTxHitsDecision 8 CrossDomain.CasTxType.stpIn &&
+    CrossDomain.certifyCasTxHitsDecision 16 CrossDomain.CasTxType.stpOut &&
+    CrossDomain.certifyCasTxHitsDecision 4608 CrossDomain.CasTxType.bonus = true := by decide
+
+theorem scenario_defensive_classification_and_parser_and_insights_coverage :
+    CrossDomain.certifyDomesticEquityPresenceDecision true false &&
+    CrossDomain.certifyDomesticEquityPresenceDecision true false &&
+    CrossDomain.certifyDomesticEquityPresenceDecision true false &&
+    CrossDomain.certifyDomesticEquityPresenceDecision true false &&
+    CrossDomain.certifyDomesticEquityPresenceDecision true false &&
+    CrossDomain.certifyDomesticEquityPresenceDecision true false &&
+    CrossDomain.certifyDomesticEquityPresenceDecision false true &&
+    CrossDomain.certifyCasTxHitsDecision 4097 CrossDomain.CasTxType.reversal &&
+    CrossDomain.certifyCasTxHitsDecision 2 CrossDomain.CasTxType.stampDuty &&
+    CrossDomain.certifyCasTxHitsDecision 4 CrossDomain.CasTxType.swp &&
+    CrossDomain.certifyCasTxHitsDecision 8 CrossDomain.CasTxType.stpIn &&
+    CrossDomain.certifyCasTxHitsDecision 16 CrossDomain.CasTxType.stpOut &&
+    CrossDomain.certifyCasTxHitsDecision 32 CrossDomain.CasTxType.switchIn &&
+    CrossDomain.certifyCasTxHitsDecision 64 CrossDomain.CasTxType.switchOut &&
+    CrossDomain.certifyCasTxHitsDecision 384 CrossDomain.CasTxType.dividendReinvest &&
+    CrossDomain.certifyCasTxHitsDecision 256 CrossDomain.CasTxType.dividendPayout &&
+    CrossDomain.certifyCasTxHitsDecision 4608 CrossDomain.CasTxType.bonus &&
+    CrossDomain.certifyCasTxHitsDecision 1024 CrossDomain.CasTxType.sip &&
+    CrossDomain.certifyCasTxHitsDecision 2048 CrossDomain.CasTxType.redemption &&
+    CrossDomain.certifyCasTxHitsDecision 4096 CrossDomain.CasTxType.purchase &&
+    CrossDomain.certifyCasTxHitsDecision 4096 CrossDomain.CasTxType.purchase &&
+    CrossDomain.certifyCasTxHitsDecision 4096 CrossDomain.CasTxType.purchase &&
+    CrossDomain.certifyCasTxHitsDecision 4096 CrossDomain.CasTxType.purchase &&
+    CrossDomain.certifyCasTxHitsDecision 0 CrossDomain.CasTxType.other &&
+    CrossDomain.certifyInsightCase
+      { regularPlanPositive := false
+        savingsPositive := false
+        maxSingleStockPctTenths := 150
+        activeSchemeCount := 18
+        expectedRegularDrag := false
+        expectedSingleStockConcentration := true
+        expectedSchemeProliferation := true } = true := by decide
+
+theorem scenario_defensive_tax_rules_exit_load_and_simulation_defensive_coverage :
+    CrossDomain.certifyElssSchemeDecision CrossDomain.AssetKind.mutualFund (CrossDomain.bytesOf "Mirae Asset ELSS Tax Saver Fund") true &&
+    CrossDomain.certifyElssSchemeDecision CrossDomain.AssetKind.stock (CrossDomain.bytesOf "Mirae Asset ELSS Tax Saver Fund") false &&
+    CrossDomain.certifyLotLockDecision { year := 2023, month := 1, day := 1 } { year := 2024, month := 1, day := 1 } true &&
+    CrossDomain.certifyLotLockDecision { year := 2020, month := 1, day := 1 } { year := 2024, month := 1, day := 1 } false &&
+    certifyXrayCase
+      (XrayCase.allocation
+        { components := [60, 30, 10, 0]
+          expectedNumerators := [6000, 3000, 1000, 0]
+          expectedDenominator := 100 }) &&
+    certifyRulesCase
+      (RulesCase.exitLoad [
+          { category := ExitLoadCategory.Liquid, buyDate := { year := 2023, month := 1, day := 1 }, sellDate := { year := 2023, month := 1, day := 2 }, value := 10000000, overrideRate := none, expectedLoad := 700 },
+          { category := ExitLoadCategory.Liquid, buyDate := { year := 2023, month := 1, day := 1 }, sellDate := { year := 2023, month := 1, day := 3 }, value := 10000000, overrideRate := none, expectedLoad := 650 },
+          { category := ExitLoadCategory.Liquid, buyDate := { year := 2023, month := 1, day := 1 }, sellDate := { year := 2023, month := 1, day := 4 }, value := 10000000, overrideRate := none, expectedLoad := 600 },
+          { category := ExitLoadCategory.Liquid, buyDate := { year := 2023, month := 1, day := 1 }, sellDate := { year := 2023, month := 1, day := 5 }, value := 10000000, overrideRate := none, expectedLoad := 550 },
+          { category := ExitLoadCategory.Liquid, buyDate := { year := 2023, month := 1, day := 1 }, sellDate := { year := 2023, month := 1, day := 6 }, value := 10000000, overrideRate := none, expectedLoad := 500 },
+          { category := ExitLoadCategory.Liquid, buyDate := { year := 2023, month := 1, day := 1 }, sellDate := { year := 2023, month := 1, day := 7 }, value := 10000000, overrideRate := none, expectedLoad := 450 },
+          { category := ExitLoadCategory.Liquid, buyDate := { year := 2023, month := 1, day := 1 }, sellDate := { year := 2023, month := 1, day := 9 }, value := 10000000, overrideRate := none, expectedLoad := 0 },
+          { category := ExitLoadCategory.Arbitrage, buyDate := { year := 2023, month := 1, day := 1 }, sellDate := { year := 2023, month := 1, day := 16 }, value := 10000000, overrideRate := none, expectedLoad := 25000 },
+          { category := ExitLoadCategory.Arbitrage, buyDate := { year := 2023, month := 1, day := 1 }, sellDate := { year := 2023, month := 2, day := 5 }, value := 10000000, overrideRate := none, expectedLoad := 0 },
+          { category := ExitLoadCategory.Debt, buyDate := { year := 2023, month := 1, day := 1 }, sellDate := { year := 2023, month := 2, day := 15 }, value := 10000000, overrideRate := none, expectedLoad := 50000 },
+          { category := ExitLoadCategory.Debt, buyDate := { year := 2023, month := 1, day := 1 }, sellDate := { year := 2023, month := 5, day := 1 }, value := 10000000, overrideRate := none, expectedLoad := 0 }
+      ]) = true := by decide
 
 end PortfolioSpec.Generated.Scenarios

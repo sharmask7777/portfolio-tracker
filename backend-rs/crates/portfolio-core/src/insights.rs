@@ -51,7 +51,10 @@ pub struct InsightInput {
 pub fn generate_smart_insights(input: &InsightInput) -> Vec<SmartInsight> {
     let mut insights = Vec::new();
 
-    if input.regular_plan_value.is_positive() && input.potential_annual_ter_savings.is_positive() {
+    if portfolio_exact::decision::has_regular_plan_drag(
+        input.regular_plan_value.is_positive(),
+        input.potential_annual_ter_savings.is_positive(),
+    ) {
         insights.push(SmartInsight {
             code: "REGULAR_PLAN_TER_DRAG".to_string(),
             title: "Switch Regular Plans to Direct".to_string(),
@@ -64,7 +67,7 @@ pub fn generate_smart_insights(input: &InsightInput) -> Vec<SmartInsight> {
         });
     }
 
-    if input.max_single_stock_pct >= 10.0 {
+    if portfolio_exact::decision::has_single_stock_concentration(input.max_single_stock_pct) {
         let stock_label = input
             .max_single_stock_name
             .as_deref()
@@ -80,7 +83,7 @@ pub fn generate_smart_insights(input: &InsightInput) -> Vec<SmartInsight> {
         });
     }
 
-    if input.active_scheme_count > 15 {
+    if portfolio_exact::decision::has_scheme_proliferation(input.active_scheme_count) {
         insights.push(SmartInsight {
             code: "SCHEME_PROLIFERATION".to_string(),
             title: "Consider Consolidating Schemes".to_string(),
