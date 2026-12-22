@@ -1,0 +1,66 @@
+{
+  "version": 1,
+  "description": "Canonical worker timeline checkpoint-policy scenario fixture shared by the unit test and Lean/Kani certificates.",
+  "timeline_cases": [
+    {
+      "id": "checkpoint_policy_rules",
+      "today": "2026-11-18",
+      "checks": [
+        {
+          "id": "old_wednesday",
+          "date": "2024-05-15",
+          "expected_weekday": "Wed",
+          "expected_is_first": false,
+          "expected_is_last": false,
+          "expected_checkpoint_without_transaction": false,
+          "expected_checkpoint_with_transaction": true
+        },
+        {
+          "id": "may_first",
+          "date": "2024-05-01",
+          "expected_weekday": "Wed",
+          "expected_is_first": true,
+          "expected_is_last": false,
+          "expected_checkpoint_without_transaction": true,
+          "expected_checkpoint_with_transaction": true
+        },
+        {
+          "id": "may_last",
+          "date": "2024-05-31",
+          "expected_weekday": "Fri",
+          "expected_is_first": false,
+          "expected_is_last": true,
+          "expected_checkpoint_without_transaction": true,
+          "expected_checkpoint_with_transaction": true
+        },
+        {
+          "id": "feb_leap",
+          "date": "2024-02-29",
+          "expected_weekday": "Thu",
+          "expected_is_first": false,
+          "expected_is_last": true,
+          "expected_checkpoint_without_transaction": true,
+          "expected_checkpoint_with_transaction": true
+        },
+        {
+          "id": "old_friday",
+          "date": "2024-05-17",
+          "expected_weekday": "Fri",
+          "expected_is_first": false,
+          "expected_is_last": false,
+          "expected_checkpoint_without_transaction": true,
+          "expected_checkpoint_with_transaction": true
+        },
+        {
+          "id": "recent_tuesday",
+          "date": "2026-10-20",
+          "expected_weekday": "Tue",
+          "expected_is_first": false,
+          "expected_is_last": false,
+          "expected_checkpoint_without_transaction": true,
+          "expected_checkpoint_with_transaction": true
+        }
+      ]
+    }
+  ]
+}

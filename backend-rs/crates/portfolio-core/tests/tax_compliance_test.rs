@@ -13,10 +13,6 @@ use portfolio_core::tax::{
 };
 use portfolio_core::types::{AssetType, Money, Nav, Units};
 
-fn date(year: i32, month: u32, day: u32) -> NaiveDate {
-    NaiveDate::from_ymd_opt(year, month, day).expect("valid test date")
-}
-
 fn dec(s: &str) -> Decimal {
     Decimal::from_str(s).expect("valid decimal")
 }
@@ -39,25 +35,130 @@ fn tx(id: &str, d: NaiveDate, tx_type: TransactionType, u: Units, n: Nav) -> Tra
     Transaction::new(id, d, tx_type, amt, u, n, bal)
 }
 
+const SCENARIO_VECTORS_JSON: &str =
+    include_str!("../../../formal/scenarios/tax_compliance/vectors.json");
+
+fn scenario_vectors() -> &'static serde_json::Value {
+    use std::sync::OnceLock;
+    static VECTORS: OnceLock<serde_json::Value> = OnceLock::new();
+    VECTORS.get_or_init(|| {
+        serde_json::from_str(SCENARIO_VECTORS_JSON).expect("valid scenario fixture JSON")
+    })
+}
+
+const PERFORMANCE_SCENARIO_JSON: &str = include_str!("../../../formal/scenarios/performance.json");
+
+fn performance_scenarios() -> &'static serde_json::Value {
+    use std::sync::OnceLock;
+    static SCENARIOS: OnceLock<serde_json::Value> = OnceLock::new();
+    SCENARIOS.get_or_init(|| {
+        serde_json::from_str(PERFORMANCE_SCENARIO_JSON).expect("valid performance fixture JSON")
+    })
+}
+
+fn performance_fixture_item(id: &str) -> &'static serde_json::Value {
+    performance_scenarios()
+        .get("performance_cases")
+        .and_then(serde_json::Value::as_array)
+        .and_then(|items| {
+            items
+                .iter()
+                .find(|item| item.get("id").and_then(serde_json::Value::as_str) == Some(id))
+        })
+        .unwrap_or_else(|| panic!("missing performance fixture {id}"))
+}
+
+fn performance_transactions(item: &serde_json::Value) -> Vec<Transaction> {
+    item.get("transactions")
+        .and_then(serde_json::Value::as_array)
+        .unwrap_or_else(|| panic!("missing performance transactions array"))
+        .iter()
+        .map(|entry| {
+            let tx_type = fixture_tx_kind(field_str(entry, "tx_type"));
+            tx(
+                field_str(entry, "id"),
+                fixture_date(field_str(entry, "date")),
+                tx_type,
+                units(field_str(entry, "units")),
+                nav(field_str(entry, "nav")),
+            )
+        })
+        .collect()
+}
+
+fn fixture_tx_kind(value: &str) -> TransactionType {
+    match value {
+        "Buy" => TransactionType::Buy,
+        "Sell" => TransactionType::Sell,
+        "Purchase" => TransactionType::Purchase,
+        "Redemption" => TransactionType::Redemption,
+        other => panic!("unsupported performance fixture transaction type {other}"),
+    }
+}
+
+fn fixture_item(collection: &str, id: &str) -> &'static serde_json::Value {
+    scenario_vectors()
+        .get(collection)
+        .and_then(serde_json::Value::as_array)
+        .and_then(|items| {
+            items
+                .iter()
+                .find(|item| item.get("id").and_then(serde_json::Value::as_str) == Some(id))
+        })
+        .unwrap_or_else(|| panic!("missing fixture {collection}::{id}"))
+}
+
+fn field_str<'a>(item: &'a serde_json::Value, key: &str) -> &'a str {
+    item.get(key)
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or_else(|| panic!("missing string field {key}"))
+}
+
+fn field_array<'a>(item: &'a serde_json::Value, key: &str) -> &'a Vec<serde_json::Value> {
+    item.get(key)
+        .and_then(serde_json::Value::as_array)
+        .unwrap_or_else(|| panic!("missing array field {key}"))
+}
+
+fn array_str(array: &[serde_json::Value], index: usize) -> &str {
+    array
+        .get(index)
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or_else(|| panic!("missing array string at index {index}"))
+}
+
+fn fixture_date(value: &str) -> NaiveDate {
+    NaiveDate::from_str(value).unwrap_or_else(|_| panic!("invalid fixture date {value}"))
+}
+
+fn asset_type_from_fixture(value: &str) -> AssetType {
+    match value {
+        "Stock" => AssetType::Stock,
+        "MutualFund" => AssetType::MutualFund,
+        other => panic!("unsupported fixture asset type {other}"),
+    }
+}
+
 #[test]
 fn test_unrealized_tax_equity_stcg_post_budget_2024() {
     // Bought 2024-08-01, evaluated on 2024-10-01 (held < 365 days -> STCG 20%)
+    let item = fixture_item("rules_cases", "unrealized_tax_equity_stcg_post_budget_2024");
     let txs = vec![tx(
         "t1",
-        date(2024, 8, 1),
+        fixture_date(field_str(item, "buy_date")),
         TransactionType::Buy,
-        units("10"),
-        nav("100"),
+        units(field_str(item, "units")),
+        nav(field_str(item, "buy_nav")),
     )];
-    let as_of = date(2024, 10, 1);
-    let current_nav = nav("150");
-    let tax_slab = dec("0.30");
+    let as_of = fixture_date(field_str(item, "sell_date"));
+    let current_nav = nav(field_str(item, "sell_nav"));
+    let tax_slab = dec(field_str(item, "tax_slab"));
 
     // Gain = (150 - 100) * 10 = 500
     // Tax Rate for STCG post-budget 2024 is 20%
     // Estimated Tax = 500 * 0.20 = 100
     let estimated_tax = calculate_unrealized_tax(
-        "Equity Fund",
+        field_str(item, "asset_name"),
         AssetType::MutualFund,
         &txs,
         current_nav,
@@ -72,22 +173,23 @@ fn test_unrealized_tax_equity_stcg_post_budget_2024() {
 #[test]
 fn test_unrealized_tax_equity_ltcg_post_budget_2024() {
     // Bought 2023-01-01, evaluated on 2024-10-01 (held >= 365 days -> LTCG 12.5%)
+    let item = fixture_item("rules_cases", "unrealized_tax_equity_ltcg_post_budget_2024");
     let txs = vec![tx(
         "t1",
-        date(2023, 1, 1),
+        fixture_date(field_str(item, "buy_date")),
         TransactionType::Buy,
-        units("10"),
-        nav("100"),
+        units(field_str(item, "units")),
+        nav(field_str(item, "buy_nav")),
     )];
-    let as_of = date(2024, 10, 1);
-    let current_nav = nav("200");
-    let tax_slab = dec("0.30");
+    let as_of = fixture_date(field_str(item, "sell_date"));
+    let current_nav = nav(field_str(item, "sell_nav"));
+    let tax_slab = dec(field_str(item, "tax_slab"));
 
     // Gain = (200 - 100) * 10 = 1000
     // Tax Rate for LTCG post-budget 2024 is 12.5%
     // Estimated Tax = 1000 * 0.125 = 125
     let estimated_tax = calculate_unrealized_tax(
-        "Equity Fund",
+        field_str(item, "asset_name"),
         AssetType::MutualFund,
         &txs,
         current_nav,
@@ -102,21 +204,22 @@ fn test_unrealized_tax_equity_ltcg_post_budget_2024() {
 #[test]
 fn test_unrealized_tax_debt_section_50aa() {
     // Bought post 01-Apr-2023: Section 50AA applies (taxed at slab rate, e.g. 30%)
+    let item = fixture_item("rules_cases", "unrealized_tax_debt_section_50aa");
     let txs = vec![tx(
         "t1",
-        date(2023, 4, 15),
+        fixture_date(field_str(item, "buy_date")),
         TransactionType::Buy,
-        units("100"),
-        nav("100"),
+        units(field_str(item, "units")),
+        nav(field_str(item, "buy_nav")),
     )];
-    let as_of = date(2024, 10, 1);
-    let current_nav = nav("120");
-    let tax_slab = dec("0.30");
+    let as_of = fixture_date(field_str(item, "sell_date"));
+    let current_nav = nav(field_str(item, "sell_nav"));
+    let tax_slab = dec(field_str(item, "tax_slab"));
 
     // Gain = (120 - 100) * 100 = 2000
     // Tax = 2000 * 0.30 = 600
     let estimated_tax = calculate_unrealized_tax(
-        "Corporate Debt Fund",
+        field_str(item, "asset_name"),
         AssetType::MutualFund,
         &txs,
         current_nav,
@@ -131,19 +234,20 @@ fn test_unrealized_tax_debt_section_50aa() {
 #[test]
 fn test_unrealized_tax_loss_yields_zero_tax() {
     // Bought 2024-01-01 at 100, current nav 80 (loss of 200)
+    let item = fixture_item("rules_cases", "unrealized_tax_loss_yields_zero_tax");
     let txs = vec![tx(
         "t1",
-        date(2024, 1, 1),
+        fixture_date(field_str(item, "buy_date")),
         TransactionType::Buy,
-        units("10"),
-        nav("100"),
+        units(field_str(item, "units")),
+        nav(field_str(item, "buy_nav")),
     )];
-    let as_of = date(2024, 10, 1);
-    let current_nav = nav("80");
-    let tax_slab = dec("0.30");
+    let as_of = fixture_date(field_str(item, "sell_date"));
+    let current_nav = nav(field_str(item, "sell_nav"));
+    let tax_slab = dec(field_str(item, "tax_slab"));
 
     let estimated_tax = calculate_unrealized_tax(
-        "Equity Fund",
+        field_str(item, "asset_name"),
         AssetType::MutualFund,
         &txs,
         current_nav,
@@ -162,27 +266,37 @@ fn test_performance_metrics_post_tax_parity() {
     // Gain = 500, STCG Tax (20%) = 100
     // Current Value = 1500, Post-Tax Value = 1400
     // Post-Tax Absolute Return = (1400 - 1000) / 1000 = 0.40
-    let txs = vec![tx(
-        "t1",
-        date(2026, 1, 1),
-        TransactionType::Buy,
-        units("10"),
-        nav("100"),
-    )];
+    let item = performance_fixture_item("performance_metrics_post_tax_parity");
+    let txs = performance_transactions(item);
     let options = PerformanceOptions::new()
-        .with_units_override(units("10"))
-        .with_tax_slab(dec("0.30"))
-        .with_asset_type(AssetType::MutualFund)
-        .with_asset_name("Equity Fund")
-        .with_as_of_date(date(2026, 5, 17));
+        .with_units_override(units(field_str(item, "units_override")))
+        .with_tax_slab(dec(field_str(item, "tax_slab")))
+        .with_asset_type(asset_type_from_fixture(field_str(item, "asset_type")))
+        .with_asset_name(field_str(item, "asset_name"))
+        .with_as_of_date(fixture_date(field_str(item, "as_of_date")));
 
-    let metrics = get_metrics(&txs, nav("150"), Some(options));
+    let metrics = get_metrics(&txs, nav(field_str(item, "current_nav")), Some(options));
 
-    assert_eq!(metrics.estimated_tax, Some(money("104")));
-    assert_eq!(metrics.current_value, money("1500"));
-    assert_eq!(metrics.invested_amount, money("1000"));
-    assert_eq!(metrics.absolute_return, dec("0.5"));
-    assert_eq!(metrics.post_tax_absolute_return, Some(dec("0.396")));
+    assert_eq!(
+        metrics.estimated_tax,
+        Some(money(field_str(item, "expected_estimated_tax")))
+    );
+    assert_eq!(
+        metrics.current_value,
+        money(field_str(item, "expected_current_value"))
+    );
+    assert_eq!(
+        metrics.invested_amount,
+        money(field_str(item, "expected_invested_amount"))
+    );
+    assert_eq!(
+        metrics.absolute_return,
+        dec(field_str(item, "expected_absolute_return"))
+    );
+    assert_eq!(
+        metrics.post_tax_absolute_return,
+        Some(dec(field_str(item, "expected_post_tax_absolute_return")))
+    );
 
     // Post-tax XIRR must be strictly less than pre-tax XIRR, but positive
     assert!(metrics.xirr.is_some());
@@ -196,54 +310,51 @@ fn test_performance_metrics_post_tax_parity() {
 #[test]
 fn test_closed_position_calculates_realized_xirr() {
     // Buy on 2023-01-01 at 100, sell on 2024-01-01 at 120 (gain of 20%)
-    let txs = vec![
-        tx(
-            "t1",
-            date(2023, 1, 1),
-            TransactionType::Buy,
-            units("100"),
-            nav("100"),
-        ),
-        tx(
-            "t2",
-            date(2024, 1, 1),
-            TransactionType::Sell,
-            units("100"),
-            nav("120"),
-        ),
-    ];
+    let item = performance_fixture_item("closed_position_calculates_realized_xirr");
+    let txs = performance_transactions(item);
 
-    let options = PerformanceOptions::new().with_as_of_date(date(2024, 1, 1));
-    let metrics = get_metrics(&txs, nav("120"), Some(options));
+    let options =
+        PerformanceOptions::new().with_as_of_date(fixture_date(field_str(item, "as_of_date")));
+    let metrics = get_metrics(&txs, nav(field_str(item, "current_nav")), Some(options));
 
     // Units are 0, so invested and current value are 0
-    assert_eq!(metrics.current_value, money("0"));
-    assert_eq!(metrics.invested_amount, money("0"));
+    assert_eq!(
+        metrics.current_value,
+        money(field_str(item, "expected_current_value"))
+    );
+    assert_eq!(
+        metrics.invested_amount,
+        money(field_str(item, "expected_invested_amount"))
+    );
     // BUT historical realized XIRR must be calculated, not None!
     assert!(metrics.xirr.is_some());
     let xirr = metrics.xirr.unwrap();
     // Annualized return for ~1 year from 10,000 to 12,000 should be ~20% (0.20)
-    assert!(xirr > dec("0.19") && xirr < dec("0.21"));
+    let min = dec(field_str(item, "expected_xirr_min"));
+    let max = dec(field_str(item, "expected_xirr_max"));
+    assert!(xirr > min && xirr < max);
 }
 
 #[test]
 fn test_advance_tax_quarters_and_table_f() {
-    let q1 = AdvanceTaxQuarter::from_date(date(2024, 5, 15));
+    let item = fixture_item("advance_tax_cases", "advance_tax_quarters_and_table_f");
+    let dates = field_array(item, "dates");
+    let q1 = AdvanceTaxQuarter::from_date(fixture_date(array_str(dates, 0)));
     assert_eq!(q1, AdvanceTaxQuarter::Q1);
 
-    let q2a = AdvanceTaxQuarter::from_date(date(2024, 6, 20));
+    let q2a = AdvanceTaxQuarter::from_date(fixture_date(array_str(dates, 1)));
     assert_eq!(q2a, AdvanceTaxQuarter::Q2A);
 
-    let q2b = AdvanceTaxQuarter::from_date(date(2024, 7, 25));
+    let q2b = AdvanceTaxQuarter::from_date(fixture_date(array_str(dates, 2)));
     assert_eq!(q2b, AdvanceTaxQuarter::Q2B);
 
-    let q3 = AdvanceTaxQuarter::from_date(date(2024, 10, 15));
+    let q3 = AdvanceTaxQuarter::from_date(fixture_date(array_str(dates, 3)));
     assert_eq!(q3, AdvanceTaxQuarter::Q3);
 
-    let q4 = AdvanceTaxQuarter::from_date(date(2025, 1, 15));
+    let q4 = AdvanceTaxQuarter::from_date(fixture_date(array_str(dates, 4)));
     assert_eq!(q4, AdvanceTaxQuarter::Q4);
 
-    let q5 = AdvanceTaxQuarter::from_date(date(2025, 3, 20));
+    let q5 = AdvanceTaxQuarter::from_date(fixture_date(array_str(dates, 5)));
     assert_eq!(q5, AdvanceTaxQuarter::Q5);
 }
 
@@ -251,45 +362,31 @@ fn test_advance_tax_quarters_and_table_f() {
 fn test_capital_loss_set_off_rules() {
     // LTCL set off against LTCG
     // STCL set off against STCG first, then LTCG
-    let txs = vec![
-        // Buy lot 1: Equity held > 1 yr, sold at gain 10,000
-        tx(
-            "t1",
-            date(2023, 1, 1),
-            TransactionType::Buy,
-            units("100"),
-            nav("100"),
-        ),
-        tx(
-            "t2",
-            date(2024, 8, 1),
-            TransactionType::Sell,
-            units("100"),
-            nav("200"),
-        ),
-        // Buy lot 2: Equity held < 1 yr, sold at loss -4,000
-        tx(
-            "t3",
-            date(2024, 5, 1),
-            TransactionType::Buy,
-            units("100"),
-            nav("100"),
-        ),
-        tx(
-            "t4",
-            date(2024, 8, 1),
-            TransactionType::Sell,
-            units("100"),
-            nav("60"),
-        ),
-    ];
+    let item = fixture_item("loss_set_off_cases", "capital_loss_set_off_rules");
+    let txs: Vec<Transaction> = field_array(item, "transactions")
+        .iter()
+        .map(|entry| {
+            let tx_type = match field_str(entry, "tx_type") {
+                "Buy" => TransactionType::Buy,
+                "Sell" => TransactionType::Sell,
+                other => panic!("unsupported fixture transaction type {other}"),
+            };
+            tx(
+                field_str(entry, "id"),
+                fixture_date(field_str(entry, "date")),
+                tx_type,
+                units(field_str(entry, "units")),
+                nav(field_str(entry, "nav")),
+            )
+        })
+        .collect();
 
     let summary = calculate_portfolio_tax(
-        "Equity Fund",
+        field_str(item, "asset_name"),
         AssetType::MutualFund,
         &txs,
         nav("200"),
-        dec("0.30"),
+        dec(field_str(item, "tax_slab")),
         None,
     );
 
@@ -302,16 +399,35 @@ fn test_capital_loss_set_off_rules() {
 
 #[test]
 fn test_exit_load_calculation_and_metadata_parsing() {
-    let buy = date(2024, 1, 1);
-    let val = money("100000");
+    let item = fixture_item("rules_cases", "exit_load_calculation_and_metadata_parsing");
+    let checks = field_array(item, "checks");
+    let check = |index: usize| &checks[index];
+    let buy = fixture_date(field_str(check(0), "buy_date"));
+    let val = money(field_str(check(0), "value"));
+    let stock_name = field_str(check(0), "asset_name");
+    let stock_type = asset_type_from_fixture(field_str(check(0), "asset_type"));
+    let elss_name = field_str(check(1), "asset_name");
+    let pp_date_1 = fixture_date(field_str(check(2), "sell_date"));
+    let pp_date_2 = fixture_date(field_str(check(3), "sell_date"));
+    let pp_date_3 = fixture_date(field_str(check(4), "sell_date"));
+    let eq_name = field_str(check(5), "asset_name");
+    let eq_date_1 = fixture_date(field_str(check(5), "sell_date"));
+    let eq_date_2 = fixture_date(field_str(check(6), "sell_date"));
+    let arb_name = field_str(check(7), "asset_name");
+    let arb_date_1 = fixture_date(field_str(check(7), "sell_date"));
+    let arb_date_2 = fixture_date(field_str(check(8), "sell_date"));
+    let meta_name = field_str(check(9), "asset_name");
+    let meta_date_1 = fixture_date(field_str(check(9), "sell_date"));
+    let meta_date_2 = fixture_date(field_str(check(10), "sell_date"));
+    let meta = field_str(check(9), "metadata");
 
     // Stocks: 0% exit load
     assert_eq!(
         get_exit_load(
-            "Reliance Industries",
-            AssetType::Stock,
+            stock_name,
+            stock_type,
             buy,
-            date(2024, 2, 1),
+            fixture_date(field_str(check(0), "sell_date")),
             val,
             None
         ),
@@ -321,10 +437,10 @@ fn test_exit_load_calculation_and_metadata_parsing() {
     // ELSS: 0% exit load
     assert_eq!(
         get_exit_load(
-            "Axis ELSS Tax Saver Fund",
+            elss_name,
             AssetType::MutualFund,
             buy,
-            date(2024, 6, 1),
+            fixture_date(field_str(check(1), "sell_date")),
             val,
             None
         ),
@@ -332,64 +448,49 @@ fn test_exit_load_calculation_and_metadata_parsing() {
     );
 
     // Parag Parikh: 2% < 365d, 1% < 730d, 0% >= 730d
-    let pp = "Parag Parikh Flexi Cap Fund";
+    let pp = field_str(check(2), "asset_name");
     assert_eq!(
-        get_exit_load(pp, AssetType::MutualFund, buy, date(2024, 6, 1), val, None),
+        get_exit_load(pp, AssetType::MutualFund, buy, pp_date_1, val, None),
         money("2000") // 2%
     );
     assert_eq!(
-        get_exit_load(pp, AssetType::MutualFund, buy, date(2025, 6, 1), val, None),
+        get_exit_load(pp, AssetType::MutualFund, buy, pp_date_2, val, None),
         money("1000") // 1%
     );
     assert_eq!(
-        get_exit_load(pp, AssetType::MutualFund, buy, date(2026, 6, 1), val, None),
+        get_exit_load(pp, AssetType::MutualFund, buy, pp_date_3, val, None),
         money("0")
     );
 
     // Standard Equity: 1% < 365d, 0% >= 365d
-    let eq = "HDFC Top 100 Fund";
+    let eq = eq_name;
     assert_eq!(
-        get_exit_load(eq, AssetType::MutualFund, buy, date(2024, 6, 1), val, None),
+        get_exit_load(eq, AssetType::MutualFund, buy, eq_date_1, val, None),
         money("1000") // 1%
     );
     assert_eq!(
-        get_exit_load(eq, AssetType::MutualFund, buy, date(2025, 6, 1), val, None),
+        get_exit_load(eq, AssetType::MutualFund, buy, eq_date_2, val, None),
         money("0")
     );
 
     // Arbitrage: 0.25% < 30d, 0% >= 30d
-    let arb = "Kotak Arbitrage Fund";
+    let arb = arb_name;
     assert_eq!(
-        get_exit_load(
-            arb,
-            AssetType::MutualFund,
-            buy,
-            date(2024, 1, 15),
-            val,
-            None
-        ),
+        get_exit_load(arb, AssetType::MutualFund, buy, arb_date_1, val, None),
         money("250") // 0.25%
     );
     assert_eq!(
-        get_exit_load(
-            arb,
-            AssetType::MutualFund,
-            buy,
-            date(2024, 2, 15),
-            val,
-            None
-        ),
+        get_exit_load(arb, AssetType::MutualFund, buy, arb_date_2, val, None),
         money("0")
     );
 
     // Metadata tier parsing
-    let meta = "1% if redeemed within 30 days, Nil thereafter";
     assert_eq!(
         get_exit_load(
-            "Custom Fund",
+            meta_name,
             AssetType::MutualFund,
             buy,
-            date(2024, 1, 15),
+            meta_date_1,
             val,
             Some(meta)
         ),
@@ -397,10 +498,10 @@ fn test_exit_load_calculation_and_metadata_parsing() {
     );
     assert_eq!(
         get_exit_load(
-            "Custom Fund",
+            meta_name,
             AssetType::MutualFund,
             buy,
-            date(2024, 2, 15),
+            meta_date_2,
             val,
             Some(meta)
         ),
@@ -414,22 +515,26 @@ fn test_withdrawal_simulation_ltcg_12_5_and_exit_load() {
     // Sell on 2024-08-01 (post Budget 2024) @ 200 (Market value Rs 20,000)
     // Holding > 365 days -> LTCG @ 12.5%
     // Exit load = 0 (held > 1 year)
+    let item = fixture_item(
+        "rules_cases",
+        "withdrawal_simulation_ltcg_12_5_and_exit_load",
+    );
     let txs = vec![tx(
         "t1",
-        date(2023, 1, 1),
+        fixture_date(field_str(item, "buy_date")),
         TransactionType::Buy,
-        units("100"),
-        nav("100"),
+        units(field_str(item, "units")),
+        nav(field_str(item, "buy_nav")),
     )];
 
     let sim = simulate_sell_transactions_with_metadata(
-        "HDFC Top 100 Fund",
+        field_str(item, "asset_name"),
         AssetType::MutualFund,
         &txs,
-        units("100"),
-        date(2024, 8, 1),
-        nav("200"),
-        dec("0.30"),
+        units(field_str(item, "units")),
+        fixture_date(field_str(item, "sell_date")),
+        nav(field_str(item, "sell_nav")),
+        dec(field_str(item, "tax_slab")),
         None,
         None,
     )
@@ -458,22 +563,23 @@ fn test_withdrawal_simulation_stcg_20_and_exit_load() {
     // Gain net of exit load = 20,000 - 10,000 - 200 = Rs 9,800
     // Tax before cess = 9,800 * 20% = Rs 1,960
     // Cess = 1,960 * 4% = Rs 78.40
+    let item = fixture_item("rules_cases", "withdrawal_simulation_stcg_20_and_exit_load");
     let txs = vec![tx(
         "t1",
-        date(2024, 5, 1),
+        fixture_date(field_str(item, "buy_date")),
         TransactionType::Buy,
-        units("100"),
-        nav("100"),
+        units(field_str(item, "units")),
+        nav(field_str(item, "buy_nav")),
     )];
 
     let sim = simulate_sell_transactions_with_metadata(
-        "HDFC Top 100 Fund",
+        field_str(item, "asset_name"),
         AssetType::MutualFund,
         &txs,
-        units("100"),
-        date(2024, 8, 1),
-        nav("200"),
-        dec("0.30"),
+        units(field_str(item, "units")),
+        fixture_date(field_str(item, "sell_date")),
+        nav(field_str(item, "sell_nav")),
+        dec(field_str(item, "tax_slab")),
         None,
         None,
     )
@@ -545,24 +651,26 @@ fn construct_test_tax_report(
     TaxReport::new(fy, summary, exempt_112a)
 }
 
+fn report_from_fixture_check(check: &serde_json::Value) -> TaxReport {
+    let quarterly_gains: Vec<Money> = field_array(check, "quarterly_gains")
+        .iter()
+        .map(|value| money(value.as_str().expect("string quarterly gain")))
+        .collect();
+    construct_test_tax_report(
+        field_str(check, "financial_year"),
+        money(field_str(check, "net_realized")),
+        &quarterly_gains,
+        money(field_str(check, "exempt_ltcg_112a")),
+        money(field_str(check, "taxable_stcg")),
+        money(field_str(check, "taxable_ltcg")),
+    )
+}
+
 #[test]
 fn test_itr_invariant_gate_rejects_quarterly_mismatch() {
     // Total net realized is 500, but quarterly gains sum to 100
-    let invalid_report = construct_test_tax_report(
-        "2024-25",
-        money("500"),
-        &[
-            money("100"),
-            money("0"),
-            money("0"),
-            money("0"),
-            money("0"),
-            money("0"),
-        ],
-        money("50000"),
-        money("0"),
-        money("500"),
-    );
+    let item = fixture_item("itr_cases", "itr_invariant_gate_rejects_quarterly_mismatch");
+    let invalid_report = report_from_fixture_check(&field_array(item, "checks")[0]);
     let result = verify_itr_invariants(&invalid_report);
     assert!(result.is_err());
     match result.unwrap_err() {
@@ -580,21 +688,12 @@ fn test_itr_invariant_gate_rejects_quarterly_mismatch() {
 #[test]
 fn test_itr_invariant_gate_rejects_exceeding_112a_exemption() {
     // FY 2024-25 limit is 125,000, claiming 130,000
-    let invalid_report = construct_test_tax_report(
-        "2024-25",
-        money("200000"),
-        &[
-            money("200000"),
-            money("0"),
-            money("0"),
-            money("0"),
-            money("0"),
-            money("0"),
-        ],
-        money("130000"),
-        money("0"),
-        money("70000"),
+    let item = fixture_item(
+        "itr_cases",
+        "itr_invariant_gate_rejects_exceeding_112a_exemption",
     );
+    let checks = field_array(item, "checks");
+    let invalid_report = report_from_fixture_check(&checks[0]);
     let result = verify_itr_invariants(&invalid_report);
     assert!(result.is_err());
     match result.unwrap_err() {
@@ -606,42 +705,18 @@ fn test_itr_invariant_gate_rejects_exceeding_112a_exemption() {
     }
 
     // FY 2023-24 limit is 100,000, claiming 105,000
-    let invalid_pre_report = construct_test_tax_report(
-        "2023-24",
-        money("200000"),
-        &[
-            money("200000"),
-            money("0"),
-            money("0"),
-            money("0"),
-            money("0"),
-            money("0"),
-        ],
-        money("105000"),
-        money("0"),
-        money("95000"),
-    );
+    let invalid_pre_report = report_from_fixture_check(&checks[1]);
     let result_pre = verify_itr_invariants(&invalid_pre_report);
     assert!(result_pre.is_err());
 }
 
 #[test]
 fn test_itr_invariant_gate_rejects_negative_112a_exemption() {
-    let invalid_report = construct_test_tax_report(
-        "2024-25",
-        money("100000"),
-        &[
-            money("100000"),
-            money("0"),
-            money("0"),
-            money("0"),
-            money("0"),
-            money("0"),
-        ],
-        money("-5000"),
-        money("0"),
-        money("100000"),
+    let item = fixture_item(
+        "itr_cases",
+        "itr_invariant_gate_rejects_negative_112a_exemption",
     );
+    let invalid_report = report_from_fixture_check(&field_array(item, "checks")[0]);
     let result = verify_itr_invariants(&invalid_report);
     assert!(result.is_err());
     match result.unwrap_err() {
@@ -654,21 +729,11 @@ fn test_itr_invariant_gate_rejects_negative_112a_exemption() {
 
 #[test]
 fn test_itr_invariant_gate_rejects_negative_taxable_gain() {
-    let invalid_report = construct_test_tax_report(
-        "2024-25",
-        money("100"),
-        &[
-            money("100"),
-            money("0"),
-            money("0"),
-            money("0"),
-            money("0"),
-            money("0"),
-        ],
-        money("0"),
-        money("-50"),
-        money("150"),
+    let item = fixture_item(
+        "itr_cases",
+        "itr_invariant_gate_rejects_negative_taxable_gain",
     );
+    let invalid_report = report_from_fixture_check(&field_array(item, "checks")[0]);
     let result = verify_itr_invariants(&invalid_report);
     assert!(result.is_err());
     match result.unwrap_err() {
@@ -681,21 +746,8 @@ fn test_itr_invariant_gate_rejects_negative_taxable_gain() {
 
 #[test]
 fn test_itr_invariant_gate_accepts_valid_report() {
-    let valid_report = construct_test_tax_report(
-        "2024-25",
-        money("100000"),
-        &[
-            money("20000"),
-            money("20000"),
-            money("20000"),
-            money("20000"),
-            money("10000"),
-            money("10000"),
-        ],
-        money("80000"),
-        money("20000"),
-        money("0"),
-    );
+    let item = fixture_item("itr_cases", "itr_invariant_gate_accepts_valid_report");
+    let valid_report = report_from_fixture_check(&field_array(item, "checks")[0]);
     assert!(verify_itr_invariants(&valid_report).is_ok());
 }
 
@@ -705,58 +757,63 @@ fn test_section_112a_harvest_ticket_compliance() {
         FolioHarvestingInput, generate_section_112a_harvest_ticket,
     };
 
-    let as_of = date(2025, 3, 15);
+    let item = fixture_item("rules_cases", "section_112a_harvest_ticket_compliance");
+    let holdings = field_array(item, "holdings");
+    let equity_holding = &holdings[0];
+    let elss_holding = &holdings[1];
+    let pp_holding = &holdings[2];
+    let as_of = fixture_date(field_str(item, "as_of"));
+    let realized_ltcg = money(field_str(item, "realized_ltcg_fy"));
 
     // 1. Standard Equity Fund: purchased on 2023-01-01 (>365d, no exit load)
     let equity_txs = vec![tx(
         "tx-eq1",
-        date(2023, 1, 1),
+        fixture_date(field_str(equity_holding, "buy_date")),
         TransactionType::Buy,
-        units("1000"),
-        nav("100"),
+        units(field_str(equity_holding, "units")),
+        nav(field_str(equity_holding, "buy_nav")),
     )];
     let equity_input = FolioHarvestingInput::new(
-        "Mirae Asset Large Cap Fund - Direct Plan - Growth",
+        field_str(equity_holding, "asset_name"),
         AssetType::MutualFund,
         &equity_txs,
-        nav("150"),
+        nav(field_str(equity_holding, "current_nav")),
     )
-    .with_folio_id("folio-eq1");
+    .with_folio_id(field_str(equity_holding, "folio_id"));
 
     // 2. ELSS Fund: purchased on 2023-01-01 (774 days holding: >365d LTCG, but <1095d LOCKED)
     let elss_txs = vec![tx(
         "tx-elss1",
-        date(2023, 1, 1),
+        fixture_date(field_str(elss_holding, "buy_date")),
         TransactionType::Buy,
-        units("500"),
-        nav("100"),
+        units(field_str(elss_holding, "units")),
+        nav(field_str(elss_holding, "buy_nav")),
     )];
     let elss_input = FolioHarvestingInput::new(
-        "Mirae Asset ELSS Tax Saver Fund - Direct Plan - Growth",
+        field_str(elss_holding, "asset_name"),
         AssetType::MutualFund,
         &elss_txs,
-        nav("150"),
+        nav(field_str(elss_holding, "current_nav")),
     )
-    .with_folio_id("folio-elss1");
+    .with_folio_id(field_str(elss_holding, "folio_id"));
 
     // 3. Parag Parikh Flexi Cap: purchased on 2024-01-01 (439 days holding: >365d LTCG, but 1% exit load active <730d)
     let pp_txs = vec![tx(
         "tx-pp1",
-        date(2024, 1, 1),
+        fixture_date(field_str(pp_holding, "buy_date")),
         TransactionType::Buy,
-        units("400"),
-        nav("100"),
+        units(field_str(pp_holding, "units")),
+        nav(field_str(pp_holding, "buy_nav")),
     )];
     let pp_input = FolioHarvestingInput::new(
-        "Parag Parikh Flexi Cap Fund - Direct Plan - Growth",
+        field_str(pp_holding, "asset_name"),
         AssetType::MutualFund,
         &pp_txs,
-        nav("150"),
+        nav(field_str(pp_holding, "current_nav")),
     )
-    .with_folio_id("folio-pp1");
+    .with_folio_id(field_str(pp_holding, "folio_id"));
 
     let inputs = vec![equity_input, elss_input, pp_input];
-    let realized_ltcg = money("50000"); // ₹50k already realized in FY 2024-25
 
     let ticket = generate_section_112a_harvest_ticket(&inputs, as_of, realized_ltcg, None);
 
@@ -787,37 +844,44 @@ fn test_fy_scoped_tax_report_and_schedule_cg_csv_generation() {
     };
     use portfolio_core::types::{AssetType, Money, Nav, Units};
 
+    let item = fixture_item(
+        "report_totals_cases",
+        "fy_scoped_tax_report_and_schedule_cg_csv_generation",
+    );
+    let buy_units = Units::from_str(field_str(item, "units")).unwrap();
+    let buy_nav = Nav::from_str(field_str(item, "buy_nav")).unwrap();
+    let sell_nav = Nav::from_str(field_str(item, "sell_nav")).unwrap();
     let txs = vec![
         Transaction {
             id: "b1".to_string(),
-            date: NaiveDate::from_ymd_opt(2022, 1, 10).unwrap(),
+            date: NaiveDate::from_str(field_str(item, "buy_date")).unwrap(),
             tx_type: TransactionType::Purchase,
-            amount: Money::from_str("100000").unwrap(),
-            units: Units::from_str("1000").unwrap(),
-            nav: Nav::from_str("100").unwrap(),
-            balance: Units::from_str("1000").unwrap(),
+            amount: buy_units * buy_nav,
+            units: buy_units,
+            nav: buy_nav,
+            balance: buy_units,
             external_id: None,
         },
         Transaction {
             id: "s1".to_string(),
-            date: NaiveDate::from_ymd_opt(2024, 8, 15).unwrap(),
+            date: NaiveDate::from_str(field_str(item, "sell_date")).unwrap(),
             tx_type: TransactionType::Redemption,
-            amount: Money::from_str("150000").unwrap(),
-            units: Units::from_str("1000").unwrap(),
-            nav: Nav::from_str("150").unwrap(),
+            amount: buy_units * sell_nav,
+            units: buy_units,
+            nav: sell_nav,
             balance: Units::ZERO,
             external_id: None,
         },
     ];
 
     let summary = calculate_portfolio_tax_for_fy(
-        "Synthetic Equity Fund",
+        field_str(item, "asset_name"),
         AssetType::MutualFund,
         &txs,
-        Nav::from_str("150").unwrap(),
-        Decimal::from_str("0.30").unwrap(),
+        sell_nav,
+        Decimal::from_str(field_str(item, "tax_slab")).unwrap(),
         None,
-        "2024-25",
+        field_str(item, "financial_year"),
     )
     .expect("FY 2024-25 summary");
 
@@ -839,6 +903,22 @@ fn test_fy_scoped_tax_report_and_schedule_cg_csv_generation() {
 #[test]
 fn test_cost_inflation_index_table_coverage() {
     use portfolio_core::tax::constants::cost_inflation_index;
+    let item = fixture_item("rules_cases", "cost_inflation_index_table_coverage");
+    let range_start = item
+        .get("range_start")
+        .and_then(serde_json::Value::as_i64)
+        .expect("range_start") as i32;
+    let range_count = item
+        .get("range_count")
+        .and_then(serde_json::Value::as_i64)
+        .expect("range_count") as i32;
+    let out_of_range_year = item
+        .get("out_of_range_year")
+        .and_then(serde_json::Value::as_i64)
+        .expect("out_of_range_year") as i32;
+    assert_eq!(range_start, 2001);
+    assert_eq!(range_start + range_count - 1, 2025);
+    assert_eq!(out_of_range_year, 1999);
     for year in 2001..=2025 {
         assert!(cost_inflation_index(year).is_some());
     }
@@ -849,12 +929,18 @@ fn test_cost_inflation_index_table_coverage() {
 fn test_exit_load_parag_parikh_liquid_and_arbitrage_are_zero() {
     use portfolio_core::tax::rules::get_exit_load;
     use portfolio_core::types::{AssetType, Money};
-    let buy = NaiveDate::from_ymd_opt(2024, 1, 1).unwrap();
-    let sell = NaiveDate::from_ymd_opt(2024, 2, 1).unwrap();
-    let val = Money::from_str("100000").unwrap();
+    let item = fixture_item(
+        "rules_cases",
+        "exit_load_parag_parikh_liquid_and_arbitrage_are_zero",
+    );
+    let checks = field_array(item, "checks");
+    let check = |index: usize| &checks[index];
+    let buy = NaiveDate::from_str(field_str(check(0), "buy_date")).unwrap();
+    let sell = NaiveDate::from_str(field_str(check(0), "sell_date")).unwrap();
+    let val = Money::from_str(field_str(check(0), "value")).unwrap();
     assert_eq!(
         get_exit_load(
-            "Parag Parikh Liquid Fund",
+            field_str(check(0), "asset_name"),
             AssetType::MutualFund,
             buy,
             sell,
@@ -865,7 +951,7 @@ fn test_exit_load_parag_parikh_liquid_and_arbitrage_are_zero() {
     );
     assert_eq!(
         get_exit_load(
-            "Parag Parikh Arbitrage Fund",
+            field_str(check(1), "asset_name"),
             AssetType::MutualFund,
             buy,
             sell,
@@ -876,7 +962,7 @@ fn test_exit_load_parag_parikh_liquid_and_arbitrage_are_zero() {
     );
     assert_eq!(
         get_exit_load(
-            "HDFC Overnight Fund",
+            field_str(check(2), "asset_name"),
             AssetType::MutualFund,
             buy,
             sell,
@@ -887,7 +973,7 @@ fn test_exit_load_parag_parikh_liquid_and_arbitrage_are_zero() {
     );
     assert!(
         get_exit_load(
-            "Parag Parikh Flexi Cap Fund",
+            field_str(check(3), "asset_name"),
             AssetType::MutualFund,
             buy,
             sell,
@@ -904,15 +990,26 @@ fn test_table_f_and_section_totals_serialize_money_as_json_numbers() {
         build_section_totals, calculate_gain,
     };
 
-    let buy_lot = BuyLot::new(date(2023, 1, 1), units("100"), nav("100"), money("10000"));
+    let item = fixture_item(
+        "report_totals_cases",
+        "table_f_and_section_totals_serialize_money_as_json_numbers",
+    );
+    let buy_units = units(field_str(item, "units"));
+    let buy_nav = nav(field_str(item, "buy_nav"));
+    let buy_lot = BuyLot::new(
+        fixture_date(field_str(item, "buy_date")),
+        buy_units,
+        buy_nav,
+        buy_units * buy_nav,
+    );
     let gain = calculate_gain(
-        "Test Equity Fund - Direct Plan - Growth",
+        field_str(item, "asset_name"),
         AssetType::MutualFund,
         &buy_lot,
-        units("100"),
-        nav("200"),
-        date(2024, 8, 1),
-        Decimal::from_str("0.30").unwrap(),
+        buy_units,
+        nav(field_str(item, "sell_nav")),
+        fixture_date(field_str(item, "sell_date")),
+        Decimal::from_str(field_str(item, "tax_slab")).unwrap(),
         None,
     );
 

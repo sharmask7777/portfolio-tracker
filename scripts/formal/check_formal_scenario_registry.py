@@ -1,0 +1,431 @@
+#!/usr/bin/env python3
+"""Completeness and drift gate for the formal scenario registry."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_MANIFEST = REPO_ROOT / "backend-rs" / "formal" / "scenarios" / "manifest.json"
+GENERATOR = Path(__file__).resolve().parent / "generate_formal_cases.py"
+LEAN_GENERATED = (
+    REPO_ROOT
+    / "backend-rs"
+    / "formal"
+    / "lean"
+    / "PortfolioSpec"
+    / "Generated"
+    / "Scenarios.lean"
+)
+RUST_GENERATED = (
+    REPO_ROOT
+    / "backend-rs"
+    / "crates"
+    / "portfolio-formal"
+    / "src"
+    / "generated_scenarios.rs"
+)
+
+RUST_TEST_RE = re.compile(
+    r"#\[test\]\s*\n\s*(?:#\[[^\]]*\]\s*\n\s*)*fn\s+([A-Za-z0-9_]+)",
+    re.MULTILINE,
+)
+
+
+def sanitize(identifier: str) -> str:
+    """Return the deterministic formal symbol suffix for a registry id."""
+    return re.sub(r"[^A-Za-z0-9]", "_", identifier)
+
+
+def resolve_repo_path(path_text: str) -> Path:
+    path = Path(path_text)
+    return path if path.is_absolute() else REPO_ROOT / path
+
+
+def parse_rust_tests(path: Path) -> list[str]:
+    text = path.read_text(encoding="utf-8")
+    names = []
+    for match in RUST_TEST_RE.finditer(text):
+        name = match.group(1)
+        names.append(name[5:] if name.startswith("test_") else name)
+    return names
+
+
+def normalize_selector(name: object) -> str:
+    if not isinstance(name, str) or not name:
+        raise ValueError(f"Invalid rust_tests selector entry: {name!r}")
+    return name[5:] if name.startswith("test_") else name
+
+
+def reject_unknown_selectors(
+    entry: dict,
+    selector_kind: str,
+    requested: set[str],
+    available: set[str],
+) -> None:
+    unknown = sorted(requested - available)
+    if unknown:
+        raise ValueError(
+            f"rust_tests {selector_kind} selector names not found in "
+            f"{entry.get('path')}: {', '.join(unknown)}"
+        )
+
+
+def select_rust_tests(entry: dict, names: list[str]) -> list[str]:
+    include = entry.get("include")
+    exclude = entry.get("exclude")
+    selected = list(names)
+    available = set(names)
+    if include is not None:
+        if not isinstance(include, list):
+            raise ValueError(f"rust_tests include selector must be a list: {entry!r}")
+        included = {normalize_selector(name) for name in include}
+        reject_unknown_selectors(entry, "include", included, available)
+        selected = [name for name in selected if name in included]
+    if exclude is not None:
+        if not isinstance(exclude, list):
+            raise ValueError(f"rust_tests exclude selector must be a list: {entry!r}")
+        excluded = {normalize_selector(name) for name in exclude}
+        reject_unknown_selectors(entry, "exclude", excluded, available)
+        selected = [name for name in selected if name not in excluded]
+    return selected
+
+
+def parse_inventory(inventory: list[dict]) -> tuple[dict[str, tuple], dict[tuple, str], list[str]]:
+    expected_by_id: dict[str, tuple] = {}
+    expected_source_to_id: dict[tuple, str] = {}
+    errors: list[str] = []
+    for entry in inventory:
+        kind = entry.get("kind")
+        path_text = entry.get("path")
+        prefix = entry.get("prefix")
+        valid_fields = (
+            isinstance(kind, str)
+            and isinstance(path_text, str)
+            and isinstance(prefix, str)
+        )
+        if not valid_fields:
+            errors.append(f"Invalid inventory entry: {entry!r}")
+            continue
+        path = resolve_repo_path(path_text)
+        if not path.exists():
+            errors.append(f"Inventory path does not exist: {path_text}")
+            continue
+        if kind == "fixture":
+            collection = entry.get("collection")
+            if not isinstance(collection, str):
+                errors.append(f"Fixture inventory entry missing collection: {path_text}")
+                continue
+            try:
+                fixture = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError) as error:
+                errors.append(f"Cannot parse fixture {path_text}: {error}")
+                continue
+            items = fixture.get(collection)
+            if not isinstance(items, list):
+                errors.append(f"Fixture {path_text} has no array collection {collection!r}")
+                continue
+            for item in items:
+                native_id = item.get("id") if isinstance(item, dict) else None
+                if not isinstance(native_id, str) or not native_id:
+                    errors.append(f"Fixture {path_text}::{collection} contains item without id")
+                    continue
+                expected_id = f"{prefix}.{native_id}"
+                source_key = (kind, path_text, collection, native_id)
+                add_expected(expected_id, source_key, expected_by_id, expected_source_to_id, errors)
+        elif kind == "rust_tests":
+            try:
+                names = parse_rust_tests(path)
+            except OSError as error:
+                errors.append(f"Cannot read Rust test file {path_text}: {error}")
+                continue
+            try:
+                selected_names = select_rust_tests(entry, names)
+            except ValueError as error:
+                errors.append(str(error))
+                continue
+            if not isinstance(selected_names, list):
+                errors.append(f"Invalid rust_tests selection in {entry!r}")
+                continue
+            for native_id in selected_names:
+                expected_id = f"{prefix}.{native_id}"
+                source_key = (kind, path_text, None, native_id)
+                add_expected(expected_id, source_key, expected_by_id, expected_source_to_id, errors)
+        else:
+            errors.append(f"Unsupported inventory kind {kind!r} in {entry!r}")
+    return expected_by_id, expected_source_to_id, errors
+
+
+def add_expected(
+    expected_id: str,
+    source_key: tuple,
+    expected_by_id: dict[str, tuple],
+    expected_source_to_id: dict[tuple, str],
+    errors: list[str],
+) -> None:
+    if expected_id in expected_by_id:
+        errors.append(f"Duplicate inventory scenario id: {expected_id}")
+    else:
+        expected_by_id[expected_id] = source_key
+    if source_key in expected_source_to_id:
+        errors.append(f"Duplicate inventory source: {source_key}")
+    else:
+        expected_source_to_id[source_key] = expected_id
+
+
+def validate_manifest(manifest_path: Path, verify_generated: bool = True) -> tuple[list[str], dict]:
+    errors: list[str] = []
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        return [f"Cannot read manifest {manifest_path}: {error}"], {}
+
+    if manifest.get("version") != 1:
+        errors.append(f"Unsupported manifest version: {manifest.get('version')!r}")
+    inventory = manifest.get("inventory")
+    scenarios = manifest.get("scenarios")
+    if not isinstance(inventory, list):
+        errors.append("Manifest inventory must be a list")
+        inventory = []
+    if not isinstance(scenarios, list):
+        errors.append("Manifest scenarios must be a list")
+        scenarios = []
+
+    expected_by_id, expected_source_to_id, inventory_errors = parse_inventory(inventory)
+    errors.extend(inventory_errors)
+
+    manifest_ids: set[str] = set()
+    manifest_sources: set[tuple] = set()
+    for scenario in scenarios:
+        if not isinstance(scenario, dict):
+            errors.append(f"Scenario entry must be an object: {scenario!r}")
+            continue
+        scenario_id = scenario.get("id")
+        source = scenario.get("source")
+        if not isinstance(scenario_id, str) or not scenario_id:
+            errors.append(f"Scenario missing string id: {scenario!r}")
+            continue
+        if not isinstance(source, dict):
+            errors.append(f"Scenario {scenario_id} missing source object")
+            continue
+        if scenario_id in manifest_ids:
+            errors.append(f"Duplicate scenario id: {scenario_id}")
+        manifest_ids.add(scenario_id)
+        source_key = (
+            source.get("kind"),
+            source.get("path"),
+            source.get("collection"),
+            source.get("id"),
+        )
+        if source_key in manifest_sources:
+            errors.append(f"Duplicate scenario source: {scenario_id} -> {source_key}")
+        manifest_sources.add(source_key)
+        if scenario_id not in expected_by_id:
+            errors.append(f"Orphan scenario id: {scenario_id}")
+        if source_key not in expected_source_to_id:
+            errors.append(f"Orphan scenario source: {scenario_id} -> {source_key}")
+        elif scenario_id in expected_by_id and expected_by_id[scenario_id] != source_key:
+            errors.append(f"Scenario source mismatch for {scenario_id}: {source_key}")
+
+    for expected_id in sorted(set(expected_by_id) - manifest_ids):
+        errors.append(f"Missing scenario: {expected_id}")
+    for source_key in sorted(set(expected_source_to_id) - manifest_sources, key=repr):
+        errors.append(f"Unused inventory source: {source_key}")
+
+    if verify_generated:
+        lean_text = LEAN_GENERATED.read_text(encoding="utf-8") if LEAN_GENERATED.exists() else ""
+        rust_text = RUST_GENERATED.read_text(encoding="utf-8") if RUST_GENERATED.exists() else ""
+        for expected_id in sorted(expected_by_id):
+            symbol = f"scenario_{sanitize(expected_id)}"
+            if not re.search(rf"\btheorem\s+{re.escape(symbol)}\b", lean_text):
+                errors.append(f"Missing Lean theorem {symbol} in {LEAN_GENERATED}")
+            if not re.search(rf"\bfn\s+{re.escape(symbol)}\s*\(", rust_text):
+                errors.append(f"Missing Kani harness {symbol} in {RUST_GENERATED}")
+    return errors, manifest
+
+
+def run_generator_check(manifest_path: Path) -> list[str]:
+    result = subprocess.run(
+        [sys.executable, str(GENERATOR), "--manifest", str(manifest_path), "--check"],
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+    if result.returncode == 0:
+        return []
+    output = (result.stderr or result.stdout).strip()
+    return [f"Generator drift check failed:\n{output}"]
+
+
+def run_self_test() -> int:
+    base_manifest = json.loads(DEFAULT_MANIFEST.read_text(encoding="utf-8"))
+    failures: list[str] = []
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp_root = Path(tmp)
+        missing = json.loads(json.dumps(base_manifest))
+        missing["scenarios"] = missing["scenarios"][1:]
+        missing_path = tmp_root / "missing.json"
+        missing_path.write_text(json.dumps(missing), encoding="utf-8")
+        missing_result = subprocess.run(
+            [sys.executable, __file__, "--manifest", str(missing_path)],
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+        if missing_result.returncode == 0 or "Missing scenario:" not in missing_result.stderr:
+            failures.append("self-test missing-scenario mutation did not fail as expected")
+
+        duplicate = json.loads(json.dumps(base_manifest))
+        duplicated_scenario = json.loads(json.dumps(duplicate["scenarios"][0]))
+        duplicated_scenario["id"] = duplicated_scenario["id"] + "_duplicate"
+        duplicate["scenarios"].append(duplicated_scenario)
+        duplicate_path = tmp_root / "duplicate_source.json"
+        duplicate_path.write_text(json.dumps(duplicate), encoding="utf-8")
+        duplicate_result = subprocess.run(
+            [sys.executable, __file__, "--manifest", str(duplicate_path)],
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+        if (
+            duplicate_result.returncode == 0
+            or "Duplicate scenario source:" not in duplicate_result.stderr
+        ):
+            failures.append("self-test duplicate-source mutation did not fail as expected")
+
+        duplicate_id = json.loads(json.dumps(base_manifest))
+        duplicate_id["scenarios"].append(json.loads(json.dumps(duplicate_id["scenarios"][0])))
+        duplicate_id_path = tmp_root / "duplicate_id.json"
+        duplicate_id_path.write_text(json.dumps(duplicate_id), encoding="utf-8")
+        duplicate_id_result = subprocess.run(
+            [sys.executable, __file__, "--manifest", str(duplicate_id_path)],
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+        if (
+            duplicate_id_result.returncode == 0
+            or "Duplicate scenario id:" not in duplicate_id_result.stderr
+        ):
+            failures.append("self-test duplicate-id mutation did not fail as expected")
+
+        unknown_selector = json.loads(json.dumps(base_manifest))
+        rust_entry = next(
+            entry
+            for entry in unknown_selector["inventory"]
+            if entry.get("kind") == "rust_tests"
+        )
+        rust_entry["include"] = ["test_misspelled_selector_name"]
+        unknown_selector_path = tmp_root / "unknown_selector.json"
+        unknown_selector_path.write_text(
+            json.dumps(unknown_selector), encoding="utf-8"
+        )
+        unknown_selector_result = subprocess.run(
+            [sys.executable, __file__, "--manifest", str(unknown_selector_path)],
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+        if (
+            unknown_selector_result.returncode == 0
+            or "selector names not found in" not in unknown_selector_result.stderr
+        ):
+            failures.append(
+                "self-test misspelled-selector mutation did not fail as expected"
+            )
+
+        unknown_exclude = json.loads(json.dumps(base_manifest))
+        rust_entry = next(
+            entry
+            for entry in unknown_exclude["inventory"]
+            if entry.get("kind") == "rust_tests"
+        )
+        rust_entry["exclude"] = ["test_misspelled_exclude_name"]
+        unknown_exclude_path = tmp_root / "unknown_exclude.json"
+        unknown_exclude_path.write_text(
+            json.dumps(unknown_exclude), encoding="utf-8"
+        )
+        unknown_exclude_result = subprocess.run(
+            [sys.executable, __file__, "--manifest", str(unknown_exclude_path)],
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+        if (
+            unknown_exclude_result.returncode == 0
+            or "selector names not found in" not in unknown_exclude_result.stderr
+        ):
+            failures.append(
+                "self-test misspelled-exclude mutation did not fail as expected"
+            )
+
+    if failures:
+        for failure in failures:
+            print(f"self-test FAILED: {failure}", file=sys.stderr)
+        return 1
+    print(
+        "formal scenario registry self-test passed "
+        "(missing, duplicate source, duplicate id, unknown selector)"
+    )
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--manifest", default=str(DEFAULT_MANIFEST))
+    parser.add_argument("--self-test", action="store_true")
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="also invoke generate_formal_cases.py --check for drift",
+    )
+    args = parser.parse_args(argv)
+
+    if args.self_test:
+        return run_self_test()
+
+    manifest_path = Path(args.manifest)
+    if not manifest_path.is_absolute():
+        manifest_path = Path.cwd() / manifest_path
+    errors, manifest = validate_manifest(manifest_path)
+    if args.check:
+        errors.extend(run_generator_check(manifest_path))
+    if errors:
+        for error in errors:
+            print(error, file=sys.stderr)
+        return 1
+    inventory = manifest.get("inventory", [])
+    expected_by_id, _sources, _inventory_errors = parse_inventory(inventory)
+    scenes = manifest.get("scenarios", [])
+    lean_text = LEAN_GENERATED.read_text(encoding="utf-8") if LEAN_GENERATED.exists() else ""
+    rust_text = RUST_GENERATED.read_text(encoding="utf-8") if RUST_GENERATED.exists() else ""
+    lean_count = sum(
+        1
+        for expected_id in expected_by_id
+        if re.search(
+            rf"\btheorem\s+scenario_{re.escape(sanitize(expected_id))}\b", lean_text
+        )
+    )
+    kani_count = sum(
+        1
+        for expected_id in expected_by_id
+        if re.search(
+            rf"\bfn\s+scenario_{re.escape(sanitize(expected_id))}\s*\(", rust_text
+        )
+    )
+    total_expected = len(expected_by_id)
+    print(
+        f"{len(scenes)}/{total_expected} scenarios registered "
+        f"(Lean: {lean_count}, Kani: {kani_count})"
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -43,6 +43,9 @@ Per the repository's data privacy invariants:
 | [`architecture_invariants_test.rs`](./architecture_invariants_test.rs) | ArchUnit Architecture Safeguards | Static & Manifest Invariant Testing | Compile-time and manifest assertion of Zero-I/O policy (zero tokio, sqlx, reqwest, redis in dependencies) and `#![forbid(unsafe_code)]` compliance. |
 | [`fixtures/golden_tax_vectors.json`](./fixtures/golden_tax_vectors.json) | Ground-Truth Oracle Vectors | JSON Spec Test Matrix | 33 statutory vectors covering grandfathering, tax classifications, capital loss set-offs, and advance tax dates. |
 
+### 2.1 Formal Scenario Matrix (Lean 4 + Kani)
+All **102** named domain scenarios across the suites above, the synthetic parity scenarios, and the worker timeline policy test are tracked in the canonical formal scenario manifest (`backend-rs/formal/scenarios/manifest.json`) and certified by both Lean 4 proofs and Kani bounded harnesses (`102` scenario harnesses plus `16` domain properties = `118` Kani harnesses). Coverage breaks down as: `mock` 10, `golden` 33, `parity` 10, `compliance` 21, `defensive` 16, `xirr` 3, `security` 6, `exhaustive` 2, `timeline` 1. See [backend-rs/formal/README.md](../../../formal/README.md) for the architecture, obligation classes, and add-scenario workflow. Run the formal layer with `pnpm run verify:formal` (or `bash backend-rs/scripts/verify-formal.sh all`).
+
 ---
 
 ## 3. Deep-Dive: Suite Specifications & Responsibilities
@@ -160,4 +163,13 @@ Verify formatting and lint compliance:
 ```bash
 cargo fmt --check
 cargo clippy --workspace --all-targets -- -D warnings
+```
+
+Run formal scenario verification (Lean 4 proofs + Kani harnesses, generator drift check, and registry gate):
+```bash
+# from repository root
+pnpm run verify:formal
+# or individual checks
+bash backend-rs/scripts/verify-formal.sh lean
+bash backend-rs/scripts/verify-formal.sh kani
 ```

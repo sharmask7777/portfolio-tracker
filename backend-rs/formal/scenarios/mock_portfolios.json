@@ -1,0 +1,430 @@
+{
+  "version": 1,
+  "description": "Canonical 10 mock portfolio scenario fixtures shared by mock_portfolios.rs tests and Lean/Kani certificates.",
+  "mock_cases": [
+    {
+      "id": "portfolio_1_scheme_consolidation",
+      "description": "Aurora Growth Family multi-folio scheme consolidation with XIRR/tax guardrail.",
+      "asset_kind": "MutualFund",
+      "asset_name": "Aurora Large Cap Growth Fund",
+      "asset_isin": "INF209K01165",
+      "current_nav": "150",
+      "folios": [
+        {
+          "id": "folio-aurora-1",
+          "folio_number": "101/AURORA",
+          "pan": "ABCDE1234F",
+          "asset_name": "Aurora Large Cap Growth Fund",
+          "transactions": [
+            {
+              "id": "tx-1",
+              "date": "2023-01-10",
+              "tx_type": "Purchase",
+              "amount": "-50000",
+              "units": "500",
+              "nav": "100",
+              "balance": "500"
+            },
+            {
+              "id": "tx-2",
+              "date": "2023-06-15",
+              "tx_type": "PurchaseSip",
+              "amount": "-50000",
+              "units": "400",
+              "nav": "125",
+              "balance": "900"
+            }
+          ],
+          "expected_units": "900",
+          "expected_invested": "100000",
+          "expected_current": "135000",
+          "expected_lot_count": 2
+        },
+        {
+          "id": "folio-aurora-2",
+          "folio_number": "202/AURORA",
+          "pan": "ALPAC1001A",
+          "asset_name": "Aurora Large Cap Growth Fund",
+          "transactions": [
+            {
+              "id": "tx-3",
+              "date": "2023-03-20",
+              "tx_type": "Purchase",
+              "amount": "-30000",
+              "units": "250",
+              "nav": "120",
+              "balance": "250"
+            }
+          ],
+          "expected_units": "250",
+          "expected_invested": "30000",
+          "expected_current": "37500",
+          "expected_lot_count": 1
+        }
+      ],
+      "expected_consolidated_units": "1150",
+      "expected_consolidated_invested": "130000",
+      "expected_consolidated_current": "172500",
+      "expected_consolidated_gain": "42500",
+      "tax_metrics": {
+        "folio_index": 0,
+        "asset_name": "Mirae Asset Large Cap Fund - Direct Plan - Growth",
+        "asset_kind": "MutualFund",
+        "as_of_date": "2024-01-10",
+        "tax_slab": "0.30",
+        "expected_estimated_tax": "4160",
+        "expected_post_tax_value": "130840",
+        "expected_post_tax_return_num": 30840,
+        "expected_post_tax_return_den": 100000
+      },
+      "guard": {
+        "as_of_date": "2024-01-10",
+        "expected_holding_days": 365,
+        "expected_total_invested": "100000",
+        "expected_total_redeemed": "135000",
+        "expected_decision": "annualized"
+      },
+      "cpi_inflation": "0.06",
+      "risk_free_nominal_rate": "0.065",
+      "drag_identity_tolerance": "0.000001",
+      "kind": "consolidation"
+    },
+    {
+      "id": "portfolio_2_fully_redeemed_zero_holdings",
+      "description": "Zephyr Exited Fund fully redeemed position with zero active units and preserved realized gains.",
+      "asset_kind": "MutualFund",
+      "asset_name": "Zephyr Momentum Fund",
+      "current_nav": "160",
+      "tax_slab": "0.30",
+      "transactions": [
+        {
+          "id": "tx-z1",
+          "date": "2022-01-01",
+          "tx_type": "Purchase",
+          "amount": "-100000",
+          "units": "1000",
+          "nav": "100",
+          "balance": "1000"
+        },
+        {
+          "id": "tx-z2",
+          "date": "2023-05-15",
+          "tx_type": "Redemption",
+          "amount": "150000",
+          "units": "-1000",
+          "nav": "150",
+          "balance": "0"
+        }
+      ],
+      "expected_latest_units": "0",
+      "expected_invested": "0",
+      "expected_current": "0",
+      "expected_total_gain": "0",
+      "expected_ratio_num": 0,
+      "expected_ratio_den": 1,
+      "expected_lot_count": 0,
+      "expected_realized_total": "50000",
+      "expected_unrealized_total": "0",
+      "kind": "metrics_realized"
+    },
+    {
+      "id": "portfolio_3_partial_redemption_retained",
+      "description": "Titan Bluechip partial redemption retaining FIFO lot units and proportional cost.",
+      "asset_kind": "MutualFund",
+      "asset_name": "Titan Bluechip Opportunities Fund",
+      "current_nav": "180",
+      "tax_slab": "0.30",
+      "transactions": [
+        {
+          "id": "tx-t1",
+          "date": "2022-02-01",
+          "tx_type": "Purchase",
+          "amount": "-200000",
+          "units": "2000",
+          "nav": "100",
+          "balance": "2000"
+        },
+        {
+          "id": "tx-t2",
+          "date": "2023-04-10",
+          "tx_type": "Redemption",
+          "amount": "140000",
+          "units": "-1000",
+          "nav": "140",
+          "balance": "1000"
+        }
+      ],
+      "expected_latest_units": "1000",
+      "expected_invested": "100000",
+      "expected_current": "180000",
+      "expected_total_gain": "80000",
+      "expected_ratio_num": 80000,
+      "expected_ratio_den": 100000,
+      "expected_lot_count": 1,
+      "expected_realized_total": "40000",
+      "kind": "metrics_realized"
+    },
+    {
+      "id": "portfolio_4_direct_equity_and_mf_intersection",
+      "description": "Olympus Hybrid direct equity valuation and classification.",
+      "asset_kind": "Stock",
+      "asset_name": "Synthetix Tech Ltd",
+      "current_nav": "1850",
+      "transactions": [
+        {
+          "id": "tx-s1",
+          "date": "2024-01-05",
+          "tx_type": "Buy",
+          "amount": "-150000",
+          "units": "100",
+          "nav": "1500",
+          "balance": "100"
+        }
+      ],
+      "expected_latest_units": "100",
+      "expected_invested": "150000",
+      "expected_current": "185000",
+      "expected_total_gain": "35000",
+      "expected_ratio_num": 35000,
+      "expected_ratio_den": 150000,
+      "expected_lot_count": 1,
+      "asset_flags": {
+        "expected_equity": true,
+        "expected_alternative": false,
+        "expected_gold": false
+      },
+      "kind": "metrics"
+    },
+    {
+      "id": "portfolio_5_pure_debt_and_liquid_funds",
+      "description": "Sovereign Safety liquid fund valuation and non-equity classification.",
+      "asset_kind": "MutualFund",
+      "asset_name": "Alpha Liquid Cash Fund",
+      "current_nav": "1050",
+      "transactions": [
+        {
+          "id": "tx-l1",
+          "date": "2024-01-01",
+          "tx_type": "Purchase",
+          "amount": "-500000",
+          "units": "500",
+          "nav": "1000",
+          "balance": "500"
+        }
+      ],
+      "expected_latest_units": "500",
+      "expected_invested": "500000",
+      "expected_current": "525000",
+      "expected_total_gain": "25000",
+      "expected_ratio_num": 25000,
+      "expected_ratio_den": 500000,
+      "expected_lot_count": 1,
+      "expected_is_equity": false,
+      "kind": "metrics"
+    },
+    {
+      "id": "portfolio_6_alternative_assets_gold",
+      "description": "Nova Multi-Asset sovereign gold bond valuation and alternative asset flags.",
+      "asset_kind": "Sgb",
+      "asset_name": "Sovereign Gold Bond Series V",
+      "current_nav": "7200",
+      "transactions": [
+        {
+          "id": "tx-g1",
+          "date": "2022-01-01",
+          "tx_type": "Buy",
+          "amount": "-250000",
+          "units": "50",
+          "nav": "5000",
+          "balance": "50"
+        }
+      ],
+      "expected_latest_units": "50",
+      "expected_invested": "250000",
+      "expected_current": "360000",
+      "expected_total_gain": "110000",
+      "expected_ratio_num": 110000,
+      "expected_ratio_den": 250000,
+      "expected_lot_count": 1,
+      "asset_flags": {
+        "expected_equity": false,
+        "expected_alternative": true,
+        "expected_gold": true
+      },
+      "kind": "metrics"
+    },
+    {
+      "id": "portfolio_7_multi_member_cascading_deletion",
+      "description": "Solaria Family Hub tenant-isolated managed profile deletion.",
+      "user_id": "user-solaria-main",
+      "target_profile_id": "profile-child-solaria",
+      "profiles": [
+        {
+          "id": "profile-solaria-primary",
+          "user_id": "user-solaria-main",
+          "name": "Solaria Primary Member",
+          "pan": "ABCDE1234F",
+          "tax_slab": "0.30",
+          "portfolios": [
+            {
+              "id": "portfolio-primary-1",
+              "name": "Primary Core Portfolio",
+              "folios": []
+            }
+          ]
+        },
+        {
+          "id": "profile-child-solaria",
+          "user_id": "user-solaria-main",
+          "name": "Solaria Child Member",
+          "pan": "IOTAI9009I",
+          "tax_slab": "0.30",
+          "portfolios": [
+            {
+              "id": "portfolio-child-1",
+              "name": "Child Future Portfolio",
+              "folios": [
+                {
+                  "id": "folio-child-1",
+                  "folio_number": "FOLIO-C1",
+                  "asset_name": "Child Growth Fund",
+                  "asset_kind": "MutualFund"
+                },
+                {
+                  "id": "folio-child-2",
+                  "folio_number": "FOLIO-C2",
+                  "asset_name": "Child Bluechip Fund",
+                  "asset_kind": "MutualFund"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "profile-other-user",
+          "user_id": "user-other",
+          "name": "Other Tenant Member",
+          "pan": "XYZAB5678C",
+          "tax_slab": "0.20",
+          "portfolios": []
+        }
+      ],
+      "expected_deleted_index": 1,
+      "expected_remaining_for_user": [
+        "profile-solaria-primary"
+      ],
+      "expected_other_present": "profile-other-user",
+      "kind": "profile_deletion"
+    },
+    {
+      "id": "portfolio_8_grandfathering_section_112a",
+      "description": "Vintage Heritage Section 112A LTCG grandfathering gain projection.",
+      "asset_kind": "MutualFund",
+      "asset_name": "Vintage Heritage Equity Fund",
+      "buy_date": "2016-04-01",
+      "sell_date": "2024-08-15",
+      "units": "1000",
+      "buy_nav": "40",
+      "buy_amount": "40000",
+      "sell_nav": "120",
+      "fmv_nav": "70",
+      "transfer_expenses": "0",
+      "tax_slab": "0.30",
+      "is_bonus": false,
+      "is_anchor": false,
+      "expected_is_grandfathered": true,
+      "expected_gross": "120000",
+      "expected_deemed_cost": "70000",
+      "expected_gain": "50000",
+      "expected_tax_before_cess": "6250",
+      "expected_cess": "250",
+      "expected_estimated_tax": "6500",
+      "expected_holding_kind": "LongTerm",
+      "expected_tax_kind": "Ltcg",
+      "expected_section": "Sec112A12_5",
+      "expected_tax_rate": "0.125",
+      "kind": "gain"
+    },
+    {
+      "id": "portfolio_9_elss_3yr_lockin",
+      "description": "Tax Optimizer ELSS three-year lock-in units and redemption allowance projection.",
+      "asset_kind": "MutualFund",
+      "asset_name": "Apex ELSS Tax Shield Fund",
+      "folio_id": "folio-elss-optimizer",
+      "folio_number": "MOCK-ELSS-909",
+      "as_of_date": "2024-01-01",
+      "current_nav": "125",
+      "tax_slab": "0.30",
+      "transactions": [
+        {
+          "id": "tx-e1",
+          "date": "2020-01-01",
+          "tx_type": "Purchase",
+          "amount": "-50000",
+          "units": "500",
+          "nav": "100",
+          "balance": "500"
+        },
+        {
+          "id": "tx-e2",
+          "date": "2023-01-01",
+          "tx_type": "PurchaseSip",
+          "amount": "-50000",
+          "units": "400",
+          "nav": "125",
+          "balance": "900"
+        }
+      ],
+      "expected_is_elss": true,
+      "expected_total_units": "900",
+      "expected_locked_units": "400",
+      "expected_unlocked_units": "500",
+      "first_sell_units": "500",
+      "expected_first_allowed": true,
+      "expected_first_estimated_value": "62500",
+      "second_sell_units": "700",
+      "expected_second_allowed": false,
+      "expected_second_estimated_value": "0",
+      "kind": "elss"
+    },
+    {
+      "id": "portfolio_10_folio_lifecycle_manual_close",
+      "description": "Lifecycle Manager folio manual close zeroing active units and valuation.",
+      "asset_kind": "MutualFund",
+      "asset_name": "Lifecycle Managed Fund",
+      "transactions": [
+        {
+          "id": "tx-lc1",
+          "date": "2023-01-01",
+          "tx_type": "Purchase",
+          "amount": "-60000",
+          "units": "600",
+          "nav": "100",
+          "balance": "600"
+        }
+      ],
+      "close_transaction": {
+        "tx": {
+          "id": "tx-close-manual",
+          "date": "2023-06-01",
+          "tx_type": "Redemption",
+          "amount": "66000",
+          "units": "-600",
+          "nav": "110",
+          "balance": "0"
+        },
+        "external_id": "MANUAL_CLOSE-folio-10-12345"
+      },
+      "current_nav_after_close": "110",
+      "expected_initial_units": "600",
+      "expected_latest_units": "0",
+      "expected_invested": "0",
+      "expected_current": "0",
+      "expected_total_gain": "0",
+      "expected_ratio_num": 0,
+      "expected_ratio_den": 1,
+      "expected_lot_count": 0,
+      "kind": "metrics_lifecycle"
+    }
+  ]
+}

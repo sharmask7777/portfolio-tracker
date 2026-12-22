@@ -1,0 +1,114 @@
+# Formal Scenario Verification (`backend-rs/formal`)
+
+This directory holds the Lean 4 specifications/proofs and the shared scenario manifest for the backend's formal verification layer. Every one of the **102** named domain scenarios in `backend-rs` (and its parity fixture) has a Lean 4 certificate and a Kani bounded-verification harness backed by the production `portfolio-exact` kernels.
+
+- **Lean toolchain (pinned):** `leanprover/lean4:v4.37.1` (`backend-rs/formal/lean/lean-toolchain`)
+- **Kani toolchain (pinned):** `0.68.0` (CBMC bundled via `cargo kani setup`)
+
+## Architecture
+
+The formal layer never verifies the legacy `rust_decimal` wrappers directly: a single Kani probe over `Decimal` takes minutes per case because of 96-bit decimal arithmetic and allocation/formatting paths. Instead, verification targets small, pure, fixed-width production kernels.
+
+- **`backend-rs/crates/portfolio-exact/`** — production integer/rational kernels used by `portfolio-core` and `portfolio-worker`:
+  - `Paise = i128`, `Units4 = i128`, `Nav4 = i128`, `Rate { numerator: i128, denominator: i128 }`, and `CivilDate`, with checked arithmetic;
+  - banker's rounding (`round_div_nearest_even`) shared by money/rate operations;
+  - tax classification, grandfathering, loss set-off, advance tax/ITR invariants, rules (exit load, ELSS, harvesting), FIFO lot replay, X-Ray overlap/allocation/catalog resolution, performance/XIRR guards, timeline policy, and allocation-free decision kernels;
+  - strictly synchronous, Zero-I/O, `#![forbid(unsafe_code)]`, with no `rust_decimal`, `chrono`, `serde`, async, filesystem, or environment dependencies.
+- **`backend-rs/crates/portfolio-core/` & `portfolio-worker/` adapters** — public APIs keep their existing signatures and convert domain values into kernel scalars inside the documented domain. Out-of-domain or checked-overflow cases fall back to the existing decimal path unchanged.
+- **`backend-rs/formal/lean/`** — Mathlib-free Lake package `portfolioSpec` with library `PortfolioSpec`:
+  - hand-written models and universal theorems in `PortfolioSpec/{Arithmetic,Dates,Fifo,Performance,Timeline,Xray,CrossDomain}.lean` and `PortfolioSpec/Tax/{Classification,Grandfathering,LossSetOff,AdvanceTax,Rules}.lean`;
+  - generated certificates in `PortfolioSpec/Generated/Scenarios.lean` (`102` `theorem scenario_<symbol>` proofs by kernel reduction) and `PortfolioSpec/Generated/SecurityCatalog.lean`;
+  - built with `lake build --wfail` and checked with `lake env leanchecker`.
+- **`backend-rs/crates/portfolio-formal/`** — `#[cfg(kani)]` verification crate:
+  - generated scenario harnesses in `src/generated_scenarios.rs` (`102` `scenario_<symbol>` harnesses);
+  - domain properties and shared adapters in `src/arithmetic_harness.rs` and `src/scenarios/{holdings,tax,tax_rules,performance,timeline,xray,cross_domain}.rs` (16 additional harnesses, **118 total**);
+  - harnesses invoke `portfolio-exact` kernels (or pure decision/catalog adapters that never execute decimal arithmetic).
+- **`backend-rs/formal/scenarios/manifest.json`** — canonical registry of all 102 scenarios with `id`, `domain`, `obligation`, and `source`. Supporting fixtures live beside it (and inline scenario data is canonicalized into JSON under `backend-rs/formal/scenarios/`), while `backend-rs/formal/data/sebi_top_equities.json` is the canonical security-master catalog input.
+- **`scripts/formal/generate_formal_cases.py`** — renders generated artifacts from the manifest and fixtures. `--check` fails on any drift:
+  - `backend-rs/formal/lean/PortfolioSpec/Generated/Scenarios.lean`
+  - `backend-rs/formal/lean/PortfolioSpec/Generated/SecurityCatalog.lean`
+  - `backend-rs/crates/portfolio-formal/src/generated_scenarios.rs`
+  - `backend-rs/crates/portfolio-core/src/xray/generated_catalog.rs`
+- **`scripts/formal/check_formal_scenario_registry.py`** — completeness gate: enumerates native scenarios from every inventory source, rejects missing/duplicate/orphan IDs and source mismatches, verifies deterministic symbol names, and has a `--self-test` mutation suite.
+
+## Scenario Coverage Matrix (102/102)
+
+| Inventory source | Scenarios | Registry prefix |
+| :--- | ---: | :--- |
+| `backend-rs/crates/portfolio-core/tests/mock_portfolios.rs` | 10 | `mock.` |
+| `backend-rs/crates/portfolio-core/tests/fixtures/golden_tax_vectors.json` | 33 | `golden.` |
+| `tests/fixtures/synthetic/portfolio_scenarios.json` | 10 | `parity.` |
+| `backend-rs/crates/portfolio-core/tests/tax_compliance_test.rs` | 21 | `compliance.` |
+| `backend-rs/crates/portfolio-core/tests/auditor_defensive_test.rs` | 16 | `defensive.` |
+| `backend-rs/crates/portfolio-core/tests/xirr_safeguards_test.rs` | 3 | `xirr.` |
+| `backend-rs/crates/portfolio-core/tests/security_master_test.rs` | 6 | `security.` |
+| `backend-rs/crates/portfolio-core/tests/exhaustive_coverage_test.rs` | 2 | `exhaustive.` |
+| `backend-rs/crates/portfolio-worker/src/jobs/timeline_policy.rs` | 1 | `timeline.` |
+| **Total** | **102** | |
+
+## Obligation Classes
+
+Each manifest entry declares one obligation class (currently 79 `exact_value`, 4 `invariant`, 19 `guardrail`):
+
+- **`exact_value`** — Lean proves the scenario result matches the model; Kani asserts the production kernel returns the expected fixture value.
+- **`invariant`** — Lean proves a universal property for the scenario family; Kani checks a bounded symbolic property plus the scenario's concrete invariant.
+- **`guardrail`** — used for XIRR/numeric-solver, string/classification/catalog, or report projections: Lean proves branch/clamp/guard and pure projection conditions; Kani checks the guard/projection kernel in bounds. Solver convergence and formatting/string tolerance remain covered by existing hermetic tests and tolerances; these entries do not claim analytic solver correctness.
+
+## Adding a Scenario
+
+1. Add the test/fixture entry to a registered suite or fixture (synthetic, PII-free data only). Keep all existing expected values and tolerances unchanged.
+2. If the suite is inline Rust tests, add/canonicalize the data in the appropriate JSON fixture under `backend-rs/formal/scenarios/` and keep the Rust test assertions unchanged.
+3. Add exactly one manifest entry in `backend-rs/formal/scenarios/manifest.json` with the deterministic `id`, `domain`, `obligation`, and `source` reference. Update an inventory entry only if a new source file/collection is introduced.
+4. Extend the generator's Lean certifier and Kani adapter for a new domain family (reuse existing ones for existing domains). Hand-written Lean models live under `backend-rs/formal/lean/PortfolioSpec/`; adapters live in `backend-rs/crates/portfolio-formal/src/scenarios/` and must only call `portfolio-exact` or pure decision kernels.
+5. Regenerate committed artifacts:
+   ```bash
+   python3 scripts/formal/generate_formal_cases.py
+   python3 scripts/formal/generate_formal_cases.py --check
+   ```
+   Never hand-edit generated Lean/Rust files.
+6. Run the registry gate and full local formal verification:
+   ```bash
+   python3 scripts/formal/check_formal_scenario_registry.py --self-test
+   python3 scripts/formal/check_formal_scenario_registry.py
+   bash backend-rs/scripts/verify-formal.sh all
+   ```
+   Expect `102/102` (or the updated total) and Lean + Kani PASS.
+
+## Local and CI Commands
+
+Install/update pinned tools idempotently (also called by `setup.sh`):
+```bash
+bash backend-rs/scripts/setup-formal-tools.sh
+```
+
+Run formal verification directly (from repository root):
+```bash
+bash backend-rs/scripts/verify-formal.sh all
+bash backend-rs/scripts/verify-formal.sh lean
+bash backend-rs/scripts/verify-formal.sh kani
+```
+
+Or via root package scripts:
+```bash
+pnpm run verify:formal
+pnpm run verify:formal:lean
+pnpm run verify:formal:kani
+```
+
+`verify-formal.sh` always runs the generator `--check`, registry `--self-test`, and registry completeness gate first. `lean` adds the Lean toolchain pin check, no-shortcut scan (`sorry`, `admit`, `native_decide`, custom `axiom`), `lake build --wfail`, and `lake env leanchecker`. `kani` adds the Kani `0.68.0` pin check and `cargo kani --package portfolio-formal --output-format terse --jobs 2`.
+
+The full 12-stage backend pipeline includes both formal stages:
+```bash
+(cd backend-rs && ./scripts/verify.sh)
+```
+CI's main `test` job runs `./scripts/verify.sh --skip-formal`; the dedicated CI `formal-verification` job runs Lean (`lean-action` with `axiom-audit`) and Kani (`verify-formal.sh kani`) so stages 8-9 are gated on every push/PR without duplicating Kani execution.
+
+## Guardrails
+
+- **No forbidden Lean shortcuts:** `sorry`, `admit`, `native_decide`, and custom `axiom` declarations are rejected by the static scan, `lake build --wfail`, `leanchecker`, and CI's axiom audit. Generated certificates use kernel-checked `decide`/`rfl` proofs only.
+- **No oracle edits:** Never change expected values, tolerances, or golden/parity vectors to make Lean or Kani pass. Fix the implementation/kernel or the formal model instead.
+- **Generated code is committed:** `generate_formal_cases.py --check` must pass locally and in CI.
+
+## Kani Budget Warning
+
+The full 118-harness Kani suite is budgeted at roughly **4-6 minutes** with `--jobs 2` (measured 3m52s wall / ~382s CPU locally on Apple Silicon); each generated scenario harness should finish in seconds. A single harness that reaches `rust_decimal`, `chrono`, `serde`, formatting, allocation, or an unbounded loop can blow the budget to many minutes per harness (a single raw `Decimal` probe took ~380 seconds). Keep harnesses on `portfolio-exact` fixed-width kernels or pure decision paths, use small symbolic bounds and explicit `#[kani::unwind(N)]`, and never relax oracle assertions or tolerances to fit the budget. If a harness becomes slow, optimize the harness/kernel boundary rather than widening timeouts or adding decimal execution.

@@ -1,0 +1,12 @@
+[package]
+name = "portfolio-formal"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+portfolio-core = { path = "../portfolio-core" }
+portfolio-exact = { path = "../portfolio-exact" }

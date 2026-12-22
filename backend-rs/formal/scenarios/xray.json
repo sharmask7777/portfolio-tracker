@@ -1,0 +1,215 @@
+{
+  "version": "1",
+  "description": "Extracted canonical X-Ray and security-master scenarios shared by production tests, Lean certificates, and Kani harnesses (Task 6).",
+  "xray_cases": [
+    {
+      "id": "fund_overlap_and_common_stock_serialize_numbers_as_floats",
+      "kind": "fund_overlap_serialization",
+      "description": "FundOverlap and CommonStock serialize Decimal weights as JSON number literals; exact overlap projection uses min(9.50, 6.25) = 6.25.",
+      "fund_a": "Fund A",
+      "fund_b": "Fund B",
+      "overlap_percentage": "25.75",
+      "common_stocks": [
+        {
+          "name": "RELIANCE",
+          "weight_a": "9.50",
+          "weight_b": "6.25"
+        }
+      ],
+      "expected_json_fragments": [
+        "\"overlapPercentage\":25.75",
+        "\"weightA\":9.5",
+        "\"weightB\":6.25"
+      ]
+    },
+    {
+      "id": "build_portfolio_hierarchy_and_expense_analysis",
+      "kind": "hierarchy_and_expense",
+      "description": "Excludes arbitrage schemes, builds the retained equity hierarchy with basis-point conservation, and computes category-aware Direct vs Regular TER analysis.",
+      "exclude_arbitrage": true,
+      "schemes": [
+        {
+          "scheme_name": "Nifty 50 Direct",
+          "asset_class": "Equity",
+          "is_arbitrage": false,
+          "current_value": "100000.00",
+          "holdings": [
+            {
+              "name": "HDFC Bank Ltd.",
+              "sector": "Financial Services",
+              "weight_pct": "60"
+            }
+          ]
+        },
+        {
+          "scheme_name": "Arbitrage Regular",
+          "asset_class": "Arbitrage",
+          "is_arbitrage": true,
+          "current_value": "50000.00",
+          "holdings": []
+        }
+      ],
+      "expected_tree_count": 1,
+      "expected_root_parent_bps": 10000,
+      "expected_sector_bps_sum": 10000,
+      "hierarchy_projection": {
+        "active_scheme_weights": ["100000.00"],
+        "expected_root_bps": [10000],
+        "sector_weights": ["60000.00", "40000.00"],
+        "expected_sector_bps": [6000, 4000]
+      },
+      "expense_schemes": [
+        {
+          "scheme_name": "HDFC Flexi Cap Regular",
+          "current_value": "100000.00",
+          "explicit_ter_pct": null
+        },
+        {
+          "scheme_name": "Parag Parikh Direct",
+          "current_value": "100000.00",
+          "explicit_ter_pct": null
+        }
+      ],
+      "expected_potential_savings_positive": true,
+      "expected_weighted_avg_ter_min_exclusive": "0.5"
+    }
+  ],
+  "security_cases": [
+    {
+      "id": "large_cap_resolution",
+      "kind": "resolution",
+      "description": "Large-cap lookup by ISIN, ticker symbol, and canonical company name.",
+      "checks": [
+        {
+          "operation": "resolve",
+          "isin": "INE040A01034",
+          "symbol": null,
+          "name": "HDFC Bank",
+          "expected_sector": "Financial Services",
+          "expected_tier": "large"
+        },
+        {
+          "operation": "resolve",
+          "isin": null,
+          "symbol": "TCS",
+          "name": "Unknown",
+          "expected_sector": "Technology",
+          "expected_tier": "large"
+        },
+        {
+          "operation": "resolve",
+          "isin": null,
+          "symbol": null,
+          "name": "Reliance Industries Limited",
+          "expected_sector": "Energy",
+          "expected_tier": "large"
+        }
+      ]
+    },
+    {
+      "id": "mid_cap_resolution",
+      "kind": "resolution",
+      "description": "Mid-cap lookup by ISIN, ticker symbol, and normalized company name.",
+      "checks": [
+        {
+          "operation": "resolve",
+          "isin": "INE053A01029",
+          "symbol": "INDHOTEL",
+          "name": "The Indian Hotels Company Ltd",
+          "expected_sector": "Consumer Cyclical",
+          "expected_tier": "mid"
+        },
+        {
+          "operation": "resolve",
+          "isin": null,
+          "symbol": "CUMMINSIND",
+          "name": "Cummins India Limited",
+          "expected_sector": "Industrials",
+          "expected_tier": "mid"
+        },
+        {
+          "operation": "resolve",
+          "isin": null,
+          "symbol": null,
+          "name": "Federal Bank Ltd.",
+          "expected_sector": "Financial Services",
+          "expected_tier": "mid"
+        }
+      ]
+    },
+    {
+      "id": "small_cap_resolution",
+      "kind": "resolution",
+      "description": "Small-cap lookup by ISIN, ticker symbol, and normalized company name.",
+      "checks": [
+        {
+          "operation": "resolve",
+          "isin": "INE269A01021",
+          "symbol": "SONATSOFTW",
+          "name": "Sonata Software Ltd",
+          "expected_sector": "Technology",
+          "expected_tier": "small"
+        },
+        {
+          "operation": "resolve",
+          "isin": null,
+          "symbol": "CEATLTD",
+          "name": "CEAT Limited",
+          "expected_sector": "Consumer Cyclical",
+          "expected_tier": "small"
+        },
+        {
+          "operation": "resolve",
+          "isin": null,
+          "symbol": null,
+          "name": "Karur Vysya Bank",
+          "expected_sector": "Financial Services",
+          "expected_tier": "small"
+        }
+      ]
+    },
+    {
+      "id": "unmapped_equity_fallback_to_other",
+      "kind": "fallback",
+      "description": "Unmapped equity lookups fall back to MarketCapTier::Other and sector None/Other.",
+      "checks": [
+        {
+          "operation": "resolve",
+          "isin": null,
+          "symbol": null,
+          "name": "Random Startup Tech Private Limited",
+          "expected_sector": null,
+          "expected_tier": "other",
+          "expected_tier_as_str": "other"
+        },
+        {
+          "operation": "market_cap",
+          "isin": null,
+          "symbol": null,
+          "name": "Unknown Unlisted Entity",
+          "expected_tier": "other"
+        },
+        {
+          "operation": "sector",
+          "isin": null,
+          "symbol": null,
+          "name": "Unknown Unlisted Entity",
+          "expected_sector": "Other"
+        }
+      ]
+    },
+    {
+      "id": "sebi_top_equities_dataset_integrity",
+      "kind": "integrity",
+      "description": "Generated catalog has at least 100 entries with non-empty unique identifiers and non-empty sectors.",
+      "min_count": 100
+    },
+    {
+      "id": "v_guard_does_not_match_visa",
+      "kind": "v_guard",
+      "description": "V-Guard Industries Ltd. must not falsely resolve to Visa Inc. through its one-letter ticker V.",
+      "name": "V-Guard Industries Ltd.",
+      "forbidden_sector": "Financial Services"
+    }
+  ]
+}

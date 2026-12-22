@@ -51,7 +51,10 @@ pub struct InsightInput {
 pub fn generate_smart_insights(input: &InsightInput) -> Vec<SmartInsight> {
     let mut insights = Vec::new();
 
-    if input.regular_plan_value.is_positive() && input.potential_annual_ter_savings.is_positive() {
+    if portfolio_exact::decision::has_regular_plan_drag(
+        input.regular_plan_value.is_positive(),
+        input.potential_annual_ter_savings.is_positive(),
+    ) {
         insights.push(SmartInsight {
             code: "REGULAR_PLAN_TER_DRAG".to_string(),
             title: "Switch Regular Plans to Direct".to_string(),
@@ -64,7 +67,7 @@ pub fn generate_smart_insights(input: &InsightInput) -> Vec<SmartInsight> {
         });
     }
 
-    if input.max_single_stock_pct >= 10.0 {
+    if portfolio_exact::decision::has_single_stock_concentration(input.max_single_stock_pct) {
         let stock_label = input
             .max_single_stock_name
             .as_deref()
@@ -80,7 +83,7 @@ pub fn generate_smart_insights(input: &InsightInput) -> Vec<SmartInsight> {
         });
     }
 
-    if input.active_scheme_count > 15 {
+    if portfolio_exact::decision::has_scheme_proliferation(input.active_scheme_count) {
         insights.push(SmartInsight {
             code: "SCHEME_PROLIFERATION".to_string(),
             title: "Consider Consolidating Schemes".to_string(),
@@ -178,5 +181,27 @@ mod tests {
         assert!(!in_progress.is_achieved);
         assert_eq!(in_progress.shortfall, Money::from_str("150000").unwrap());
         assert!((in_progress.progress_pct - 25.0).abs() < 0.01);
+    }
+
+    #[test]
+    fn insights_without_concentration_and_zero_target_goal() {
+        let insights = generate_smart_insights(&InsightInput {
+            total_value: Money::from_str("500000").unwrap(),
+            regular_plan_value: Money::ZERO,
+            potential_annual_ter_savings: Money::ZERO,
+            max_single_stock_pct: 5.0,
+            max_single_stock_name: None,
+            active_scheme_count: 20,
+        });
+        assert!(insights.iter().any(|i| i.code == "SCHEME_PROLIFERATION"));
+        assert!(
+            !insights
+                .iter()
+                .any(|i| i.code == "SINGLE_STOCK_CONCENTRATION")
+        );
+
+        let zero_target = compute_goal_progress("Zero", Money::ZERO, Money::ZERO);
+        assert_eq!(zero_target.progress_pct, 0.0);
+        assert!(!zero_target.is_achieved);
     }
 }

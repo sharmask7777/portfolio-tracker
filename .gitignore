@@ -35,6 +35,15 @@ mobile/android/
 mobile/ios/
 !tests/fixtures/**
 !backend-rs/crates/portfolio-core/tests/fixtures/**
+# Canonical formal scenario JSON inputs are committed source-of-truth files.
+!backend-rs/formal/scenarios/
+!backend-rs/formal/scenarios/*.json
+!backend-rs/formal/scenarios/**/*.json
+# Canonical formal reference data (security catalog) is committed source-of-truth.
+!backend-rs/formal/data/
+!backend-rs/formal/data/*.json
+# Lean dependency manifest is required by lean-action / lake in CI.
+!backend-rs/formal/lean/lake-manifest.json
 !*.toml
 
 appdata/

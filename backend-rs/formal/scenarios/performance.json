@@ -1,0 +1,272 @@
+{
+  "version": "1",
+  "description": "Extracted synthetic performance, post-tax, drag-attribution, and XIRR safeguard scenarios for Lean certificates, Kani harnesses, and existing production tests (Task 5). Numeric solver convergence and tolerance bounds remain covered by the existing production test suites.",
+  "performance_cases": [
+    {
+      "id": "xirr_short_duration_under_30_days_falls_back_to_absolute_return",
+      "kind": "xirr_guard",
+      "description": "A one-day holding period below 30 days returns the absolute return ratio (0.0394262) instead of an astronomical annualized rate.",
+      "flows": [
+        {
+          "date": "2026-01-01",
+          "amount": "-50000"
+        },
+        {
+          "date": "2026-01-02",
+          "amount": "51971.31"
+        }
+      ],
+      "expected_decision": "absolute_return",
+      "expected_absolute_return": "0.0394262",
+      "expected_upper_bound": "0.10"
+    },
+    {
+      "id": "xirr_clamping_to_max_1000_percent",
+      "kind": "xirr_guard",
+      "description": "An annualized XIRR above 30 days is clamped into the statutory guard bounds [-1, 10] (-100% to +1000%).",
+      "flows": [
+        {
+          "date": "2026-01-01",
+          "amount": "-10000"
+        },
+        {
+          "date": "2026-02-10",
+          "amount": "50000"
+        }
+      ],
+      "expected_decision": "annualized",
+      "expected_min_rate": "-1.0",
+      "expected_max_rate": "10.0"
+    },
+    {
+      "id": "invesco_arbitrage_scenario_with_proper_as_of_date",
+      "kind": "metrics",
+      "description": "Arbitrage purchase plus stamp duty evaluated over 292 days; exact monetary components are certified while solver range 0.04..0.06 remains test-side.",
+      "transactions": [
+        {
+          "id": "tx-buy",
+          "date": "2025-12-31",
+          "tx_type": "Purchase",
+          "amount": "49997.50",
+          "units": "1402.935",
+          "nav": "35.6378",
+          "balance": "1402.935"
+        },
+        {
+          "id": "tx-stamp",
+          "date": "2025-12-31",
+          "tx_type": "StampDuty",
+          "amount": "2.50",
+          "units": "0",
+          "nav": "0",
+          "balance": "0"
+        }
+      ],
+      "current_nav": "37.0447",
+      "as_of_date": "2026-10-19",
+      "active_units": "1402.935",
+      "purchase_nav": "35.6378",
+      "expected_invested_amount": "49997.52",
+      "expected_current_value": "51971.31",
+      "expected_total_gain": "1973.79",
+      "expected_absolute_return": "197379/4999752",
+      "expected_holding_days": 292,
+      "expected_decision": "annualized",
+      "expected_xirr_min": "0.04",
+      "expected_xirr_max": "0.06"
+    },
+    {
+      "id": "performance_metrics_post_tax_parity",
+      "kind": "metrics",
+      "description": "Buy 10 units at 100, current price 150, tax slab 30%, equity STCG 20% plus 4% cess -> estimated tax 104, post-tax value 1396, post-tax absolute return 0.396. Post-tax XIRR ordering remains test-side.",
+      "transactions": [
+        {
+          "id": "t1",
+          "date": "2026-01-01",
+          "tx_type": "Buy",
+          "amount": "1000",
+          "units": "10",
+          "nav": "100",
+          "balance": "10"
+        }
+      ],
+      "current_nav": "150",
+      "as_of_date": "2026-05-17",
+      "units_override": "10",
+      "tax_slab": "0.30",
+      "is_equity": true,
+      "asset_type": "MutualFund",
+      "asset_name": "Equity Fund",
+      "active_units": "10",
+      "purchase_nav": "100",
+      "expected_invested_amount": "1000",
+      "expected_current_value": "1500",
+      "expected_total_gain": "500",
+      "expected_absolute_return": "0.5",
+      "expected_estimated_tax": "104",
+      "expected_post_tax_value": "1396",
+      "expected_post_tax_absolute_return": "0.396",
+      "expected_holding_days": 136,
+      "expected_decision": "annualized"
+    },
+    {
+      "id": "closed_position_calculates_realized_xirr",
+      "kind": "metrics",
+      "description": "Fully closed position has zero active invested/current value; realized XIRR solver range 0.19..0.21 remains test-side while exact monetary flows and annualized guard branch are certified.",
+      "transactions": [
+        {
+          "id": "t1",
+          "date": "2023-01-01",
+          "tx_type": "Buy",
+          "amount": "10000",
+          "units": "100",
+          "nav": "100",
+          "balance": "100"
+        },
+        {
+          "id": "t2",
+          "date": "2024-01-01",
+          "tx_type": "Sell",
+          "amount": "12000",
+          "units": "100",
+          "nav": "120",
+          "balance": "0"
+        }
+      ],
+      "current_nav": "120",
+      "as_of_date": "2024-01-01",
+      "active_units": "0",
+      "purchase_nav": "0",
+      "expected_invested_amount": "0",
+      "expected_current_value": "0",
+      "expected_total_gain": "0",
+      "expected_absolute_return": "0",
+      "expected_holding_days": 365,
+      "expected_decision": "annualized",
+      "expected_xirr_min": "0.19",
+      "expected_xirr_max": "0.21"
+    },
+    {
+      "id": "get_metrics_as_of_date_evaluation_for_active_holding",
+      "kind": "metrics",
+      "description": "Single purchase on 2023-01-01 evaluated on 2024-01-01 at NAV 150; exact invested/current/ratio components and annualized guard branch are certified while solver presence remains test-side.",
+      "transactions": [
+        {
+          "id": "tx-1",
+          "date": "2023-01-01",
+          "tx_type": "Purchase",
+          "amount": "10000",
+          "units": "100",
+          "nav": "100",
+          "balance": "100"
+        }
+      ],
+      "current_nav": "150",
+      "as_of_date": "2024-01-01",
+      "active_units": "100",
+      "purchase_nav": "100",
+      "expected_invested_amount": "10000",
+      "expected_current_value": "15000",
+      "expected_total_gain": "5000",
+      "expected_absolute_return": "0.5",
+      "expected_holding_days": 365,
+      "expected_decision": "annualized"
+    },
+    {
+      "id": "dividend_reinvestment_does_not_count_as_external_cash_outflow",
+      "kind": "cash_flow",
+      "description": "Dividend reinvestment is an internal scheme action and contributes zero external cash flow.",
+      "transaction": {
+        "id": "tx-div",
+        "date": "2023-04-01",
+        "tx_type": "DividendReinvestment",
+        "amount": "2500",
+        "units": "25",
+        "nav": "100",
+        "balance": "125"
+      },
+      "expected_cash_flow": "0"
+    },
+    {
+      "id": "calculate_drag_attribution_with_negative_xirr",
+      "kind": "drag",
+      "description": "Negative nominal and post-tax XIRR (-5%) with 6% inflation produces positive inflation drag 0.053774 even though nominal XIRR is non-positive.",
+      "nominal_xirr": "-0.05",
+      "post_tax_xirr": "-0.05",
+      "debt_tax": "0",
+      "equity_tax": "0",
+      "cess_and_other_tax": "0",
+      "cpi_inflation_rate": "0.06",
+      "risk_free_nominal_rate": null,
+      "tax_slab": "0.30",
+      "expected_real_post_tax_xirr": "-0.103774",
+      "expected_debt_drag": "0",
+      "expected_equity_drag": "0",
+      "expected_cess_and_other_drag": "0",
+      "expected_inflation_drag": "0.053774",
+      "expected_total_tax_drag": "0",
+      "expected_total_overall_drag": "0.053774",
+      "expected_benchmark_spread": null
+    },
+    {
+      "id": "xirr_degenerate_and_fallback_cases",
+      "kind": "xirr_degenerate",
+      "description": "Degenerate XIRR flow directions are rejected; zero-return cash flows follow the annualized branch with zero absolute ratio. Solver error/zero-return tolerance assertions remain test-side.",
+      "checks": [
+        {
+          "id": "all_negative",
+          "flows": [
+            {
+              "date": "2023-01-01",
+              "amount": "-1000"
+            },
+            {
+              "date": "2024-01-01",
+              "amount": "-500"
+            }
+          ],
+          "expected_decision": "invalid"
+        },
+        {
+          "id": "all_positive",
+          "flows": [
+            {
+              "date": "2023-01-01",
+              "amount": "1000"
+            },
+            {
+              "date": "2024-01-01",
+              "amount": "500"
+            }
+          ],
+          "expected_decision": "invalid"
+        },
+        {
+          "id": "single",
+          "flows": [
+            {
+              "date": "2023-01-01",
+              "amount": "-1000"
+            }
+          ],
+          "expected_decision": "invalid"
+        },
+        {
+          "id": "zero_return",
+          "flows": [
+            {
+              "date": "2023-01-01",
+              "amount": "-1000"
+            },
+            {
+              "date": "2024-01-01",
+              "amount": "1000"
+            }
+          ],
+          "expected_decision": "annualized",
+          "expected_absolute_return": "0"
+        }
+      ]
+    }
+  ]
+}

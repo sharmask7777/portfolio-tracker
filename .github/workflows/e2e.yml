@@ -5,6 +5,9 @@ on:
   pull_request:
     branches: [ main, master ]
 
+permissions:
+  contents: read
+
 jobs:
   test:
     timeout-minutes: 60
@@ -71,7 +74,9 @@ jobs:
         cargo install --locked cargo-deny
         cargo install cargo-machete
         cargo install cargo-llvm-cov
-        (cd backend-rs && ./scripts/verify.sh)
+        # Stages 8-9 (Lean proofs and Kani harnesses) run in the dedicated
+        # formal-verification job to avoid duplicate formal execution.
+        (cd backend-rs && ./scripts/verify.sh --skip-formal)
         pnpm run test:coverage:backend
 
     - name: Install Playwright Browsers
@@ -124,3 +129,51 @@ jobs:
         name: playwright-report
         path: frontend/playwright-report/
         retention-days: 30
+
+  formal-verification:
+    name: Lean & Kani Formal Verification
+    timeout-minutes: 30
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Lean 4 (pinned via lean-toolchain)
+        uses: leanprover/lean-action@v1
+        with:
+          lake-package-directory: backend-rs/formal/lean
+          build: true
+          build-args: "--wfail"
+          test: false
+          lint: false
+          axiom-audit: true
+
+      - name: Setup Rust toolchain for Kani
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust Dependency & Build Cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "backend-rs -> target"
+
+      - name: Cache Kani 0.68.0 toolchain
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.kani/kani-0.68.0
+            ~/.cargo/bin/kani
+            ~/.cargo/bin/cargo-kani
+          key: kani-${{ runner.os }}-0.68.0
+
+      - name: Install pinned Kani 0.68.0
+        run: |
+          if ! kani --version 2>/dev/null | grep -q "0.68.0"; then
+            cargo install --locked kani-verifier --version 0.68.0 --force
+            cargo kani setup
+          fi
+
+      - name: Run scenario registry and Kani verification
+        run: |
+          python3 scripts/formal/generate_formal_cases.py --check
+          python3 scripts/formal/check_formal_scenario_registry.py --self-test
+          python3 scripts/formal/check_formal_scenario_registry.py
+          bash backend-rs/scripts/verify-formal.sh kani

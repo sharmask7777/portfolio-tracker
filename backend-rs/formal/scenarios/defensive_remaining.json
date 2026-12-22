@@ -1,0 +1,513 @@
+{
+  "version": 1,
+  "description": "Canonical fixture for the remaining defensive auditor scenarios shared by tests and Lean/Kani certificates.",
+  "defensive_cases": [
+    {
+      "id": "leap_year_holding_period_statutory_anniversary",
+      "description": "Leap-year statutory holding-period anniversary classification (365-day leap year boundary).",
+      "kind": "classification_sequence",
+      "checks": [
+        {
+          "buy_date": "2024-01-01",
+          "sell_date": "2024-12-31",
+          "is_equity": true,
+          "tax_slab": "0.30",
+          "expected_holding_kind": "ShortTerm",
+          "expected_tax_kind": "Stcg",
+          "expected_section": "Sec111A20",
+          "expected_tax_rate": "0.20",
+          "expected_holding_days": 365
+        },
+        {
+          "buy_date": "2024-01-01",
+          "sell_date": "2025-01-02",
+          "is_equity": true,
+          "tax_slab": "0.30",
+          "expected_holding_kind": "LongTerm",
+          "expected_tax_kind": "Ltcg",
+          "expected_section": "Sec112A12_5",
+          "expected_tax_rate": "0.125",
+          "expected_holding_days": 367
+        }
+      ]
+    },
+    {
+      "id": "gold_silver_and_international_funds_are_not_equity",
+      "description": "Gold, silver, and international mutual funds classify as non-equity; domestic equity funds remain equity.",
+      "kind": "equity_decisions",
+      "asset_kind": "MutualFund",
+      "checks": [
+        {
+          "name": "Nippon India ETF Gold BeES",
+          "expected": false
+        },
+        {
+          "name": "HDFC Gold Fund",
+          "expected": false
+        },
+        {
+          "name": "ICICI Prudential Silver ETF",
+          "expected": false
+        },
+        {
+          "name": "Motilal Oswal Nasdaq 100 FoF",
+          "expected": false
+        },
+        {
+          "name": "Franklin Asian Equity Fund of Fund",
+          "expected": false
+        },
+        {
+          "name": "DSP World Gold Fund",
+          "expected": false
+        },
+        {
+          "name": "Parag Parikh Flexi Cap Fund",
+          "expected": true
+        },
+        {
+          "name": "SBI Small Cap Fund",
+          "expected": true
+        }
+      ]
+    },
+    {
+      "id": "grandfathering_not_applied_to_short_term_redemptions",
+      "description": "Section 55(2)(ac) grandfathering never applies to a short-term redemption; deemed cost is actual cost.",
+      "kind": "gain",
+      "asset_kind": "MutualFund",
+      "asset_name": "Vintage Heritage Equity Fund",
+      "buy_date": "2018-01-05",
+      "sell_date": "2018-05-10",
+      "units": "100",
+      "buy_nav": "50",
+      "sell_nav": "80",
+      "fmv_nav": "70",
+      "tax_slab": "0.30",
+      "transfer_expenses": "0",
+      "is_bonus": false,
+      "is_anchor": false,
+      "expected_is_grandfathered": false,
+      "expected_gross": "8000",
+      "expected_deemed_cost": "5000",
+      "expected_gain": "3000",
+      "expected_tax_before_cess": "450",
+      "expected_cess": "18",
+      "expected_estimated_tax": "468",
+      "expected_holding_kind": "ShortTerm",
+      "expected_tax_kind": "Stcg",
+      "expected_section": "Sec111A15",
+      "expected_tax_rate": "0.15"
+    },
+    {
+      "id": "section_50aa_debt_loss_set_off_with_stcg",
+      "description": "Section 50AA debt short-term loss offsets equity STCG before LTCG.",
+      "kind": "loss_set_off",
+      "realized_stcg": "50000",
+      "realized_ltcg": "30000",
+      "realized_slab": "-20000",
+      "expected_taxable_stcg": "30000",
+      "expected_taxable_ltcg": "30000",
+      "expected_taxable_slab": "0",
+      "check_fy_helpers": false
+    },
+    {
+      "id": "normalize_cas_tx_type_ordering",
+      "description": "CAS transaction type normalization keyword precedence ordering.",
+      "kind": "cas_tx_decisions",
+      "checks": [
+        {
+          "raw": "SIP Reversal",
+          "expected": "REVERSAL"
+        },
+        {
+          "raw": "Dividend Reinvestment",
+          "expected": "DIVIDEND_REINVEST"
+        },
+        {
+          "raw": "Purchase Reinvest",
+          "expected": "DIVIDEND_REINVEST"
+        },
+        {
+          "raw": "SWP",
+          "expected": "SWP"
+        },
+        {
+          "raw": "STP In",
+          "expected": "STP_IN"
+        },
+        {
+          "raw": "STP Out",
+          "expected": "STP_OUT"
+        },
+        {
+          "raw": "Bonus Allotment",
+          "expected": "BONUS"
+        }
+      ]
+    },
+    {
+      "id": "classification_and_parser_and_insights_coverage",
+      "description": "Asset category labels, domestic-equity keywords, CAS parser ordering, and smart-insight decision projections.",
+      "kind": "classification_parser_insights",
+      "asset_categories": [
+        "Equity",
+        "Debt",
+        "Hybrid",
+        "Gold",
+        "Cash",
+        "Arbitrage",
+        "Other"
+      ],
+      "equity_checks": [
+        {
+          "name": "Aditya Birla Sun Life Liquid Fund",
+          "expected": false
+        },
+        {
+          "name": "HDFC Short Term Debt Fund",
+          "expected": false
+        },
+        {
+          "name": "ICICI Prudential Multi Asset Fund",
+          "expected": false
+        },
+        {
+          "name": "Nippon India Gold ETF",
+          "expected": false
+        },
+        {
+          "name": "SBI International Global Opportunities Fund",
+          "expected": false
+        },
+        {
+          "name": "Franklin Templeton Treasury Bill Fund",
+          "expected": false
+        },
+        {
+          "name": "UTI Nifty 50 Index Fund",
+          "expected": true
+        }
+      ],
+      "cas_tx_checks": [
+        {
+          "raw": "REVERSAL OF PURCHASE",
+          "expected": "REVERSAL"
+        },
+        {
+          "raw": "STAMP DUTY CHARGED",
+          "expected": "STAMP_DUTY"
+        },
+        {
+          "raw": "SYSTEMATIC WITHDRAWAL PLAN",
+          "expected": "SWP"
+        },
+        {
+          "raw": "STP IN FROM SCHEME",
+          "expected": "STP_IN"
+        },
+        {
+          "raw": "STP OUT TO SCHEME",
+          "expected": "STP_OUT"
+        },
+        {
+          "raw": "SWITCH IN FROM OTHER",
+          "expected": "SWITCH_IN"
+        },
+        {
+          "raw": "SWITCH OUT TO OTHER",
+          "expected": "SWITCH_OUT"
+        },
+        {
+          "raw": "DIVIDEND REINVESTMENT",
+          "expected": "DIVIDEND_REINVEST"
+        },
+        {
+          "raw": "IDCW PAYOUT",
+          "expected": "DIVIDEND_PAYOUT"
+        },
+        {
+          "raw": "BONUS ISSUE ALLOTMENT",
+          "expected": "BONUS"
+        },
+        {
+          "raw": "SIP REGISTRATION INSTALLMENT",
+          "expected": "SIP"
+        },
+        {
+          "raw": "REDEMPTION PROCEEDS",
+          "expected": "REDEMPTION"
+        },
+        {
+          "raw": "PURCHASE OF UNITS",
+          "expected": "PURCHASE"
+        },
+        {
+          "raw": "BUY TRANSACTION",
+          "expected": "PURCHASE"
+        },
+        {
+          "raw": "NFO ALLOTMENT",
+          "expected": "PURCHASE"
+        },
+        {
+          "raw": "ALLOTMENT UNITS",
+          "expected": "PURCHASE"
+        },
+        {
+          "raw": "UNRECOGNIZED TRANSACTION",
+          "expected": "OTHER"
+        }
+      ],
+      "insight_input": {
+        "total_value": "1000000.00",
+        "regular_plan_value": "0",
+        "potential_annual_ter_savings": "0",
+        "max_single_stock_pct": "15.0",
+        "max_single_stock_pct_tenths": 150,
+        "max_single_stock_name": "RELIANCE",
+        "active_scheme_count": 18
+      },
+      "expected_insights": {
+        "regular_drag": false,
+        "single_stock_concentration": true,
+        "scheme_proliferation": true,
+        "codes": [
+          "SCHEME_PROLIFERATION",
+          "SINGLE_STOCK_CONCENTRATION"
+        ]
+      }
+    },
+    {
+      "id": "tax_rules_exit_load_and_simulation_defensive_coverage",
+      "description": "Metadata parsing, ELSS classification/lock-in, allocation normalization, exit-load tiers, and sell-simulation error branches.",
+      "kind": "tax_rules_defensive",
+      "metadata_parse_checks": [
+        {
+          "metadata": "Nil beyond 365 days",
+          "holding_days": 400,
+          "expected_rate": "0"
+        },
+        {
+          "metadata": "No exit load after 90 days",
+          "holding_days": 100,
+          "expected_rate": "0"
+        },
+        {
+          "metadata": "No exit load after 90 days",
+          "holding_days": 30,
+          "expected_rate": null
+        },
+        {
+          "metadata": "1% if redeemed within 365 days",
+          "holding_days": 180,
+          "expected_rate": "0.01"
+        },
+        {
+          "metadata": "1% if redeemed within 365 days",
+          "holding_days": 400,
+          "expected_rate": "0"
+        },
+        {
+          "metadata": "nil",
+          "holding_days": 10,
+          "expected_rate": "0"
+        },
+        {
+          "metadata": "",
+          "holding_days": 10,
+          "expected_rate": null
+        }
+      ],
+      "elss_scheme_checks": [
+        {
+          "asset_kind": "MutualFund",
+          "name": "Mirae Asset ELSS Tax Saver Fund",
+          "expected": true
+        },
+        {
+          "asset_kind": "Stock",
+          "name": "Mirae Asset ELSS Tax Saver Fund",
+          "expected": false
+        }
+      ],
+      "lot_lock_checks": [
+        {
+          "purchase_date": "2023-01-01",
+          "as_of_date": "2024-01-01",
+          "expected_locked": true
+        },
+        {
+          "purchase_date": "2020-01-01",
+          "as_of_date": "2024-01-01",
+          "expected_locked": false
+        }
+      ],
+      "allocation": {
+        "components": [
+          "60",
+          "30",
+          "10",
+          "0"
+        ],
+        "expected_numerators": [
+          6000,
+          3000,
+          1000,
+          0
+        ],
+        "expected_denominator": 100,
+        "expected_total_numerator": 100
+      },
+      "exit_load_checks": [
+        {
+          "id": "liquid_d1",
+          "fund_name": "Nippon India Liquid Fund",
+          "asset_kind": "MutualFund",
+          "category": "Liquid",
+          "buy_date": "2023-01-01",
+          "sell_date": "2023-01-02",
+          "value": "100000",
+          "expected_load": "7.00",
+          "expected_relation": "positive"
+        },
+        {
+          "id": "liquid_d2",
+          "fund_name": "Nippon India Liquid Fund",
+          "asset_kind": "MutualFund",
+          "category": "Liquid",
+          "buy_date": "2023-01-01",
+          "sell_date": "2023-01-03",
+          "value": "100000",
+          "expected_load": "6.50",
+          "expected_relation": "positive"
+        },
+        {
+          "id": "liquid_d3",
+          "fund_name": "Nippon India Liquid Fund",
+          "asset_kind": "MutualFund",
+          "category": "Liquid",
+          "buy_date": "2023-01-01",
+          "sell_date": "2023-01-04",
+          "value": "100000",
+          "expected_load": "6.00",
+          "expected_relation": "positive"
+        },
+        {
+          "id": "liquid_d4",
+          "fund_name": "Nippon India Liquid Fund",
+          "asset_kind": "MutualFund",
+          "category": "Liquid",
+          "buy_date": "2023-01-01",
+          "sell_date": "2023-01-05",
+          "value": "100000",
+          "expected_load": "5.50",
+          "expected_relation": "positive"
+        },
+        {
+          "id": "liquid_d5",
+          "fund_name": "Nippon India Liquid Fund",
+          "asset_kind": "MutualFund",
+          "category": "Liquid",
+          "buy_date": "2023-01-01",
+          "sell_date": "2023-01-06",
+          "value": "100000",
+          "expected_load": "5.00",
+          "expected_relation": "positive"
+        },
+        {
+          "id": "liquid_d6",
+          "fund_name": "Nippon India Liquid Fund",
+          "asset_kind": "MutualFund",
+          "category": "Liquid",
+          "buy_date": "2023-01-01",
+          "sell_date": "2023-01-07",
+          "value": "100000",
+          "expected_load": "4.50",
+          "expected_relation": "positive"
+        },
+        {
+          "id": "liquid_d8",
+          "fund_name": "Nippon India Liquid Fund",
+          "asset_kind": "MutualFund",
+          "category": "Liquid",
+          "buy_date": "2023-01-01",
+          "sell_date": "2023-01-09",
+          "value": "100000",
+          "expected_load": "0",
+          "expected_relation": "zero"
+        },
+        {
+          "id": "arbitrage_d15",
+          "fund_name": "Kotak Equity Arbitrage Fund",
+          "asset_kind": "MutualFund",
+          "category": "Arbitrage",
+          "buy_date": "2023-01-01",
+          "sell_date": "2023-01-16",
+          "value": "100000",
+          "expected_load": "250.00",
+          "expected_relation": "positive"
+        },
+        {
+          "id": "arbitrage_d35",
+          "fund_name": "Kotak Equity Arbitrage Fund",
+          "asset_kind": "MutualFund",
+          "category": "Arbitrage",
+          "buy_date": "2023-01-01",
+          "sell_date": "2023-02-05",
+          "value": "100000",
+          "expected_load": "0",
+          "expected_relation": "zero"
+        },
+        {
+          "id": "debt_d45",
+          "fund_name": "HDFC Corporate Bond Fund",
+          "asset_kind": "MutualFund",
+          "category": "Debt",
+          "buy_date": "2023-01-01",
+          "sell_date": "2023-02-15",
+          "value": "100000",
+          "expected_load": "500.00",
+          "expected_relation": "positive"
+        },
+        {
+          "id": "debt_d120",
+          "fund_name": "HDFC Corporate Bond Fund",
+          "asset_kind": "MutualFund",
+          "category": "Debt",
+          "buy_date": "2023-01-01",
+          "sell_date": "2023-05-01",
+          "value": "100000",
+          "expected_load": "0",
+          "expected_relation": "zero"
+        }
+      ],
+      "sell_error_checks": {
+        "transaction": {
+          "id": "tx-1",
+          "date": "2023-01-01",
+          "tx_type": "Purchase",
+          "amount": "-10000",
+          "units": "100",
+          "nav": "100",
+          "balance": "100"
+        },
+        "asset_name": "HDFC Top 100",
+        "asset_kind": "MutualFund",
+        "sell_date": "2023-06-01",
+        "current_nav": "110",
+        "tax_slab": "0.30",
+        "checks": [
+          {
+            "units": "0",
+            "expected_error": true
+          },
+          {
+            "units": "200",
+            "expected_error": true
+          }
+        ]
+      }
+    }
+  ]
+}

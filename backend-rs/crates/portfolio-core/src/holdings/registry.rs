@@ -9,9 +9,20 @@
 
 use crate::error::PortfolioError;
 use crate::holdings::lot::process_fifo_lots;
-use crate::holdings::{ConsolidatedScheme, Folio, ManagedProfile, Transaction, TransactionType};
+use crate::holdings::{
+    ConsolidatedScheme, Folio, ManagedProfile, Transaction, TransactionType, exact_money,
+    exact_units, kernel_transaction_from_transaction,
+};
 use crate::performance::{PerformanceOptions, get_metrics};
+use crate::tax::{money_to_paise, nav_to_nav4, units_to_units4};
 use crate::types::{Isin, Money, Nav, Units};
+use portfolio_exact::arithmetic::{
+    Paise, Units4, checked_add_paise, checked_add_units4, checked_sub_nav4, nav_times_units,
+};
+use portfolio_exact::fifo::{
+    KernelDepletion, KernelLot, KernelTransaction, replay_lots_in_place,
+    resolve_balance_latest_units, suppress_fractional_dust,
+};
 
 /// In-memory domain registry for managing multi-member family profiles.
 ///
@@ -69,7 +80,14 @@ impl FamilyRegistry {
         let position = self
             .profiles
             .iter()
-            .position(|profile| profile.id == profile_id && profile.user_id == user_id)
+            .position(|profile| {
+                portfolio_exact::decision::profile_owned_by(
+                    &profile.id,
+                    &profile.user_id,
+                    profile_id,
+                    user_id,
+                )
+            })
             .ok_or_else(|| PortfolioError::ProfileNotFound(profile_id.to_string()))?;
         Ok(self.profiles.remove(position))
     }
@@ -90,6 +108,32 @@ pub fn get_latest_units(transactions: &[Transaction]) -> Units {
     if transactions.is_empty() {
         return Units::ZERO;
     }
+    if let Some(units) = try_get_latest_units_exact(transactions) {
+        return units;
+    }
+    get_latest_units_decimal(transactions)
+}
+
+fn try_get_latest_units_exact(transactions: &[Transaction]) -> Option<Units> {
+    let sorted = crate::holdings::lot::sort_transactions(transactions);
+    let kernel_transactions: Vec<KernelTransaction> = sorted
+        .iter()
+        .map(kernel_transaction_from_transaction)
+        .collect::<Option<Vec<_>>>()?;
+
+    if let Some(balance) = resolve_balance_latest_units(&kernel_transactions).ok()? {
+        return exact_units(balance);
+    }
+
+    let depletion_capacity = sorted.len().checked_mul(2)?;
+    let mut lots = vec![KernelLot::EMPTY; sorted.len()];
+    let mut depletions = vec![KernelDepletion::EMPTY; depletion_capacity];
+    let summary = replay_lots_in_place(&kernel_transactions, &mut lots, &mut depletions).ok()?;
+    let total_remaining = suppress_fractional_dust(summary.remaining_units);
+    exact_units(total_remaining)
+}
+
+fn get_latest_units_decimal(transactions: &[Transaction]) -> Units {
     // 0.001 unit threshold to eliminate fractional truncation dust
     let fractional_dust_threshold =
         Units::new(rust_decimal::Decimal::from_parts(1, 0, 0, false, 3));
@@ -173,6 +217,27 @@ pub fn get_latest_nav(transactions: &[Transaction]) -> Nav {
     sorted.last().map_or(Nav::ZERO, |tx| tx.nav)
 }
 
+fn add_units_exact(accumulator: Option<Units4>, value: Units) -> Option<Units4> {
+    let current = accumulator?;
+    let scaled = units_to_units4(value)?;
+    checked_add_units4(current, scaled).ok()
+}
+
+fn add_money_exact(accumulator: Option<Paise>, value: Money) -> Option<Paise> {
+    let current = accumulator?;
+    let scaled = money_to_paise(value)?;
+    checked_add_paise(current, scaled).ok()
+}
+
+fn exact_day_change(units: Units, current_nav: Nav, previous_nav: Nav) -> Option<Money> {
+    let units4 = units_to_units4(units)?;
+    let current_nav4 = nav_to_nav4(current_nav)?;
+    let previous_nav4 = nav_to_nav4(previous_nav)?;
+    let delta_nav4 = checked_sub_nav4(current_nav4, previous_nav4).ok()?;
+    let change_paise = nav_times_units(units4, delta_nav4).ok()?;
+    exact_money(change_paise)
+}
+
 /// Consolidates multiple folios for the same scheme (grouped by ISIN if present, or asset name),
 /// aggregating total units, current valuation, and invested amount without duplicate counting.
 ///
@@ -210,9 +275,12 @@ pub fn consolidate_by_scheme(folios: &[Folio], current_nav: Nav) -> Vec<Consolid
 
     let mut consolidated_schemes = Vec::with_capacity(scheme_groups.len());
     for (_key, isin, asset_name, member_folios) in scheme_groups {
-        let mut total_units = Units::ZERO;
-        let mut total_current_value = Money::ZERO;
-        let mut total_invested_amount = Money::ZERO;
+        let mut decimal_total_units = Units::ZERO;
+        let mut decimal_total_current_value = Money::ZERO;
+        let mut decimal_total_invested_amount = Money::ZERO;
+        let mut exact_total_units = Some(0_i128);
+        let mut exact_total_current_value = Some(0_i128);
+        let mut exact_total_invested_amount = Some(0_i128);
 
         // Resolve a single scheme-level latest NAV across all constituent folios when current_nav == 0
         let scheme_nav = if current_nav.is_positive() {
@@ -232,10 +300,25 @@ pub fn consolidate_by_scheme(folios: &[Folio], current_nav: Nav) -> Vec<Consolid
                 scheme_nav,
                 Some(PerformanceOptions::new().with_units_override(units)),
             );
-            total_units += units;
-            total_current_value += metrics.current_value;
-            total_invested_amount += metrics.invested_amount;
+            decimal_total_units += units;
+            decimal_total_current_value += metrics.current_value;
+            decimal_total_invested_amount += metrics.invested_amount;
+            exact_total_units = add_units_exact(exact_total_units, units);
+            exact_total_current_value =
+                add_money_exact(exact_total_current_value, metrics.current_value);
+            exact_total_invested_amount =
+                add_money_exact(exact_total_invested_amount, metrics.invested_amount);
         }
+
+        let total_units = exact_total_units
+            .and_then(exact_units)
+            .unwrap_or(decimal_total_units);
+        let total_current_value = exact_total_current_value
+            .and_then(exact_money)
+            .unwrap_or(decimal_total_current_value);
+        let total_invested_amount = exact_total_invested_amount
+            .and_then(exact_money)
+            .unwrap_or(decimal_total_invested_amount);
 
         consolidated_schemes.push(ConsolidatedScheme {
             isin,
@@ -319,10 +402,13 @@ pub fn consolidate_schemes_with_metrics(
             let is_active = scheme.total_units.is_positive();
             let (day_change, day_change_pct) = match previous_nav {
                 Some(prev) if prev.is_positive() && scheme_nav.is_positive() && is_active => {
-                    let change_val = Money::new(
-                        scheme.total_units.as_decimal()
-                            * (scheme_nav.as_decimal() - prev.as_decimal()),
-                    );
+                    let change_val = exact_day_change(scheme.total_units, scheme_nav, prev)
+                        .unwrap_or_else(|| {
+                            Money::new(
+                                scheme.total_units.as_decimal()
+                                    * (scheme_nav.as_decimal() - prev.as_decimal()),
+                            )
+                        });
                     let pct = ((scheme_nav.as_decimal() - prev.as_decimal()) / prev.as_decimal())
                         * rust_decimal::Decimal::from(100);
                     let pct_f64 = rust_decimal::prelude::ToPrimitive::to_f64(&pct).unwrap_or(0.0);
@@ -587,5 +673,144 @@ mod tests {
         assert_eq!(dtos.len(), 1);
         assert!(dtos[0].is_active);
         assert!(dtos[0].day_change.is_some());
+    }
+
+    #[test]
+    fn legacy_registry_branches_and_edge_cases() {
+        let mut registry = FamilyRegistry::new();
+        assert!(matches!(
+            registry.delete_managed_profile("u", "missing"),
+            Err(PortfolioError::ProfileNotFound(_))
+        ));
+
+        let tx = |id: &str,
+                  day: u32,
+                  tx_type: TransactionType,
+                  amount: &str,
+                  tx_units: &str,
+                  tx_nav: &str,
+                  balance: &str| {
+            Transaction::new(
+                id,
+                date(2025, 1, day),
+                tx_type,
+                Money::from_str(amount).unwrap(),
+                Units::from_str(tx_units).unwrap(),
+                Nav::from_str(tx_nav).unwrap(),
+                Units::from_str(balance).unwrap(),
+            )
+        };
+
+        let no_balance = vec![
+            tx("b1", 1, TransactionType::Purchase, "1000", "10", "100", "0"),
+            tx("b2", 2, TransactionType::Purchase, "500", "5", "100", "0"),
+        ];
+        assert_eq!(
+            get_latest_units_decimal(&no_balance),
+            Units::from_str("15").unwrap()
+        );
+        let dust = vec![tx(
+            "dust",
+            1,
+            TransactionType::Purchase,
+            "1",
+            "0.0005",
+            "100",
+            "0",
+        )];
+        assert_eq!(get_latest_units_decimal(&dust), Units::ZERO);
+
+        let explicit = vec![
+            tx(
+                "e0",
+                1,
+                TransactionType::Purchase,
+                "1000",
+                "100",
+                "100",
+                "100",
+            ),
+            tx("e1", 2, TransactionType::StampDuty, "0", "0", "0", "0"),
+            tx("e2", 3, TransactionType::Purchase, "0", "0", "0", "0"),
+            tx("e3", 4, TransactionType::Purchase, "500", "5", "100", "0"),
+            tx("e4", 5, TransactionType::Purchase, "1000", "10", "100", "0"),
+        ];
+        assert_eq!(
+            get_latest_units_decimal(&explicit),
+            Units::from_str("115").unwrap()
+        );
+        let explicit_zero = vec![
+            tx(
+                "z0",
+                1,
+                TransactionType::Purchase,
+                "1000",
+                "100",
+                "100",
+                "100",
+            ),
+            tx(
+                "z1",
+                2,
+                TransactionType::Redemption,
+                "1000",
+                "100",
+                "100",
+                "0",
+            ),
+        ];
+        assert_eq!(get_latest_units_decimal(&explicit_zero), Units::ZERO);
+
+        let folio_none_isin = Folio {
+            id: "f-none".to_string(),
+            folio_number: crate::FolioNumber::new("N1").unwrap(),
+            isin: None,
+            asset_name: "No ISIN Fund".to_string(),
+            asset_type: crate::AssetType::MutualFund,
+            pan: None,
+            transactions: vec![tx(
+                "t1",
+                1,
+                TransactionType::Purchase,
+                "10000",
+                "100",
+                "100",
+                "100",
+            )],
+        };
+        let consolidated = consolidate_by_scheme(
+            std::slice::from_ref(&folio_none_isin),
+            Nav::from_str("100").unwrap(),
+        );
+        assert_eq!(consolidated.len(), 1);
+        assert_eq!(consolidated[0].asset_name, "No ISIN Fund");
+
+        let folio_second = Folio {
+            id: "f-second".to_string(),
+            folio_number: crate::FolioNumber::new("N2").unwrap(),
+            isin: None,
+            asset_name: "Alpha Fund".to_string(),
+            asset_type: crate::AssetType::MutualFund,
+            pan: None,
+            transactions: vec![tx(
+                "t2",
+                1,
+                TransactionType::Purchase,
+                "10000",
+                "100",
+                "100",
+                "100",
+            )],
+        };
+        let dtos = consolidate_schemes_with_metrics(
+            &[folio_none_isin, folio_second],
+            Nav::from_str("100").unwrap(),
+            None,
+            date(2025, 6, 1),
+            rust_decimal::Decimal::from_str("0.30").unwrap(),
+        );
+        assert_eq!(dtos.len(), 2);
+        assert_eq!(dtos[0].asset_name, "Alpha Fund");
+        assert!(dtos[0].day_change.is_none());
     }
 }

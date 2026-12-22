@@ -53,6 +53,13 @@ EXCLUDED_BACKEND_PATTERNS = (
     r"/test_mocks\.rs$",
     r"/repositories/",
     r"/tests/",
+    # Kani-only harnesses are compiled and verified by `cargo kani`, not cargo test/llvm-cov.
+    r"^backend-rs/crates/portfolio-formal/",
+    # Generated data-only catalog (no executable functions for llvm-cov to instrument).
+    r"^backend-rs/crates/portfolio-core/src/xray/generated_catalog\.rs$",
+    # Declaration-only module roots with no executable lines for llvm-cov.
+    r"^backend-rs/crates/portfolio-exact/src/lib\.rs$",
+    r"^backend-rs/crates/portfolio-core/src/xray/mod\.rs$",
 )
 
 HUNK_RE = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
@@ -259,6 +266,14 @@ diff --git a/frontend/src/utils/sample.test.ts b/frontend/src/utils/sample.test.
     assert parsed == {"frontend/src/utils/sample.ts": {11, 12, 13}}, (
         f"Unexpected parsed diff: {parsed}"
     )
+
+    for excluded_backend in (
+        "backend-rs/crates/portfolio-formal/src/generated_scenarios.rs",
+        "backend-rs/crates/portfolio-core/src/xray/generated_catalog.rs",
+        "backend-rs/crates/portfolio-exact/src/lib.rs",
+        "backend-rs/crates/portfolio-core/src/xray/mod.rs",
+    ):
+        assert is_excluded_source(excluded_backend), f"Expected excluded: {excluded_backend}"
 
     with tempfile.TemporaryDirectory() as tmpdir:
         tmp_path = Path(tmpdir)

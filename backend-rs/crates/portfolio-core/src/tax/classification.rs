@@ -17,10 +17,13 @@
 //!    - **Pre-50AA Debt LTCG (Section 112)**: 12.5% without indexation on/after 23-Jul-2024 (previously 20% with indexation).
 
 use chrono::NaiveDate;
+use portfolio_exact::tax as exact_tax;
 use rust_decimal::Decimal;
 
 use crate::tax::constants::*;
-use crate::tax::{HoldingType, TaxSection, TaxType};
+use crate::tax::{
+    HoldingType, TaxSection, TaxType, civil_date_from_naive, decimal_to_rate, rate_to_decimal,
+};
 
 /// Determines whether a holding period qualifies as long-term under Indian Income Tax rules.
 ///
@@ -91,6 +94,61 @@ impl TaxClassification {
         realization_date: NaiveDate,
         tax_slab: Decimal,
     ) -> Self {
+        if let Some(result) =
+            Self::classify_with_exact_kernel(is_equity, purchase_date, realization_date, tax_slab)
+        {
+            return result;
+        }
+        Self::classify_legacy(is_equity, purchase_date, realization_date, tax_slab)
+    }
+
+    /// Delegates in-domain classification decisions to the exact kernel.
+    fn classify_with_exact_kernel(
+        is_equity: bool,
+        purchase_date: NaiveDate,
+        realization_date: NaiveDate,
+        tax_slab: Decimal,
+    ) -> Option<Self> {
+        let buy_date = civil_date_from_naive(purchase_date)?;
+        let sell_date = civil_date_from_naive(realization_date)?;
+        let slab = decimal_to_rate(tax_slab)?;
+        let exact = exact_tax::classify(is_equity, buy_date, sell_date, slab).ok()?;
+        let holding_type = match exact.holding_kind {
+            exact_tax::HoldingKind::ShortTerm => HoldingType::ShortTerm,
+            exact_tax::HoldingKind::LongTerm => HoldingType::LongTerm,
+        };
+        let tax_type = match exact.tax_kind {
+            exact_tax::TaxKind::Stcg => TaxType::Stcg,
+            exact_tax::TaxKind::Ltcg => TaxType::Ltcg,
+            exact_tax::TaxKind::Slab => TaxType::Slab,
+        };
+        let section = match exact.section_kind {
+            exact_tax::TaxSectionKind::Sec111A15 => TaxSection::Sec111A15,
+            exact_tax::TaxSectionKind::Sec111A20 => TaxSection::Sec111A20,
+            exact_tax::TaxSectionKind::Sec112A10 => TaxSection::Sec112A10,
+            exact_tax::TaxSectionKind::Sec112A12_5 => TaxSection::Sec112A12_5,
+            exact_tax::TaxSectionKind::Sec50AA => TaxSection::Sec50AA,
+            exact_tax::TaxSectionKind::Sec112Debt12_5 => TaxSection::Sec112Debt12_5,
+            exact_tax::TaxSectionKind::Sec112Debt20 => TaxSection::Sec112Debt20,
+            exact_tax::TaxSectionKind::Slab => TaxSection::Slab,
+        };
+        let tax_rate = rate_to_decimal(exact.rate)?;
+        Some(Self {
+            holding_type,
+            tax_type,
+            section,
+            tax_rate,
+            holding_days: exact.holding_days,
+        })
+    }
+
+    /// Legacy decimal implementation retained as an out-of-domain fallback.
+    fn classify_legacy(
+        is_equity: bool,
+        purchase_date: NaiveDate,
+        realization_date: NaiveDate,
+        tax_slab: Decimal,
+    ) -> Self {
         let holding_days = (realization_date - purchase_date).num_days();
         let is_post_budget_2024 = realization_date >= BUDGET_2024_DATE;
         let is_post_debt_regime = purchase_date >= DEBT_NEW_REGIME_DATE;
@@ -148,5 +206,51 @@ impl TaxClassification {
             tax_rate,
             holding_days,
         }
+    }
+}
+
+#[cfg(test)]
+mod legacy_coverage_tests {
+    use super::*;
+    use std::str::FromStr;
+
+    #[test]
+    fn legacy_classification_covers_all_statutory_branches() {
+        let date = |y, m, d| NaiveDate::from_ymd_opt(y, m, d).expect("valid date");
+        let slab = Decimal::from_str("0.30").expect("valid slab");
+
+        let equity_ltcg_pre =
+            TaxClassification::classify_legacy(true, date(2020, 1, 1), date(2021, 6, 1), slab);
+        assert_eq!(equity_ltcg_pre.section, TaxSection::Sec112A10);
+
+        let equity_ltcg_post =
+            TaxClassification::classify_legacy(true, date(2023, 1, 1), date(2024, 8, 1), slab);
+        assert_eq!(equity_ltcg_post.section, TaxSection::Sec112A12_5);
+
+        let equity_stcg_pre =
+            TaxClassification::classify_legacy(true, date(2024, 1, 1), date(2024, 2, 1), slab);
+        assert_eq!(equity_stcg_pre.section, TaxSection::Sec111A15);
+
+        let equity_stcg_post =
+            TaxClassification::classify_legacy(true, date(2024, 6, 1), date(2024, 8, 1), slab);
+        assert_eq!(equity_stcg_post.section, TaxSection::Sec111A20);
+
+        let debt_post_regime =
+            TaxClassification::classify_legacy(false, date(2023, 5, 1), date(2023, 6, 1), slab);
+        assert_eq!(debt_post_regime.section, TaxSection::Sec50AA);
+        assert_eq!(debt_post_regime.tax_rate, slab);
+
+        let debt_ltcg_post =
+            TaxClassification::classify_legacy(false, date(2020, 1, 1), date(2024, 8, 1), slab);
+        assert_eq!(debt_ltcg_post.section, TaxSection::Sec112Debt12_5);
+
+        let debt_ltcg_pre =
+            TaxClassification::classify_legacy(false, date(2020, 1, 1), date(2024, 1, 1), slab);
+        assert_eq!(debt_ltcg_pre.section, TaxSection::Sec112Debt20);
+
+        let debt_stcg_pre =
+            TaxClassification::classify_legacy(false, date(2022, 1, 1), date(2022, 2, 1), slab);
+        assert_eq!(debt_stcg_pre.section, TaxSection::Slab);
+        assert_eq!(debt_stcg_pre.tax_rate, slab);
     }
 }

@@ -7,10 +7,14 @@
 //! - [`ManagedProfile`]: An investor identity (PAN, user profile) tracking tax slabs and portfolios.
 //! - [`ConsolidatedScheme`]: Scheme-level consolidation across folios sharing the same ISIN/name.
 
-use chrono::NaiveDate;
+use chrono::{Datelike, NaiveDate};
+use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 
+use crate::tax::{money_to_paise, nav_to_nav4, units_to_units4};
 use crate::types::{AssetType, FolioNumber, Isin, Money, Nav, Pan, Units};
+use portfolio_exact::date::CivilDate;
+use portfolio_exact::fifo::{KernelTransaction, KernelTxKind};
 
 /// Classification of transaction types matching standard mutual fund / brokerage CAS statements.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -132,6 +136,22 @@ impl Transaction {
     /// - **Dividend Reinvestment**: `Money::ZERO` because dividend reinvestment is an internal
     ///   scheme NAV distribution converted into units without net cash crossing the investor's bank boundary.
     pub fn cash_flow_amount(&self) -> Money {
+        use portfolio_exact::performance::{CashFlowDirection, external_cash_flow};
+        let direction = if self.tx_type == TransactionType::DividendReinvestment {
+            CashFlowDirection::DividendReinvestment
+        } else if self.tx_type.is_outflow() {
+            CashFlowDirection::Outflow
+        } else if self.tx_type.is_inflow() {
+            CashFlowDirection::Inflow
+        } else {
+            CashFlowDirection::Outflow
+        };
+        if let Some(amount_paise) = crate::tax::money_to_paise(self.amount)
+            && let Ok(exact) = external_cash_flow(amount_paise, direction)
+            && let Ok(decimal) = Decimal::try_from_i128_with_scale(exact, 2)
+        {
+            return Money::new(decimal);
+        }
         if self.tx_type == TransactionType::DividendReinvestment {
             // Dividend reinvestment is an internal scheme action; no cash leaves investor's bank account
             Money::ZERO
@@ -295,6 +315,84 @@ impl ManagedProfile {
     }
 }
 
+/// Converts a validated Chrono date into the zero-I/O civil-date kernel shape.
+pub(crate) fn civil_date_from_naive(date: NaiveDate) -> Option<CivilDate> {
+    let month = u8::try_from(date.month()).ok()?;
+    let day = u8::try_from(date.day()).ok()?;
+    Some(CivilDate::new(date.year(), month, day))
+}
+
+/// Converts a kernel civil date back into a Chrono date when valid.
+pub(crate) fn naive_date_from_civil(date: CivilDate) -> Option<NaiveDate> {
+    let month = u32::from(date.month);
+    let day = u32::from(date.day);
+    NaiveDate::from_ymd_opt(date.year, month, day)
+}
+
+fn scaled_decimal(value: i128, scale: u32) -> Option<Decimal> {
+    let decimal = Decimal::try_from_i128_with_scale(value, scale).ok()?;
+    Some(decimal.normalize())
+}
+
+/// Converts `Units4` back to [`Units`], normalizing trailing zeros to match
+/// the legacy decimal arithmetic representation.
+pub(crate) fn exact_units(value: i128) -> Option<Units> {
+    Some(Units::new(scaled_decimal(value, 4)?))
+}
+
+/// Converts `Nav4` back to [`Nav`], normalizing trailing zeros to match the
+/// legacy decimal arithmetic representation.
+pub(crate) fn exact_nav(value: i128) -> Option<Nav> {
+    Some(Nav::new(scaled_decimal(value, 4)?))
+}
+
+/// Converts paise back to [`Money`], normalizing trailing zeros to match the
+/// legacy decimal arithmetic representation.
+pub(crate) fn exact_money(value: i128) -> Option<Money> {
+    Some(Money::new(scaled_decimal(value, 2)?))
+}
+
+/// Maps a domain transaction type and its signs into a kernel transaction kind.
+pub(crate) fn kernel_tx_kind_for_transaction(transaction: &Transaction) -> KernelTxKind {
+    if transaction.tx_type == TransactionType::Reversal {
+        if transaction.units.is_negative() || transaction.amount.is_negative() {
+            KernelTxKind::PurchaseReversal
+        } else {
+            KernelTxKind::RedemptionReversal
+        }
+    } else if crate::holdings::lot::is_unit_addition(transaction.tx_type) {
+        if transaction.units.is_negative() {
+            KernelTxKind::NegativeAddition
+        } else {
+            KernelTxKind::Addition
+        }
+    } else if crate::holdings::lot::is_unit_redemption(transaction.tx_type) {
+        KernelTxKind::Redemption
+    } else if matches!(
+        transaction.tx_type,
+        TransactionType::Other | TransactionType::StampDuty
+    ) {
+        KernelTxKind::Auxiliary
+    } else {
+        KernelTxKind::DividendPayout
+    }
+}
+
+/// Converts a domain transaction into exact kernel inputs when every scalar is
+/// representable in the fixed-scale checked domain.
+pub(crate) fn kernel_transaction_from_transaction(
+    transaction: &Transaction,
+) -> Option<KernelTransaction> {
+    Some(KernelTransaction {
+        date: civil_date_from_naive(transaction.date)?,
+        kind: kernel_tx_kind_for_transaction(transaction),
+        units: units_to_units4(transaction.units)?,
+        amount: money_to_paise(transaction.amount)?,
+        nav: nav_to_nav4(transaction.nav)?,
+        balance: units_to_units4(transaction.balance)?,
+    })
+}
+
 pub mod lot;
 pub mod registry;
 
@@ -303,3 +401,46 @@ pub use self::lot::{
     sort_transactions,
 };
 pub use self::registry::{FamilyRegistry, consolidate_by_scheme, get_latest_nav, get_latest_units};
+
+#[cfg(test)]
+mod legacy_coverage_tests {
+    use super::*;
+    use chrono::NaiveDate;
+    use rust_decimal::Decimal;
+
+    fn transaction(tx_type: TransactionType, amount: Money, units: Units) -> Transaction {
+        Transaction::new(
+            "tx",
+            NaiveDate::from_ymd_opt(2024, 1, 10).expect("valid date"),
+            tx_type,
+            amount,
+            units,
+            Nav::new(Decimal::from(10)),
+            units,
+        )
+    }
+
+    #[test]
+    fn tx_helpers_cover_unit_bearing_and_kernel_kinds() {
+        assert!(TransactionType::Other.is_unit_bearing());
+        assert!(TransactionType::Purchase.is_unit_bearing());
+        let negative_addition = transaction(
+            TransactionType::Purchase,
+            Money::new(Decimal::from(100)),
+            Units::new(Decimal::from(-5)),
+        );
+        assert_eq!(
+            kernel_tx_kind_for_transaction(&negative_addition),
+            KernelTxKind::NegativeAddition
+        );
+        let dividend = transaction(
+            TransactionType::DividendPayout,
+            Money::new(Decimal::from(10)),
+            Units::ZERO,
+        );
+        assert_eq!(
+            kernel_tx_kind_for_transaction(&dividend),
+            KernelTxKind::DividendPayout
+        );
+    }
+}

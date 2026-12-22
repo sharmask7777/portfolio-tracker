@@ -11,6 +11,14 @@
 /// - `SWP`, `STP IN`, `STP OUT`, `SWITCH IN`, `SWITCH OUT`, and `BONUS` are matched
 ///   explicitly before generic `PURCHASE` / `REDEMPTION` fallbacks.
 pub fn normalize_cas_tx_type(raw: &str) -> &'static str {
+    if raw.is_ascii() {
+        return portfolio_exact::decision::normalize_cas_tx_type(raw.as_bytes()).as_str();
+    }
+    normalize_cas_tx_type_legacy(raw)
+}
+
+/// Legacy Unicode-trimming implementation retained for non-ASCII descriptions.
+fn normalize_cas_tx_type_legacy(raw: &str) -> &'static str {
     let upper = raw.trim().to_ascii_uppercase();
 
     if upper.contains("REVERSAL") || upper.contains("REVERSED") {
@@ -58,4 +66,51 @@ pub fn normalize_cas_tx_type(raw: &str) -> &'static str {
         return "PURCHASE";
     }
     "OTHER"
+}
+
+#[cfg(test)]
+mod legacy_coverage_tests {
+    use super::*;
+
+    #[test]
+    fn legacy_tx_type_normalization_covers_all_branches() {
+        let cases = [
+            ("REVERSAL", "REVERSAL"),
+            ("REVERSED", "REVERSAL"),
+            ("STAMP DUTY", "STAMP_DUTY"),
+            ("STT", "STAMP_DUTY"),
+            ("SWP", "SWP"),
+            ("SYSTEMATIC WITHDRAWAL", "SWP"),
+            ("STP IN", "STP_IN"),
+            ("STP-IN", "STP_IN"),
+            ("STP_IN", "STP_IN"),
+            ("STP OUT", "STP_OUT"),
+            ("STP-OUT", "STP_OUT"),
+            ("STP_OUT", "STP_OUT"),
+            ("SWITCH IN", "SWITCH_IN"),
+            ("SWITCH-IN", "SWITCH_IN"),
+            ("SWITCH_IN", "SWITCH_IN"),
+            ("SWITCH OUT", "SWITCH_OUT"),
+            ("SWITCH-OUT", "SWITCH_OUT"),
+            ("SWITCH_OUT", "SWITCH_OUT"),
+            ("REINVEST", "DIVIDEND_REINVEST"),
+            ("DIVIDEND", "DIVIDEND_PAYOUT"),
+            ("IDCW", "DIVIDEND_PAYOUT"),
+            ("BONUS", "BONUS"),
+            ("SIP", "SIP"),
+            ("SYSTEMATIC INVESTMENT", "SIP"),
+            ("REDEMPTION", "REDEMPTION"),
+            ("REDEEM", "REDEMPTION"),
+            ("SELL", "REDEMPTION"),
+            ("PURCHASE", "PURCHASE"),
+            ("BUY", "PURCHASE"),
+            ("NFO", "PURCHASE"),
+            ("ALLOTMENT", "PURCHASE"),
+            ("MYSTERY", "OTHER"),
+        ];
+        for (raw, expected) in cases {
+            assert_eq!(normalize_cas_tx_type_legacy(raw), expected, "{raw}");
+        }
+        assert_eq!(normalize_cas_tx_type("PURCHASE \u{00e9}"), "PURCHASE");
+    }
 }
