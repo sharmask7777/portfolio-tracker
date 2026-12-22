@@ -899,3 +899,43 @@ mod legacy_coverage_tests {
         assert_eq!(debt.0.asset_class, "Debt");
     }
 }
+
+#[cfg(test)]
+mod conformance_proptests {
+    use super::*;
+    use chrono::Duration;
+    use proptest::prelude::*;
+
+    const ASSET_NAMES: &[&str] = &[
+        "Parag Parikh Flexi Cap Fund",
+        "HDFC Liquid Fund",
+        "Axis Arbitrage Fund",
+        "SBI Equity Fund",
+        "Unknown Debt Fund",
+    ];
+
+    proptest! {
+        #![proptest_config(ProptestConfig { cases: 256, ..ProptestConfig::default() })]
+
+        /// Exact exit load agrees with the legacy path whenever the exact path
+        /// is in domain. Metadata parsing stays covered by the existing branch
+        /// tests, so `metadata` is fixed to `None` here.
+        #[test]
+        fn proptest_conformance_exit_load(
+            buy_days in 0_i64..2_000,
+            sell_days in 0_i64..2_000,
+            value in 1_i64..10_000_000,
+            name_index in 0_usize..ASSET_NAMES.len(),
+        ) {
+            let base = NaiveDate::from_ymd_opt(2020, 1, 1).unwrap();
+            let buy = base + Duration::days(buy_days);
+            let sell = base + Duration::days(sell_days);
+            let value = Money::new(Decimal::from_i128_with_scale(i128::from(value), 2));
+            let name = ASSET_NAMES[name_index];
+            let exact = get_exit_load_exact(name, AssetType::MutualFund, buy, sell, value, None);
+            prop_assume!(exact.is_some());
+            let legacy = get_exit_load_legacy(name, AssetType::MutualFund, buy, sell, value, None);
+            prop_assert_eq!(exact.unwrap(), legacy);
+        }
+    }
+}

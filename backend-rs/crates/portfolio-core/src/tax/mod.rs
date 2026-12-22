@@ -2959,3 +2959,136 @@ mod tests {
         assert!(unrealized_debt > Money::ZERO);
     }
 }
+
+#[cfg(test)]
+mod conformance_proptests {
+    use super::*;
+    use proptest::prelude::*;
+    use std::str::FromStr;
+
+    fn money_from(value: i64) -> Money {
+        Money::new(Decimal::from_i128_with_scale(i128::from(value), 2))
+    }
+
+    fn base_report() -> TaxReport {
+        let summary = calculate_portfolio_tax(
+            "Test Fund",
+            AssetType::MutualFund,
+            &[],
+            Nav::from_str("100").unwrap(),
+            Decimal::from_str("0.30").unwrap(),
+            None,
+        );
+        TaxReport::new("2024-25", summary, Money::ZERO)
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig { cases: 64, ..ProptestConfig::default() })]
+
+        /// The exact ITR invariant gate and the legacy gate agree on acceptance
+        /// whenever the exact path is in domain.
+        #[test]
+        fn proptest_conformance_itr_invariants(
+            stcg in -100_000_i64..100_000,
+            ltcg in -100_000_i64..100_000,
+            total in -100_000_i64..100_000,
+            quarter_gain in -100_000_i64..100_000,
+        ) {
+            let mut report = base_report();
+            report.summary.realized.stcg = money_from(stcg);
+            report.summary.realized.ltcg = money_from(ltcg);
+            report.summary.realized.total = money_from(total);
+            if let Some(mut table_f) = report.summary.table_f.clone() {
+                if let Some(key) = table_f.quarters.keys().next().cloned()
+                    && let Some(quarter) = table_f.quarters.get_mut(&key)
+                {
+                    quarter.total_gain = money_from(quarter_gain);
+                }
+                report.summary.table_f = Some(table_f);
+            }
+            let exact = verify_itr_invariants_exact(&report);
+            let legacy = verify_itr_invariants_legacy(&report);
+            if let Some(exact_verdict) = exact {
+                prop_assert_eq!(exact_verdict.is_ok(), legacy.is_ok());
+                if let (Err(exact_error), Err(legacy_error)) = (exact_verdict, legacy) {
+                    prop_assert_eq!(
+                        std::mem::discriminant(&exact_error),
+                        std::mem::discriminant(&legacy_error)
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod conformance_proptests_totals {
+    use super::*;
+    use proptest::prelude::*;
+    use std::str::FromStr;
+
+    fn money_from(value: i64) -> Money {
+        Money::new(Decimal::from_i128_with_scale(i128::from(value), 2))
+    }
+
+    fn realized_gain(section: TaxSection, gain: Money, quarter: Option<AdvanceTaxQuarter>) -> RealizedGain {
+        RealizedGain {
+            asset_name: "Test Fund".to_string(),
+            folio_number: None,
+            isin: None,
+            pan: None,
+            asset_class: "Equity".to_string(),
+            section,
+            buy_date: NaiveDate::from_ymd_opt(2020, 1, 1).unwrap(),
+            sell_date: NaiveDate::from_ymd_opt(2024, 8, 1).unwrap(),
+            holding_period_days: 100,
+            holding_type: HoldingType::LongTerm,
+            units: Units::new(Decimal::ONE),
+            buy_nav: Nav::new(Decimal::ONE),
+            sell_nav: Nav::new(Decimal::from_str("2").unwrap()),
+            gross_consideration: money_from(2),
+            cost_of_acquisition: money_from(1),
+            fmv_as_of_jan31_2018: Nav::ZERO,
+            total_fmv_jan31_2018: Money::ZERO,
+            deemed_cost_of_acquisition: money_from(1),
+            transfer_expenses: Money::ZERO,
+            gain,
+            tax_type: TaxType::Ltcg,
+            tax_rate: Decimal::from_str("0.125").unwrap(),
+            tax_before_cess: money_from(1),
+            cess: money_from(0),
+            estimated_tax: money_from(1),
+            is_grandfathered: false,
+            grandfathered_status: "Non-Grandfathered".to_string(),
+            advance_tax_quarter: quarter,
+        }
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig { cases: 64, ..ProptestConfig::default() })]
+
+        /// Exact section totals agree with the legacy path whenever in domain.
+        #[test]
+        fn proptest_conformance_section_totals(gain_a in -100_000_i64..100_000, gain_b in -100_000_i64..100_000) {
+            let details = [
+                realized_gain(TaxSection::Sec112A12_5, money_from(gain_a), Some(AdvanceTaxQuarter::Q1)),
+                realized_gain(TaxSection::Sec112Debt20, money_from(gain_b), Some(AdvanceTaxQuarter::Q2A)),
+            ];
+            let exact = build_section_totals_exact(&details);
+            prop_assume!(exact.is_some());
+            prop_assert_eq!(exact.unwrap(), build_section_totals_legacy(&details));
+        }
+
+        /// Exact advance-tax matrix agrees with the legacy path whenever in domain.
+        #[test]
+        fn proptest_conformance_advance_tax_matrix(gain_a in -100_000_i64..100_000, gain_b in -100_000_i64..100_000) {
+            let details = [
+                realized_gain(TaxSection::Sec112A12_5, money_from(gain_a), Some(AdvanceTaxQuarter::Q1)),
+                realized_gain(TaxSection::Sec112Debt20, money_from(gain_b), Some(AdvanceTaxQuarter::Q2A)),
+            ];
+            let exact = build_advance_tax_matrix_exact(&details);
+            prop_assume!(exact.is_some());
+            prop_assert_eq!(exact.unwrap(), build_advance_tax_matrix_legacy(&details));
+        }
+    }
+}
