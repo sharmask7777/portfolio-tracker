@@ -161,35 +161,7 @@ pub const fn financial_year_start_year(date: CivilDate) -> i32 {
 /// year, if the year is within the published table.
 #[must_use]
 pub const fn cost_inflation_index(fy_start_year: i32) -> Option<u32> {
-    let index = match fy_start_year {
-        2001 => 100,
-        2002 => 105,
-        2003 => 109,
-        2004 => 113,
-        2005 => 117,
-        2006 => 122,
-        2007 => 129,
-        2008 => 137,
-        2009 => 148,
-        2010 => 167,
-        2011 => 184,
-        2012 => 200,
-        2013 => 220,
-        2014 => 240,
-        2015 => 254,
-        2016 => 264,
-        2017 => 272,
-        2018 => 280,
-        2019 => 289,
-        2020 => 301,
-        2021 => 317,
-        2022 => 331,
-        2023 => 348,
-        2024 => 363,
-        2025 => 376,
-        _ => return None,
-    };
-    Some(index)
+    crate::statutory_generated::cost_inflation_index(fy_start_year)
 }
 
 /// Resolves the statutory advance-tax quarter for `date`, splitting Q2 into

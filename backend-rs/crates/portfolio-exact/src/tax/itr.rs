@@ -8,10 +8,10 @@ use crate::arithmetic::Paise;
 
 use super::loss_setoff::apply_capital_loss_set_off_with_slab;
 
-/// Section 112A exemption limit before Budget 2024 in paise (₹1,00,000).
-pub const EXEMPTION_LIMIT_PRE_BUDGET_2024: Paise = 10_000_000;
-/// Section 112A exemption limit from FY 2024-25 in paise (₹1,25,000).
-pub const EXEMPTION_LIMIT_BUDGET_2024: Paise = 12_500_000;
+/// Section 112A exemption limits, re-exported from the generated statutory source.
+pub use crate::statutory_generated::{
+    EXEMPTION_LIMIT_BUDGET_2024, EXEMPTION_LIMIT_PRE_BUDGET_2024,
+};
 
 /// Numeric invariant failure kinds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

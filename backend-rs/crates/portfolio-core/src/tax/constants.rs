@@ -11,23 +11,29 @@ use rust_decimal::Decimal;
 
 use crate::types::Money;
 
+/// Convert a kernel civil date to `chrono::NaiveDate` for a statutory constant.
+macro_rules! statutory_naive_date {
+    ($constant:path) => {
+        match NaiveDate::from_ymd_opt(
+            $constant.year,
+            $constant.month as u32,
+            $constant.day as u32,
+        ) {
+            Some(date) => date,
+            None => panic!("invalid statutory date"),
+        }
+    };
+}
+
 /// Statutory date for Section 55(2)(ac) LTCG Grandfathering (31 January 2018).
-pub const GRANDFATHER_DATE: NaiveDate = match NaiveDate::from_ymd_opt(2018, 1, 31) {
-    Some(d) => d,
-    None => panic!("invalid statutory grandfather date"),
-};
+pub const GRANDFATHER_DATE: NaiveDate = statutory_naive_date!(portfolio_exact::tax::GRANDFATHER_DATE);
 
 /// Budget 2024 effective enactment date (23 July 2024).
-pub const BUDGET_2024_DATE: NaiveDate = match NaiveDate::from_ymd_opt(2024, 7, 23) {
-    Some(d) => d,
-    None => panic!("invalid budget 2024 date"),
-};
+pub const BUDGET_2024_DATE: NaiveDate = statutory_naive_date!(portfolio_exact::tax::BUDGET_2024_DATE);
 
 /// Finance Act 2023 Section 50AA effective purchase date for specified mutual funds (01 April 2023).
-pub const DEBT_NEW_REGIME_DATE: NaiveDate = match NaiveDate::from_ymd_opt(2023, 4, 1) {
-    Some(d) => d,
-    None => panic!("invalid debt regime date"),
-};
+pub const DEBT_NEW_REGIME_DATE: NaiveDate =
+    statutory_naive_date!(portfolio_exact::tax::DEBT_NEW_REGIME_DATE);
 
 /// Statutory Health and Education Cess rate (4%).
 pub const CESS_RATE: Decimal = Decimal::from_parts(4, 0, 0, false, 2);
@@ -93,32 +99,62 @@ pub fn financial_year_start_year(date: NaiveDate) -> i32 {
 /// Returns the official CBDT Cost Inflation Index (CII) for a given Financial Year start year
 /// (e.g. `2001` for FY 2001-02 = 100, `2024` for FY 2024-25 = 363, `2025` for FY 2025-26 = 376).
 pub fn cost_inflation_index(fy_start_year: i32) -> Option<u32> {
-    match fy_start_year {
-        2001 => Some(100),
-        2002 => Some(105),
-        2003 => Some(109),
-        2004 => Some(113),
-        2005 => Some(117),
-        2006 => Some(122),
-        2007 => Some(129),
-        2008 => Some(137),
-        2009 => Some(148),
-        2010 => Some(167),
-        2011 => Some(184),
-        2012 => Some(200),
-        2013 => Some(220),
-        2014 => Some(240),
-        2015 => Some(254),
-        2016 => Some(264),
-        2017 => Some(272),
-        2018 => Some(280),
-        2019 => Some(289),
-        2020 => Some(301),
-        2021 => Some(317),
-        2022 => Some(331),
-        2023 => Some(348),
-        2024 => Some(363),
-        2025 => Some(376),
-        _ => None,
+    portfolio_exact::date::cost_inflation_index(fy_start_year)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use portfolio_exact::arithmetic::Rate as ExactRate;
+    use portfolio_exact::tax as exact_tax;
+
+    fn rate_to_decimal(rate: ExactRate) -> Decimal {
+        Decimal::from_i128_with_scale(rate.numerator, 0)
+            / Decimal::from_i128_with_scale(rate.denominator, 0)
+    }
+
+    /// Guards the statutory literals that cannot be derived in const context:
+    /// every decimal constant must equal its exact-kernel counterpart.
+    #[test]
+    fn decimal_statutory_constants_match_exact_kernel_constants() {
+        assert_eq!(
+            RATE_EQUITY_STCG_PRE_BUDGET,
+            rate_to_decimal(exact_tax::RATE_EQUITY_STCG_PRE_BUDGET)
+        );
+        assert_eq!(
+            RATE_EQUITY_STCG_POST_BUDGET,
+            rate_to_decimal(exact_tax::RATE_EQUITY_STCG_POST_BUDGET)
+        );
+        assert_eq!(
+            RATE_EQUITY_LTCG_PRE_BUDGET,
+            rate_to_decimal(exact_tax::RATE_EQUITY_LTCG_PRE_BUDGET)
+        );
+        assert_eq!(
+            RATE_EQUITY_LTCG_POST_BUDGET,
+            rate_to_decimal(exact_tax::RATE_EQUITY_LTCG_POST_BUDGET)
+        );
+        assert_eq!(
+            RATE_DEBT_LTCG_PRE_BUDGET,
+            rate_to_decimal(exact_tax::RATE_DEBT_LTCG_PRE_BUDGET)
+        );
+        assert_eq!(
+            RATE_DEBT_LTCG_POST_BUDGET,
+            rate_to_decimal(exact_tax::RATE_DEBT_LTCG_POST_BUDGET)
+        );
+        assert_eq!(CESS_RATE, rate_to_decimal(exact_tax::CESS_RATE));
+        assert_eq!(
+            LTCG_EXEMPTION_LIMIT_BUDGET_2024_DECIMAL,
+            Decimal::from_i128_with_scale(
+                portfolio_exact::tax::itr::EXEMPTION_LIMIT_BUDGET_2024,
+                2
+            )
+        );
+        assert_eq!(
+            LTCG_EXEMPTION_LIMIT_PRE_BUDGET_2024_DECIMAL,
+            Decimal::from_i128_with_scale(
+                portfolio_exact::tax::itr::EXEMPTION_LIMIT_PRE_BUDGET_2024,
+                2
+            )
+        );
     }
 }
