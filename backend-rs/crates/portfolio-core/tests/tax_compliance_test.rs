@@ -8,6 +8,7 @@ use portfolio_core::holdings::{Transaction, TransactionType};
 use portfolio_core::performance::{PerformanceOptions, get_metrics};
 use portfolio_core::tax::{
     AdvanceTaxQuarter, TaxInvariantError, TaxReport, TaxSection, TaxType, calculate_portfolio_tax,
+    compute_deemed_cost,
     calculate_unrealized_tax, get_exit_load, simulate_sell_transactions_with_metadata,
     verify_itr_invariants,
 };
@@ -1052,4 +1053,94 @@ fn test_table_f_and_section_totals_serialize_money_as_json_numbers() {
     let section_roundtrip: std::collections::HashMap<String, SectionTotalData> =
         serde_json::from_value(section_json).expect("round-trip SectionTotalsMap");
     assert_eq!(section_roundtrip, section_totals);
+}
+
+fn field_bool(item: &serde_json::Value, key: &str) -> bool {
+    item.get(key)
+        .and_then(serde_json::Value::as_bool)
+        .unwrap_or_else(|| panic!("missing bool {key}"))
+}
+
+fn fixture_optional_nav(item: &serde_json::Value, key: &str) -> Option<Nav> {
+    item.get(key)
+        .and_then(serde_json::Value::as_str)
+        .map(nav)
+}
+
+/// Runs `compute_deemed_cost` on one canonical branch fixture.
+fn run_deemed_cost_case(
+    id: &str,
+) -> (Money, bool, Nav, Money) {
+    let item = fixture_item("deemed_cost_cases", id);
+    let (deemed_cost, is_grandfathered, _status, fmv_nav, total_fmv) = compute_deemed_cost(
+        fixture_date(field_str(item, "buy_date")),
+        fixture_date(field_str(item, "sell_date")),
+        units(field_str(item, "units")),
+        nav(field_str(item, "buy_nav")),
+        nav(field_str(item, "sell_nav")),
+        fixture_optional_nav(item, "fmv_nav"),
+        field_bool(item, "is_equity"),
+        field_bool(item, "is_anchor"),
+    );
+    (deemed_cost, is_grandfathered, fmv_nav, total_fmv)
+}
+
+#[test]
+fn test_deemed_cost_debt_ltcg_cii_indexed_gain_pre_budget() {
+    // Bought FY 2015-16 (CII 254), sold FY 2023-24 (CII 348) before the Budget
+    // 2024 cutoff: indexed cost = 10000.00 * 348 / 254 = 13700.7874 -> 13700.79.
+    let (deemed_cost, is_grandfathered, fmv_nav, total_fmv) =
+        run_deemed_cost_case("debt_ltcg_cii_indexed_gain_pre_budget");
+    assert_eq!(deemed_cost, money("13700.79"));
+    assert!(is_grandfathered);
+    assert_eq!(fmv_nav, nav("0"));
+    assert_eq!(total_fmv, money("0"));
+}
+
+#[test]
+fn test_deemed_cost_debt_ltcg_post_budget_no_indexation() {
+    // Held long-term and bought before Section 50AA, but sold after 23-Jul-2024:
+    // grandfathered flag stays true while the cost is not indexed.
+    let (deemed_cost, is_grandfathered, fmv_nav, total_fmv) =
+        run_deemed_cost_case("debt_ltcg_post_budget_no_indexation");
+    assert_eq!(deemed_cost, money("10000.00"));
+    assert!(is_grandfathered);
+    assert_eq!(fmv_nav, nav("0"));
+    assert_eq!(total_fmv, money("0"));
+}
+
+#[test]
+fn test_deemed_cost_debt_short_term_skips_grandfathering() {
+    // Held 7 months: the pre-50AA regime flag is set (grandfathered), but the
+    // short-term gain is slab-taxed and the cost is not indexed.
+    let (deemed_cost, is_grandfathered, fmv_nav, total_fmv) =
+        run_deemed_cost_case("debt_short_term_skips_grandfathering");
+    assert_eq!(deemed_cost, money("10000.00"));
+    assert!(is_grandfathered);
+    assert_eq!(fmv_nav, nav("0"));
+    assert_eq!(total_fmv, money("0"));
+}
+
+#[test]
+fn test_deemed_cost_equity_grandfathering_anchor_bypass() {
+    // A synthetic anchor lot bypasses Section 55(2)(ac) even when the other
+    // conditions (equity, pre-2018, long-term) hold.
+    let (deemed_cost, is_grandfathered, fmv_nav, total_fmv) =
+        run_deemed_cost_case("equity_grandfathering_anchor_bypass");
+    assert_eq!(deemed_cost, money("10000.00"));
+    assert!(!is_grandfathered);
+    assert_eq!(fmv_nav, nav("0"));
+    assert_eq!(total_fmv, money("0"));
+}
+
+#[test]
+fn test_deemed_cost_equity_grandfathering_missing_fmv() {
+    // Pre-2018 equity with no FMV recorded: grandfathered, but cost stays actual
+    // and the FMV projection is zero.
+    let (deemed_cost, is_grandfathered, fmv_nav, total_fmv) =
+        run_deemed_cost_case("equity_grandfathering_missing_fmv");
+    assert_eq!(deemed_cost, money("10000.00"));
+    assert!(is_grandfathered);
+    assert_eq!(fmv_nav, nav("0"));
+    assert_eq!(total_fmv, money("0"));
 }

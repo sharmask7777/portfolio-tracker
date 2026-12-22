@@ -9,6 +9,7 @@ use portfolio_exact::arithmetic::{Nav4, Paise, Rate, Units4};
 use portfolio_exact::date::CivilDate;
 use portfolio_exact::tax::{
     HoldingKind, TaxKind, TaxSectionKind, calculate_gain_with_expenses, classify,
+    compute_deemed_cost,
 };
 
 /// Checks one golden grandfathering scenario against the exact kernels.
@@ -79,6 +80,42 @@ pub fn check_classification_case(
             assert!(result.section_kind == expected_section_kind);
             assert!(result.rate == expected_tax_rate);
             assert!(result.holding_days == expected_holding_days);
+        }
+        Err(_) => assert!(false),
+    }
+}
+
+/// Checks one deemed-cost branch scenario against the exact kernel.
+#[allow(clippy::too_many_arguments)]
+pub fn check_deemed_cost_case(
+    buy_date: CivilDate,
+    sell_date: CivilDate,
+    units: Units4,
+    actual_nav: Nav4,
+    sell_nav: Nav4,
+    grandfather_nav: Option<Nav4>,
+    is_equity_asset: bool,
+    is_anchor: bool,
+    expected_is_grandfathered: bool,
+    expected_deemed_cost: Paise,
+    expected_fmv_nav: Nav4,
+    expected_total_fmv: Paise,
+) {
+    match compute_deemed_cost(
+        buy_date,
+        sell_date,
+        units,
+        actual_nav,
+        sell_nav,
+        grandfather_nav,
+        is_equity_asset,
+        is_anchor,
+    ) {
+        Ok(result) => {
+            assert!(result.is_grandfathered == expected_is_grandfathered);
+            assert!(result.deemed_cost == expected_deemed_cost);
+            assert!(result.fmv_nav == expected_fmv_nav);
+            assert!(result.total_fmv == expected_total_fmv);
         }
         Err(_) => assert!(false),
     }

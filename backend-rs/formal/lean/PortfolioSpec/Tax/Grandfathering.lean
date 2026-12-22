@@ -140,6 +140,31 @@ def certifyGrandfatheringCase (c : GrandfatheringCase) : Bool :=
     result.taxClass.sectionKind == c.expectedSectionKind &&
     rateEquals result.taxRate c.expectedTaxRate
 
+/-- Golden branch input and expected deemed-cost projection for one scenario. -/
+structure DeemedCostCase where
+  buyDate : CivilDate
+  sellDate : CivilDate
+  units : Int
+  actualNav : Int
+  sellNav : Int
+  grandfatherNav : Option Int
+  isEquityAsset : Bool
+  isAnchor : Bool
+  expectedIsGrandfathered : Bool
+  expectedDeemedCost : Int
+  expectedFmvNav : Int
+  expectedTotalFmv : Int
+deriving BEq, Repr
+
+/-- Kernel-checkable certificate for one deemed-cost branch scenario. -/
+def certifyDeemedCostCase (c : DeemedCostCase) : Bool :=
+  let result := computeDeemedCost c.buyDate c.sellDate c.units c.actualNav c.sellNav
+    c.grandfatherNav c.isEquityAsset c.isAnchor
+  result.isGrandfathered == c.expectedIsGrandfathered &&
+    result.deemedCost == c.expectedDeemedCost &&
+    result.fmvNav == c.expectedFmvNav &&
+    result.totalFmv == c.expectedTotalFmv
+
 -- Rounding monotonicity and deemed-cost bounds.
 theorem roundDivEven_le_succ (num den : Int) (h : 0 < den) :
     num / den ≤ roundDivEven num den h ∧ roundDivEven num den h ≤ num / den + 1 := by

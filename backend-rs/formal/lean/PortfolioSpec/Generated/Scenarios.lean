@@ -2018,4 +2018,79 @@ theorem scenario_wrapper_basis_point_distribution_sum_and_tie_break :
             total := 10000,
             expected := [] }]) = true := by decide
 
+theorem scenario_compliance_deemed_cost_debt_ltcg_cii_indexed_gain_pre_budget :
+    certifyDeemedCostCase
+      { buyDate := { year := 2015, month := 6, day := 1 },
+        sellDate := { year := 2023, month := 6, day := 1 },
+        units := 1000000,
+        actualNav := 1000000,
+        sellNav := 2000000,
+        grandfatherNav := none,
+        isEquityAsset := false,
+        isAnchor := false,
+        expectedIsGrandfathered := true,
+        expectedDeemedCost := 1370079,
+        expectedFmvNav := 0,
+        expectedTotalFmv := 0 } = true := by decide
+
+theorem scenario_compliance_deemed_cost_debt_ltcg_post_budget_no_indexation :
+    certifyDeemedCostCase
+      { buyDate := { year := 2015, month := 6, day := 1 },
+        sellDate := { year := 2024, month := 8, day := 1 },
+        units := 1000000,
+        actualNav := 1000000,
+        sellNav := 2000000,
+        grandfatherNav := none,
+        isEquityAsset := false,
+        isAnchor := false,
+        expectedIsGrandfathered := true,
+        expectedDeemedCost := 1000000,
+        expectedFmvNav := 0,
+        expectedTotalFmv := 0 } = true := by decide
+
+theorem scenario_compliance_deemed_cost_debt_short_term_skips_grandfathering :
+    certifyDeemedCostCase
+      { buyDate := { year := 2022, month := 6, day := 1 },
+        sellDate := { year := 2023, month := 1, day := 1 },
+        units := 1000000,
+        actualNav := 1000000,
+        sellNav := 2000000,
+        grandfatherNav := none,
+        isEquityAsset := false,
+        isAnchor := false,
+        expectedIsGrandfathered := true,
+        expectedDeemedCost := 1000000,
+        expectedFmvNav := 0,
+        expectedTotalFmv := 0 } = true := by decide
+
+theorem scenario_compliance_deemed_cost_equity_grandfathering_anchor_bypass :
+    certifyDeemedCostCase
+      { buyDate := { year := 2015, month := 1, day := 1 },
+        sellDate := { year := 2024, month := 8, day := 1 },
+        units := 1000000,
+        actualNav := 1000000,
+        sellNav := 2000000,
+        grandfatherNav := some (1500000),
+        isEquityAsset := true,
+        isAnchor := true,
+        expectedIsGrandfathered := false,
+        expectedDeemedCost := 1000000,
+        expectedFmvNav := 0,
+        expectedTotalFmv := 0 } = true := by decide
+
+theorem scenario_compliance_deemed_cost_equity_grandfathering_missing_fmv :
+    certifyDeemedCostCase
+      { buyDate := { year := 2015, month := 1, day := 1 },
+        sellDate := { year := 2024, month := 8, day := 1 },
+        units := 1000000,
+        actualNav := 1000000,
+        sellNav := 2000000,
+        grandfatherNav := none,
+        isEquityAsset := true,
+        isAnchor := false,
+        expectedIsGrandfathered := true,
+        expectedDeemedCost := 1000000,
+        expectedFmvNav := 0,
+        expectedTotalFmv := 0 } = true := by decide
+
 end PortfolioSpec.Generated.Scenarios

@@ -3909,3 +3909,143 @@ fn scenario_wrapper_basis_point_distribution_sum_and_tie_break() {
         &[],
     );
 }
+
+#[rustfmt::skip]
+#[kani::proof]
+#[kani::unwind(4)]
+fn scenario_compliance_deemed_cost_debt_ltcg_cii_indexed_gain_pre_budget() {
+    portfolio_formal::scenarios::tax::check_deemed_cost_case(
+        CivilDate {
+            year: 2015,
+            month: 6,
+            day: 1,
+        },
+        CivilDate {
+            year: 2023,
+            month: 6,
+            day: 1,
+        },
+        1000000,
+        1000000,
+        2000000,
+        None,
+        false,
+        false,
+        true,
+        1370079,
+        0,
+        0,
+    );
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+#[kani::unwind(4)]
+fn scenario_compliance_deemed_cost_debt_ltcg_post_budget_no_indexation() {
+    portfolio_formal::scenarios::tax::check_deemed_cost_case(
+        CivilDate {
+            year: 2015,
+            month: 6,
+            day: 1,
+        },
+        CivilDate {
+            year: 2024,
+            month: 8,
+            day: 1,
+        },
+        1000000,
+        1000000,
+        2000000,
+        None,
+        false,
+        false,
+        true,
+        1000000,
+        0,
+        0,
+    );
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+#[kani::unwind(4)]
+fn scenario_compliance_deemed_cost_debt_short_term_skips_grandfathering() {
+    portfolio_formal::scenarios::tax::check_deemed_cost_case(
+        CivilDate {
+            year: 2022,
+            month: 6,
+            day: 1,
+        },
+        CivilDate {
+            year: 2023,
+            month: 1,
+            day: 1,
+        },
+        1000000,
+        1000000,
+        2000000,
+        None,
+        false,
+        false,
+        true,
+        1000000,
+        0,
+        0,
+    );
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+#[kani::unwind(4)]
+fn scenario_compliance_deemed_cost_equity_grandfathering_anchor_bypass() {
+    portfolio_formal::scenarios::tax::check_deemed_cost_case(
+        CivilDate {
+            year: 2015,
+            month: 1,
+            day: 1,
+        },
+        CivilDate {
+            year: 2024,
+            month: 8,
+            day: 1,
+        },
+        1000000,
+        1000000,
+        2000000,
+        Some(1500000),
+        true,
+        true,
+        false,
+        1000000,
+        0,
+        0,
+    );
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+#[kani::unwind(4)]
+fn scenario_compliance_deemed_cost_equity_grandfathering_missing_fmv() {
+    portfolio_formal::scenarios::tax::check_deemed_cost_case(
+        CivilDate {
+            year: 2015,
+            month: 1,
+            day: 1,
+        },
+        CivilDate {
+            year: 2024,
+            month: 8,
+            day: 1,
+        },
+        1000000,
+        1000000,
+        2000000,
+        None,
+        true,
+        false,
+        true,
+        1000000,
+        0,
+        0,
+    );
+}

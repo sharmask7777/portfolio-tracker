@@ -1590,6 +1590,86 @@
         }
       },
       "projection": "exact largest-remainder basis-point distribution including zero and empty weights; Decimal conversion remains in xray_invariants_test.rs"
+    },
+    {
+      "id": "compliance.deemed_cost_debt_ltcg_cii_indexed_gain_pre_budget",
+      "domain": "tax.grandfathering",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/tax_compliance_test.rs",
+        "id": "deemed_cost_debt_ltcg_cii_indexed_gain_pre_budget",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/tax_compliance/vectors.json",
+          "collection": "deemed_cost_cases",
+          "id": "debt_ltcg_cii_indexed_gain_pre_budget"
+        }
+      },
+      "projection": "exact deemed cost, grandfathering flag, FMV and total FMV for one Section 55(2)(ac)/112 branch; Money rounding and status strings remain in tax_compliance_test.rs"
+    },
+    {
+      "id": "compliance.deemed_cost_debt_ltcg_post_budget_no_indexation",
+      "domain": "tax.grandfathering",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/tax_compliance_test.rs",
+        "id": "deemed_cost_debt_ltcg_post_budget_no_indexation",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/tax_compliance/vectors.json",
+          "collection": "deemed_cost_cases",
+          "id": "debt_ltcg_post_budget_no_indexation"
+        }
+      },
+      "projection": "exact deemed cost, grandfathering flag, FMV and total FMV for one Section 55(2)(ac)/112 branch; Money rounding and status strings remain in tax_compliance_test.rs"
+    },
+    {
+      "id": "compliance.deemed_cost_debt_short_term_skips_grandfathering",
+      "domain": "tax.grandfathering",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/tax_compliance_test.rs",
+        "id": "deemed_cost_debt_short_term_skips_grandfathering",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/tax_compliance/vectors.json",
+          "collection": "deemed_cost_cases",
+          "id": "debt_short_term_skips_grandfathering"
+        }
+      },
+      "projection": "exact deemed cost, grandfathering flag, FMV and total FMV for one Section 55(2)(ac)/112 branch; Money rounding and status strings remain in tax_compliance_test.rs"
+    },
+    {
+      "id": "compliance.deemed_cost_equity_grandfathering_anchor_bypass",
+      "domain": "tax.grandfathering",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/tax_compliance_test.rs",
+        "id": "deemed_cost_equity_grandfathering_anchor_bypass",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/tax_compliance/vectors.json",
+          "collection": "deemed_cost_cases",
+          "id": "equity_grandfathering_anchor_bypass"
+        }
+      },
+      "projection": "exact deemed cost, grandfathering flag, FMV and total FMV for one Section 55(2)(ac)/112 branch; Money rounding and status strings remain in tax_compliance_test.rs"
+    },
+    {
+      "id": "compliance.deemed_cost_equity_grandfathering_missing_fmv",
+      "domain": "tax.grandfathering",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/tax_compliance_test.rs",
+        "id": "deemed_cost_equity_grandfathering_missing_fmv",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/tax_compliance/vectors.json",
+          "collection": "deemed_cost_cases",
+          "id": "equity_grandfathering_missing_fmv"
+        }
+      },
+      "projection": "exact deemed cost, grandfathering flag, FMV and total FMV for one Section 55(2)(ac)/112 branch; Money rounding and status strings remain in tax_compliance_test.rs"
     }
   ]
 }
