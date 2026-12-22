@@ -17,11 +17,11 @@ The formal layer never verifies the legacy `rust_decimal` wrappers directly: a s
 - **`backend-rs/crates/portfolio-core/` & `portfolio-worker/` adapters** — public APIs keep their existing signatures and convert domain values into kernel scalars inside the documented domain. Out-of-domain or checked-overflow cases fall back to the existing decimal path unchanged.
 - **`backend-rs/formal/lean/`** — Mathlib-free Lake package `portfolioSpec` with library `PortfolioSpec`:
   - hand-written models and universal theorems in `PortfolioSpec/{Arithmetic,Dates,Fifo,Performance,Timeline,Xray,CrossDomain}.lean` and `PortfolioSpec/Tax/{Classification,Grandfathering,LossSetOff,AdvanceTax,Rules}.lean`;
-  - generated certificates in `PortfolioSpec/Generated/Scenarios.lean` (`102` `theorem scenario_<symbol>` proofs by kernel reduction) and `PortfolioSpec/Generated/SecurityCatalog.lean`;
+  - generated certificates in `PortfolioSpec/Generated/Scenarios.lean` (`112` `theorem scenario_<symbol>` proofs by kernel reduction) and `PortfolioSpec/Generated/SecurityCatalog.lean`;
   - built with `lake build --wfail` and checked with `lake env leanchecker`.
 - **`backend-rs/crates/portfolio-formal/`** — `#[cfg(kani)]` verification crate:
   - generated scenario harnesses in `src/generated_scenarios.rs` (`102` `scenario_<symbol>` harnesses);
-  - domain properties and shared adapters in `src/arithmetic_harness.rs` and `src/scenarios/{holdings,tax,tax_rules,performance,timeline,xray,cross_domain}.rs` (16 additional harnesses, **118 total**);
+  - domain properties and shared adapters in `src/arithmetic_harness.rs` and `src/scenarios/{holdings,tax,tax_rules,performance,timeline,xray,cross_domain}.rs` (26 additional harnesses, **138 total**);
   - harnesses invoke `portfolio-exact` kernels (or pure decision/catalog adapters that never execute decimal arithmetic).
 - **`backend-rs/formal/refinement/`** – the refinement corpus: shared vectors executed by both the Rust kernels and the Lean models, with `Generated/Refinement.lean` proving `model(input) = rustObservation` per case by `decide`. `rust_results.txt` is generated and staleness-gated; see `refinement/README.md`.
 - **`backend-rs/formal/scenarios/manifest.json`** — canonical registry of all 102 scenarios with `id`, `domain`, `obligation`, and `source`. Supporting fixtures live beside it (and inline scenario data is canonicalized into JSON under `backend-rs/formal/scenarios/`), while `backend-rs/formal/data/sebi_top_equities.json` is the canonical security-master catalog input.
@@ -52,6 +52,10 @@ The formal layer never verifies the legacy `rust_decimal` wrappers directly: a s
 
 Every Rust integration-test file under `backend-rs/crates/*/tests/*.rs` MUST be either registered in `inventory` or listed in the manifest's `excluded_sources` with a `reason` from the closed vocabulary (`property_suite`, `oracle`, `display_labels`, `primitive_types`, `architecture_guard`, `io_integration`, `contract_export`, `kernel_unit_tests`, `parity_harness`, `wrapper_invariants`, `refinement_harness`) and its current `native_tests` count. The registry gate fails when a file is unclassified, when an exclusion's count changed (a suite grew and must be re-classified), or when an excluded path no longer exists. Registering a suite without formal cases is therefore impossible to do silently.
 
+## Statutory Single Source
+
+`backend-rs/formal/data/statutory_constants.json` is the single source for every statutory literal duplicated between the Lean models and the Rust kernels: the three statutory dates, the CII table, the tax-rate table, the cess rate, and the Section 112A exemption limits. `generate_formal_cases.py` renders it into `portfolio-exact/src/statutory_generated.rs` and `Generated/Statutory.lean`; both are drift-checked. Constants that live on only one side, or that are span arithmetic rather than year-indexed tables (holding-period months, ELSS 3-year lock-in, advance-tax boundaries), stay hand-written and are guarded by the partition/anniversary theorems (`addMonths_leapDay_anniversary`, `advanceTaxQuarter_partition`, `elssLockInExpiry_leapDay`).
+
 ## Obligation Classes
 
 Each manifest entry declares one obligation class (currently 85 `exact_value`, 8 `invariant`, 19 `guardrail`). `invariant` and `guardrail` entries also carry `evidence` with an explicit `strength`: `universal` requires a parameterised Lean theorem and a harness containing `kani::any()`; `concrete` must cite the scenario's own generated certificate pair. The registry gate validates every citation against the Lean and Kani sources.
@@ -78,7 +82,7 @@ Each manifest entry declares one obligation class (currently 85 `exact_value`, 8
    python3 scripts/formal/check_formal_scenario_registry.py
    bash backend-rs/scripts/verify-formal.sh all
    ```
-   Expect `102/102` (or the updated total) and Lean + Kani PASS.
+   Expect `112/112` (or the updated total) and Lean + Kani PASS.
 
 ## Local and CI Commands
 
@@ -117,4 +121,4 @@ CI's main `test` job runs `./scripts/verify.sh --skip-formal`; the dedicated CI 
 
 ## Kani Budget Warning
 
-The full 118-harness Kani suite is budgeted at roughly **4-6 minutes** with `--jobs 2` (measured 3m52s wall / ~382s CPU locally on Apple Silicon); each generated scenario harness should finish in seconds. A single harness that reaches `rust_decimal`, `chrono`, `serde`, formatting, allocation, or an unbounded loop can blow the budget to many minutes per harness (a single raw `Decimal` probe took ~380 seconds). Keep harnesses on `portfolio-exact` fixed-width kernels or pure decision paths, use small symbolic bounds and explicit `#[kani::unwind(N)]`, and never relax oracle assertions or tolerances to fit the budget. If a harness becomes slow, optimize the harness/kernel boundary rather than widening timeouts or adding decimal execution.
+The full 138-harness Kani suite measures roughly **11-12 minutes** with `--jobs 2` (693s wall locally on Apple Silicon); each generated scenario harness should finish in seconds. A single harness that reaches `rust_decimal`, `chrono`, `serde`, formatting, allocation, or an unbounded loop can blow the budget to many minutes per harness (a single raw `Decimal` probe took ~380 seconds). Keep harnesses on `portfolio-exact` fixed-width kernels or pure decision paths, use small symbolic bounds and explicit `#[kani::unwind(N)]`, and never relax oracle assertions or tolerances to fit the budget. If a harness becomes slow, optimize the harness/kernel boundary rather than widening timeouts or adding decimal execution.

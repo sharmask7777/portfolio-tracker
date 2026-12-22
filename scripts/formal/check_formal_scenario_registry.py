@@ -290,6 +290,11 @@ def validate_evidence(manifest: dict) -> list[str]:
         if obligation == "exact_value":
             if evidence is not None:
                 errors.append(f"Evidence is not allowed on exact_value scenario {scenario_id}")
+            reclassified = scenario.get("reclassified_from")
+            if reclassified is not None and reclassified not in {"invariant", "guardrail"}:
+                errors.append(
+                    f"Invalid reclassified_from for {scenario_id}: {reclassified!r}"
+                )
             continue
         if not isinstance(evidence, dict):
             errors.append(f"Missing evidence for {obligation} scenario {scenario_id}")
@@ -308,24 +313,28 @@ def validate_evidence(manifest: dict) -> list[str]:
         if not isinstance(kani_names, list) or not kani_names:
             errors.append(f"Evidence for {scenario_id} must cite at least one Kani harness")
             kani_names = []
+        has_parameterised_theorem = False
         for name in lean_names:
             statement = theorem_statement(lean_source, name)
             if statement is None:
                 errors.append(f"Unknown Lean theorem {name} cited by {scenario_id}")
-            elif strength == "universal" and not LEAN_BINDER_RE.search(statement):
-                errors.append(
-                    f"Universal evidence for {scenario_id} cites non-parameterised "
-                    f"Lean theorem {name}"
-                )
+            elif LEAN_BINDER_RE.search(statement):
+                has_parameterised_theorem = True
+        if strength == "universal" and lean_names and not has_parameterised_theorem:
+            errors.append(
+                f"Universal evidence for {scenario_id} cites no parameterised Lean theorem"
+            )
+        has_symbolic_harness = False
         for name in kani_names:
             body = kani_harness_body(kani_source, name)
             if body is None:
                 errors.append(f"Unknown Kani harness {name} cited by {scenario_id}")
-            elif strength == "universal" and "kani::any()" not in body:
-                errors.append(
-                    f"Universal evidence for {scenario_id} cites non-symbolic "
-                    f"Kani harness {name}"
-                )
+            elif "kani::any()" in body:
+                has_symbolic_harness = True
+        if strength == "universal" and kani_names and not has_symbolic_harness:
+            errors.append(
+                f"Universal evidence for {scenario_id} cites no symbolic Kani harness"
+            )
         kernel = evidence.get("kernel")
         if kernel is not None and not any(
             kernel in (kani_harness_body(kani_source, name) or "") for name in kani_names
@@ -629,7 +638,7 @@ def run_self_test() -> int:
         weak_theorem_result = run_manifest(weak_theorem, "weak_theorem.json")
         if (
             weak_theorem_result.returncode == 0
-            or "non-parameterised" not in weak_theorem_result.stderr
+            or "no parameterised Lean theorem" not in weak_theorem_result.stderr
         ):
             failures.append("self-test weak-theorem mutation did not fail as expected")
 

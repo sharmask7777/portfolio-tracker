@@ -205,6 +205,7 @@ end PortfolioSpec.Generated.Refinement
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--emit", action="store_true", help="write the certificates (default)")
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--rust-results", default=str(RUST_RESULTS))
     args = parser.parse_args(argv)

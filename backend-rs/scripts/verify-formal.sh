@@ -47,6 +47,10 @@ echo "▶ Generator Self-Test"
 python3 scripts/formal/generate_formal_cases.py --self-test
 
 echo ""
+echo "▶ Refinement Vector Drift Check"
+python3 scripts/formal/generate_refinement_vectors.py --check
+
+echo ""
 echo "▶ Scenario Registry Gate Self-Test"
 python3 scripts/formal/check_formal_scenario_registry.py --self-test
 

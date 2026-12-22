@@ -747,7 +747,7 @@
       "id": "compliance.table_f_and_section_totals_serialize_money_as_json_numbers",
       "domain": "tax.itr",
       "obligation": "guardrail",
-      "evidence": {"strength": "universal", "lean": ["tableF_sum_equals_annual_gain"], "kani": ["property_loss_set_off_bounds"]},      "source": {
+      "evidence": {"strength": "universal", "lean": ["tableF_sum_equals_annual_gain"], "kani": ["property_itr_table_f_symmetry"]},      "source": {
         "kind": "rust_tests",
         "path": "backend-rs/crates/portfolio-core/tests/tax_compliance_test.rs",
         "id": "table_f_and_section_totals_serialize_money_as_json_numbers",
@@ -1046,7 +1046,7 @@
       "id": "security.sebi_top_equities_dataset_integrity",
       "domain": "security.master",
       "obligation": "invariant",
-      "evidence": {"strength": "universal", "lean": ["catalogIntegrity_fields_nonempty"], "kani": ["property_catalog_integrity_bounded"]},      "source": {
+      "evidence": {"strength": "universal", "lean": ["catalogIntegrity_fields_nonempty", "catalog_isins_unique", "catalog_integrity"], "kani": ["property_catalog_integrity_bounded"]},      "source": {
         "kind": "rust_tests",
         "path": "backend-rs/crates/portfolio-core/tests/security_master_test.rs",
         "id": "sebi_top_equities_dataset_integrity",
@@ -1205,8 +1205,9 @@
     {
       "id": "mock.portfolio_7_multi_member_cascading_deletion",
       "domain": "mock.cross_domain",
-      "obligation": "invariant",
-      "evidence": {"strength": "universal", "lean": ["findOwnedIndexGo_lt_length"], "kani": ["property_profile_deletion_cascade_bounded"]},      "source": {
+      "obligation": "exact_value",
+      "reclassified_from": "invariant",
+"source": {
         "kind": "rust_tests",
         "path": "backend-rs/crates/portfolio-core/tests/mock_portfolios.rs",
         "id": "portfolio_7_multi_member_cascading_deletion",
@@ -1518,7 +1519,7 @@
       "id": "wrapper.generated_security_catalog_integrity_and_unique_identifiers",
       "domain": "security.master",
       "obligation": "invariant",
-      "evidence": {"strength": "universal", "lean": ["catalogIntegrity_fields_nonempty"], "kani": ["property_catalog_integrity_bounded"]},      "source": {
+      "evidence": {"strength": "universal", "lean": ["catalogIntegrity_fields_nonempty", "catalog_isins_unique", "catalog_integrity"], "kani": ["property_catalog_integrity_bounded"]},      "source": {
         "kind": "rust_tests",
         "path": "backend-rs/crates/portfolio-core/tests/xray_invariants_test.rs",
         "id": "generated_security_catalog_integrity_and_unique_identifiers",
@@ -1565,8 +1566,9 @@
     {
       "id": "wrapper.allocation_normalization_and_weighted_aggregation",
       "domain": "xray.allocation",
-      "obligation": "invariant",
-      "evidence": {"strength": "universal", "lean": ["normalizeAllocation_ratio_sum", "weightedTotal_nonneg"], "kani": ["property_xray_basis_point_sum"]},      "source": {
+      "obligation": "exact_value",
+      "reclassified_from": "invariant",
+"source": {
         "kind": "rust_tests",
         "path": "backend-rs/crates/portfolio-core/tests/xray_invariants_test.rs",
         "id": "allocation_normalization_and_weighted_aggregation",

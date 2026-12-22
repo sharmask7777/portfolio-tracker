@@ -2983,7 +2983,7 @@ mod conformance_proptests {
     }
 
     proptest! {
-        #![proptest_config(ProptestConfig { cases: 64, ..ProptestConfig::default() })]
+        #![proptest_config(ProptestConfig { cases: 256, ..ProptestConfig::default() })]
 
         /// The exact ITR invariant gate and the legacy gate agree on acceptance
         /// whenever the exact path is in domain.
@@ -3008,14 +3008,14 @@ mod conformance_proptests {
             }
             let exact = verify_itr_invariants_exact(&report);
             let legacy = verify_itr_invariants_legacy(&report);
-            if let Some(exact_verdict) = exact {
-                prop_assert_eq!(exact_verdict.is_ok(), legacy.is_ok());
-                if let (Err(exact_error), Err(legacy_error)) = (exact_verdict, legacy) {
-                    prop_assert_eq!(
-                        std::mem::discriminant(&exact_error),
-                        std::mem::discriminant(&legacy_error)
-                    );
-                }
+            prop_assume!(exact.is_some());
+            let exact_verdict = exact.unwrap();
+            prop_assert_eq!(exact_verdict.is_ok(), legacy.is_ok());
+            if let (Err(exact_error), Err(legacy_error)) = (exact_verdict, legacy) {
+                prop_assert_eq!(
+                    std::mem::discriminant(&exact_error),
+                    std::mem::discriminant(&legacy_error)
+                );
             }
         }
     }
@@ -3065,7 +3065,7 @@ mod conformance_proptests_totals {
     }
 
     proptest! {
-        #![proptest_config(ProptestConfig { cases: 64, ..ProptestConfig::default() })]
+        #![proptest_config(ProptestConfig { cases: 256, ..ProptestConfig::default() })]
 
         /// Exact section totals agree with the legacy path whenever in domain.
         #[test]
