@@ -14,6 +14,8 @@ use ts_rs::TS;
 
 use crate::holdings::{Transaction, process_fifo_lots};
 use crate::types::{AssetType, FolioNumber, Isin, Money, Nav, Pan, Units};
+use portfolio_exact::arithmetic::Rate as ExactRate;
+use portfolio_exact::date::CivilDate as ExactCivilDate;
 
 pub use classification::TaxClassification;
 pub use constants::*;
@@ -28,6 +30,133 @@ pub use rules::{
     is_lot_locked, parse_exit_load_from_metadata, simulate_sell, simulate_sell_transactions,
     simulate_sell_transactions_with_metadata,
 };
+
+/// Converts a decimal value to a fixed-scale integer when the value is exact at
+/// that scale and fits in `i128`.
+pub(crate) fn decimal_to_scaled(value: Decimal, scale: u32) -> Option<i128> {
+    let normalized = value.normalize();
+    let value_scale = normalized.scale();
+    if value_scale > scale {
+        return None;
+    }
+    let factor = 10_i128.checked_pow(scale - value_scale)?;
+    normalized.mantissa().checked_mul(factor)
+}
+
+/// Converts a [`Money`] amount to paise (2 decimal places).
+pub(crate) fn money_to_paise(value: Money) -> Option<i128> {
+    decimal_to_scaled(value.to_decimal(), 2)
+}
+
+/// Converts a [`Units`] amount to units scaled by `10^4`.
+pub(crate) fn units_to_units4(value: Units) -> Option<i128> {
+    decimal_to_scaled(value.to_decimal(), 4)
+}
+
+/// Converts a [`Nav`] value to NAV scaled by `10^4`.
+pub(crate) fn nav_to_nav4(value: Nav) -> Option<i128> {
+    decimal_to_scaled(value.to_decimal(), 4)
+}
+
+/// Converts paise back to [`Money`] when representable.
+pub(crate) fn paise_to_money(value: i128) -> Option<Money> {
+    Decimal::try_from_i128_with_scale(value, 2)
+        .ok()
+        .map(Money::new)
+}
+
+/// Converts units scaled by `10^4` back to [`Units`] when representable.
+#[allow(dead_code)] // Kept for symmetric adapter round-trips and invariant tests.
+pub(crate) fn units4_to_units(value: i128) -> Option<Units> {
+    Decimal::try_from_i128_with_scale(value, 4)
+        .ok()
+        .map(Units::new)
+}
+
+/// Converts NAV scaled by `10^4` back to [`Nav`] when representable.
+pub(crate) fn nav4_to_nav(value: i128) -> Option<Nav> {
+    Decimal::try_from_i128_with_scale(value, 4)
+        .ok()
+        .map(Nav::new)
+}
+
+/// Greatest common divisor of two non-negative `i128` values.
+fn gcd_nonnegative(mut left: i128, mut right: i128) -> i128 {
+    while right != 0 {
+        let remainder = left % right;
+        left = right;
+        right = remainder;
+    }
+    left
+}
+
+/// Converts a decimal rate to a reduced exact rational with positive
+/// denominator.
+pub(crate) fn decimal_to_rate(value: Decimal) -> Option<ExactRate> {
+    let normalized = value.normalize();
+    let mantissa = normalized.mantissa();
+    let denominator = 10_i128.checked_pow(normalized.scale())?;
+    let magnitude = if mantissa < 0 {
+        mantissa.checked_neg()?
+    } else {
+        mantissa
+    };
+    let divisor = gcd_nonnegative(magnitude, denominator);
+    if divisor == 0 {
+        return None;
+    }
+    Some(ExactRate {
+        numerator: mantissa / divisor,
+        denominator: denominator / divisor,
+    })
+}
+
+/// Converts an exact rational rate to a decimal when the reduced denominator
+/// has only factors of two and five and fits Decimal's scale/precision.
+pub(crate) fn rate_to_decimal(rate: ExactRate) -> Option<Decimal> {
+    if rate.denominator <= 0 {
+        return None;
+    }
+    let mut remaining = rate.denominator;
+    let mut twos = 0_u32;
+    let mut fives = 0_u32;
+    while remaining % 2 == 0 {
+        remaining /= 2;
+        twos += 1;
+    }
+    while remaining % 5 == 0 {
+        remaining /= 5;
+        fives += 1;
+    }
+    if remaining != 1 {
+        return None;
+    }
+    let scale = twos.max(fives);
+    if scale > Decimal::MAX_SCALE {
+        return None;
+    }
+    let factor = 2_i128
+        .checked_pow(scale - twos)?
+        .checked_mul(5_i128.checked_pow(scale - fives)?)?;
+    let scaled = rate.numerator.checked_mul(factor)?;
+    Decimal::try_from_i128_with_scale(scaled, scale).ok()
+}
+
+/// Converts a `chrono::NaiveDate` to the exact civil-date kernel type.
+pub(crate) fn civil_date_from_naive(date: NaiveDate) -> Option<ExactCivilDate> {
+    use chrono::Datelike;
+    Some(ExactCivilDate {
+        year: date.year(),
+        month: u8::try_from(date.month()).ok()?,
+        day: u8::try_from(date.day()).ok()?,
+    })
+}
+
+/// Converts an exact civil date back to a `chrono::NaiveDate`.
+#[allow(dead_code)] // Kept for symmetric adapter round-trips and invariant tests.
+pub(crate) fn naive_date_from_civil(date: ExactCivilDate) -> Option<NaiveDate> {
+    NaiveDate::from_ymd_opt(date.year, u32::from(date.month), u32::from(date.day))
+}
 
 /// Indian Income Tax capital gains classification.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]

@@ -12,3 +12,7 @@
 
 /// Exact integer and rational arithmetic kernels with banker's rounding.
 pub mod arithmetic;
+/// Civil-date arithmetic and statutory date tables.
+pub mod date;
+/// Statutory tax classification and grandfathering kernels.
+pub mod tax;

@@ -105,3 +105,77 @@ fn test_archunit_forbid_unsafe_code_in_domain_roots() {
         "ArchUnit Violation: portfolio-core/src/lib.rs MUST contain '#![forbid(unsafe_code)]'"
     );
 }
+
+#[test]
+fn test_archunit_portfolio_exact_zero_io_and_formal_gating() {
+    let exact_cargo = include_str!("../../portfolio-exact/Cargo.toml");
+    let forbidden_exact_dependencies = [
+        "rust_decimal",
+        "chrono",
+        "serde",
+        "sqlx",
+        "tokio",
+        "reqwest",
+        "redis",
+        "axum",
+    ];
+    let mut in_dep_section = false;
+    for line in exact_cargo.lines() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() || trimmed.starts_with('#') {
+            continue;
+        }
+        if trimmed.starts_with('[') {
+            in_dep_section = trimmed == "[dependencies]"
+                || trimmed.starts_with("[dependencies.")
+                || (trimmed.starts_with("[target.") && trimmed.contains(".dependencies"));
+            continue;
+        }
+        if in_dep_section {
+            let dep_name = trimmed.split(['=', ' ', '.']).next().unwrap_or("").trim();
+            for &forbidden in &forbidden_exact_dependencies {
+                assert_ne!(
+                    dep_name, forbidden,
+                    "ArchUnit Violation: portfolio-exact must not depend on '{dep_name}'"
+                );
+            }
+        }
+    }
+
+    let exact_lib = include_str!("../../portfolio-exact/src/lib.rs");
+    assert!(
+        exact_lib.contains("#![forbid(unsafe_code)]"),
+        "ArchUnit Violation: portfolio-exact/src/lib.rs MUST contain '#![forbid(unsafe_code)]'"
+    );
+
+    let formal_lib = include_str!("../../portfolio-formal/src/lib.rs");
+    for module_name in ["arithmetic_harness", "scenarios", "generated_scenarios"] {
+        let lines: Vec<&str> = formal_lib.lines().collect();
+        let declaration = format!("mod {module_name};");
+        let index = lines
+            .iter()
+            .position(|line| line.trim() == declaration)
+            .unwrap_or_else(|| panic!("portfolio-formal/src/lib.rs must declare {module_name}"));
+        let preceding = lines[..index]
+            .iter()
+            .rev()
+            .map(|line| line.trim())
+            .find(|line| !line.is_empty() && !line.starts_with("//"))
+            .expect("module declaration must have a preceding attribute");
+        assert_eq!(
+            preceding, "#[cfg(kani)]",
+            "ArchUnit Violation: portfolio-formal module {module_name} must be cfg(kani)-gated"
+        );
+    }
+
+    for source in [
+        include_str!("../../portfolio-formal/src/scenarios/mod.rs"),
+        include_str!("../../portfolio-formal/src/scenarios/tax.rs"),
+        include_str!("../../portfolio-formal/src/generated_scenarios.rs"),
+    ] {
+        assert!(
+            source.contains("#![cfg(kani)]"),
+            "ArchUnit Violation: portfolio-formal scenario modules must be cfg(kani)-gated"
+        );
+    }
+}

@@ -5,10 +5,19 @@
 
 #![forbid(unsafe_code)]
 
-// Keep the `portfolio-exact` dependency live for Cargo's unused-dependency
-// check in regular builds; all harness usage lives behind `cfg(kani)`.
+// Keep the `portfolio-exact` and `portfolio-core` dependencies live for Cargo's
+// unused-dependency check in regular builds; all harness usage lives behind `cfg(kani)`.
+#[cfg(not(kani))]
+use portfolio_core as _;
 #[cfg(not(kani))]
 use portfolio_exact as _;
 
 #[cfg(kani)]
+extern crate self as portfolio_formal;
+
+#[cfg(kani)]
 mod arithmetic_harness;
+#[cfg(kani)]
+mod generated_scenarios;
+#[cfg(kani)]
+mod scenarios;

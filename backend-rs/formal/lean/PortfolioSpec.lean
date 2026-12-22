@@ -1,1 +1,5 @@
 import PortfolioSpec.Arithmetic
+import PortfolioSpec.Dates
+import PortfolioSpec.Tax.Classification
+import PortfolioSpec.Tax.Grandfathering
+import PortfolioSpec.Generated.Scenarios
