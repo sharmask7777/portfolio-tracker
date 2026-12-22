@@ -1954,3 +1954,307 @@ fn scenario_defensive_reversal_lots_purchase_and_redemption() {
         );
     }
 }
+
+#[rustfmt::skip]
+#[kani::proof]
+fn scenario_xirr_xirr_short_duration_under_30_days_falls_back_to_absolute_return() {
+    portfolio_formal::scenarios::performance::check_xirr_guard_case(
+        portfolio_formal::scenarios::performance::XirrGuardCase {
+            holding_days: 1,
+            total_invested: 5000000,
+            total_redeemed: 5197131,
+            expected_decision: portfolio_exact::performance::XirrGuardDecision::AbsoluteReturn,
+            expected_absolute_return: Some(Rate { numerator: 197131, denominator: 5000000 }),
+            expected_min_rate: None,
+            expected_max_rate: None,
+        },
+    );
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+fn scenario_xirr_xirr_clamping_to_max_1000_percent() {
+    portfolio_formal::scenarios::performance::check_xirr_guard_case(
+        portfolio_formal::scenarios::performance::XirrGuardCase {
+            holding_days: 40,
+            total_invested: 1000000,
+            total_redeemed: 5000000,
+            expected_decision: portfolio_exact::performance::XirrGuardDecision::Annualized,
+            expected_absolute_return: None,
+            expected_min_rate: Some(-1.0),
+            expected_max_rate: Some(10.0),
+        },
+    );
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+fn scenario_xirr_invesco_arbitrage_scenario_with_proper_as_of_date() {
+    let transactions = [
+        KernelTransaction {
+            date: CivilDate { year: 2025, month: 12, day: 31 },
+            kind: KernelTxKind::Addition,
+            units: 14029350,
+            amount: 4999750,
+            nav: 356378,
+            balance: 14029350,
+        },
+        KernelTransaction {
+            date: CivilDate { year: 2025, month: 12, day: 31 },
+            kind: KernelTxKind::Auxiliary,
+            units: 0,
+            amount: 250,
+            nav: 0,
+            balance: 0,
+        }
+    ];
+    let directions = [
+        portfolio_exact::performance::CashFlowDirection::Outflow,
+        portfolio_exact::performance::CashFlowDirection::Outflow
+    ];
+    portfolio_formal::scenarios::performance::check_performance_case(
+        &portfolio_formal::scenarios::performance::MetricsFormalCase {
+            transactions: &transactions,
+            directions: &directions,
+            as_of_date: CivilDate { year: 2026, month: 10, day: 19 },
+            current_nav: 370447,
+            units_override: None,
+            tax_slab: None,
+            is_equity: false,
+            expected: portfolio_formal::scenarios::performance::MetricsExpectation {
+                invested_amount: 4999752,
+                current_value: 5197131,
+                total_gain: 197379,
+                absolute_return_num: 21931,
+                absolute_return_den: 555528,
+                estimated_tax: None,
+                post_tax_value: None,
+                post_tax_return_num: None,
+                post_tax_return_den: None,
+                holding_days: 292,
+                expected_decision: portfolio_exact::performance::XirrGuardDecision::Annualized,
+            },
+        },
+    );
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+fn scenario_compliance_performance_metrics_post_tax_parity() {
+    let transactions = [
+        KernelTransaction {
+            date: CivilDate { year: 2026, month: 1, day: 1 },
+            kind: KernelTxKind::Addition,
+            units: 100000,
+            amount: 100000,
+            nav: 1000000,
+            balance: 100000,
+        }
+    ];
+    let directions = [
+        portfolio_exact::performance::CashFlowDirection::Outflow
+    ];
+    portfolio_formal::scenarios::performance::check_performance_case(
+        &portfolio_formal::scenarios::performance::MetricsFormalCase {
+            transactions: &transactions,
+            directions: &directions,
+            as_of_date: CivilDate { year: 2026, month: 5, day: 17 },
+            current_nav: 1500000,
+            units_override: Some(100000),
+            tax_slab: Some(Rate { numerator: 3, denominator: 10 }),
+            is_equity: true,
+            expected: portfolio_formal::scenarios::performance::MetricsExpectation {
+                invested_amount: 100000,
+                current_value: 150000,
+                total_gain: 50000,
+                absolute_return_num: 1,
+                absolute_return_den: 2,
+                estimated_tax: Some(10400),
+                post_tax_value: Some(139600),
+                post_tax_return_num: Some(99),
+                post_tax_return_den: Some(250),
+                holding_days: 136,
+                expected_decision: portfolio_exact::performance::XirrGuardDecision::Annualized,
+            },
+        },
+    );
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+fn scenario_compliance_closed_position_calculates_realized_xirr() {
+    let transactions = [
+        KernelTransaction {
+            date: CivilDate { year: 2023, month: 1, day: 1 },
+            kind: KernelTxKind::Addition,
+            units: 1000000,
+            amount: 1000000,
+            nav: 1000000,
+            balance: 1000000,
+        },
+        KernelTransaction {
+            date: CivilDate { year: 2024, month: 1, day: 1 },
+            kind: KernelTxKind::Redemption,
+            units: 1000000,
+            amount: 1200000,
+            nav: 1200000,
+            balance: 0,
+        }
+    ];
+    let directions = [
+        portfolio_exact::performance::CashFlowDirection::Outflow,
+        portfolio_exact::performance::CashFlowDirection::Inflow
+    ];
+    portfolio_formal::scenarios::performance::check_performance_case(
+        &portfolio_formal::scenarios::performance::MetricsFormalCase {
+            transactions: &transactions,
+            directions: &directions,
+            as_of_date: CivilDate { year: 2024, month: 1, day: 1 },
+            current_nav: 1200000,
+            units_override: None,
+            tax_slab: None,
+            is_equity: false,
+            expected: portfolio_formal::scenarios::performance::MetricsExpectation {
+                invested_amount: 0,
+                current_value: 0,
+                total_gain: 0,
+                absolute_return_num: 0,
+                absolute_return_den: 1,
+                estimated_tax: None,
+                post_tax_value: None,
+                post_tax_return_num: None,
+                post_tax_return_den: None,
+                holding_days: 365,
+                expected_decision: portfolio_exact::performance::XirrGuardDecision::Annualized,
+            },
+        },
+    );
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+fn scenario_exhaustive_xirr_degenerate_and_fallback_cases() {
+    portfolio_formal::scenarios::performance::check_xirr_guard_case(
+        portfolio_formal::scenarios::performance::XirrGuardCase {
+            holding_days: 365,
+            total_invested: 150000,
+            total_redeemed: 0,
+            expected_decision: portfolio_exact::performance::XirrGuardDecision::InvalidFlowDirections,
+            expected_absolute_return: None,
+            expected_min_rate: None,
+            expected_max_rate: None,
+        },
+    );
+    portfolio_formal::scenarios::performance::check_xirr_guard_case(
+        portfolio_formal::scenarios::performance::XirrGuardCase {
+            holding_days: 365,
+            total_invested: 0,
+            total_redeemed: 150000,
+            expected_decision: portfolio_exact::performance::XirrGuardDecision::InvalidFlowDirections,
+            expected_absolute_return: None,
+            expected_min_rate: None,
+            expected_max_rate: None,
+        },
+    );
+    portfolio_formal::scenarios::performance::check_xirr_guard_case(
+        portfolio_formal::scenarios::performance::XirrGuardCase {
+            holding_days: 0,
+            total_invested: 100000,
+            total_redeemed: 0,
+            expected_decision: portfolio_exact::performance::XirrGuardDecision::InvalidFlowDirections,
+            expected_absolute_return: None,
+            expected_min_rate: None,
+            expected_max_rate: None,
+        },
+    );
+    portfolio_formal::scenarios::performance::check_xirr_guard_case(
+        portfolio_formal::scenarios::performance::XirrGuardCase {
+            holding_days: 365,
+            total_invested: 100000,
+            total_redeemed: 100000,
+            expected_decision: portfolio_exact::performance::XirrGuardDecision::Annualized,
+            expected_absolute_return: Some(Rate { numerator: 0, denominator: 1 }),
+            expected_min_rate: None,
+            expected_max_rate: None,
+        },
+    );
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+fn scenario_defensive_get_metrics_as_of_date_evaluation_for_active_holding() {
+    let transactions = [
+        KernelTransaction {
+            date: CivilDate { year: 2023, month: 1, day: 1 },
+            kind: KernelTxKind::Addition,
+            units: 1000000,
+            amount: 1000000,
+            nav: 1000000,
+            balance: 1000000,
+        }
+    ];
+    let directions = [
+        portfolio_exact::performance::CashFlowDirection::Outflow
+    ];
+    portfolio_formal::scenarios::performance::check_performance_case(
+        &portfolio_formal::scenarios::performance::MetricsFormalCase {
+            transactions: &transactions,
+            directions: &directions,
+            as_of_date: CivilDate { year: 2024, month: 1, day: 1 },
+            current_nav: 1500000,
+            units_override: None,
+            tax_slab: None,
+            is_equity: false,
+            expected: portfolio_formal::scenarios::performance::MetricsExpectation {
+                invested_amount: 1000000,
+                current_value: 1500000,
+                total_gain: 500000,
+                absolute_return_num: 1,
+                absolute_return_den: 2,
+                estimated_tax: None,
+                post_tax_value: None,
+                post_tax_return_num: None,
+                post_tax_return_den: None,
+                holding_days: 365,
+                expected_decision: portfolio_exact::performance::XirrGuardDecision::Annualized,
+            },
+        },
+    );
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+fn scenario_defensive_dividend_reinvestment_does_not_count_as_external_cash_outflow() {
+    portfolio_formal::scenarios::performance::check_performance_case(
+        &portfolio_formal::scenarios::performance::CashFlowFormalCase {
+            amount: 250000,
+            direction: portfolio_exact::performance::CashFlowDirection::DividendReinvestment,
+            expected_amount: 0,
+        },
+    );
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+fn scenario_defensive_calculate_drag_attribution_with_negative_xirr() {
+    portfolio_formal::scenarios::performance::check_performance_case(
+        &portfolio_formal::scenarios::performance::DragFormalCase {
+            nominal_xirr: Some(Rate { numerator: -1, denominator: 20 }),
+            post_tax_xirr: Some(Rate { numerator: -1, denominator: 20 }),
+            debt_tax: 0,
+            equity_tax: 0,
+            cess_and_other_tax: 0,
+            cpi_inflation_rate: Rate { numerator: 3, denominator: 50 },
+            risk_free_nominal_rate: None,
+            tax_slab: Rate { numerator: 3, denominator: 10 },
+            expected_real_post_tax_xirr: Some(-103774),
+            expected_debt_drag: 0,
+            expected_equity_drag: 0,
+            expected_cess_and_other_drag: 0,
+            expected_inflation_drag: 53774,
+            expected_total_tax_drag: 0,
+            expected_total_overall_drag: 53774,
+            expected_benchmark_spread: None,
+        },
+    );
+}

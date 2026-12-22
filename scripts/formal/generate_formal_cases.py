@@ -9,6 +9,7 @@ import json
 import re
 import sys
 import tempfile
+from datetime import date as CalendarDate
 from fractions import Fraction
 from pathlib import Path
 
@@ -1152,6 +1153,535 @@ fn scenario_{case['symbol']}() {{
 """
 
 
+CASH_FLOW_DIRECTION_BY_TX_TYPE = {
+    "Purchase": "outflow",
+    "PurchaseSip": "outflow",
+    "Buy": "outflow",
+    "SwitchIn": "outflow",
+    "StampDuty": "outflow",
+    "Other": "outflow",
+    "Redemption": "inflow",
+    "Sell": "inflow",
+    "SwitchOut": "inflow",
+    "DividendPayout": "inflow",
+    "Reversal": "inflow",
+    "DividendReinvestment": "dividend_reinvestment",
+}
+
+LEAN_XIRR_DECISION = {
+    "absolute_return": "XirrGuardDecision.absoluteReturn",
+    "annualized": "XirrGuardDecision.annualized",
+    "invalid": "XirrGuardDecision.invalid",
+}
+
+RUST_XIRR_DECISION = {
+    "absolute_return": "portfolio_exact::performance::XirrGuardDecision::AbsoluteReturn",
+    "annualized": "portfolio_exact::performance::XirrGuardDecision::Annualized",
+    "invalid": "portfolio_exact::performance::XirrGuardDecision::InvalidFlowDirections",
+}
+
+LEAN_CASH_FLOW_DIRECTION = {
+    "outflow": "CashFlowDirection.outflow",
+    "inflow": "CashFlowDirection.inflow",
+    "dividend_reinvestment": "CashFlowDirection.dividendReinvestment",
+}
+
+RUST_CASH_FLOW_DIRECTION = {
+    "outflow": "portfolio_exact::performance::CashFlowDirection::Outflow",
+    "inflow": "portfolio_exact::performance::CashFlowDirection::Inflow",
+    "dividend_reinvestment": "portfolio_exact::performance::CashFlowDirection::DividendReinvestment",
+}
+
+
+def cash_flow_direction(tx_type: str) -> str:
+    if tx_type not in CASH_FLOW_DIRECTION_BY_TX_TYPE:
+        raise ValueError(f"Unsupported performance transaction type: {tx_type!r}")
+    return CASH_FLOW_DIRECTION_BY_TX_TYPE[tx_type]
+
+
+def lean_optional_int(value: int | None) -> str:
+    if value is None:
+        return "none"
+    return f"some ({value})"
+
+
+def rust_optional_int(value: int | None) -> str:
+    if value is None:
+        return "None"
+    return f"Some({value})"
+
+
+def rust_rate_inline(rate: tuple[int, int]) -> str:
+    numerator, denominator = rate
+    return f"Rate {{ numerator: {numerator}, denominator: {denominator} }}"
+
+
+def rust_optional_rate_inline(rate: tuple[int, int] | None) -> str:
+    if rate is None:
+        return "None"
+    return f"Some({rust_rate_inline(rate)})"
+
+
+def rust_optional_f64(value: Fraction | None) -> str:
+    if value is None:
+        return "None"
+    return f"Some({float(value)!r})"
+
+
+def rust_date_inline(parts: tuple[int, int, int]) -> str:
+    year, month, day = parts
+    return f"CivilDate {{ year: {year}, month: {month}, day: {day} }}"
+
+
+def performance_transaction(tx: dict) -> dict:
+    tx_type = tx["tx_type"]
+    return {
+        "date": parse_date(tx["date"]),
+        "kind": holdings_tx_kind(tx),
+        "direction": cash_flow_direction(tx_type),
+        "units": scaled_int(tx["units"], 4),
+        "amount": scaled_int(tx["amount"], 2),
+        "nav": scaled_int(tx["nav"], 4),
+        "balance": scaled_int(tx["balance"], 4),
+    }
+
+
+def performance_flows(flows: list[dict]) -> list[dict]:
+    parsed = []
+    for flow in flows:
+        amount = scaled_int(flow["amount"], 2)
+        parsed.append({"date": parse_date(flow["date"]), "amount": amount})
+    return [flow for flow in parsed if flow["amount"] != 0]
+
+
+def date_diff_days(start: tuple[int, int, int], finish: tuple[int, int, int]) -> int:
+    return (CalendarDate(*finish) - CalendarDate(*start)).days
+
+
+def optional_fraction(value: object) -> Fraction | None:
+    if value is None:
+        return None
+    return Fraction(str(value))
+
+
+def xirr_guard_check(item: dict) -> dict:
+    flows = performance_flows(item.get("flows", []))
+    if not flows:
+        raise ValueError(f"XIRR guard fixture {item.get('id')!r} has no non-zero flows")
+    dates = sorted(flow["date"] for flow in flows)
+    total_invested = sum(-flow["amount"] for flow in flows if flow["amount"] < 0)
+    total_redeemed = sum(flow["amount"] for flow in flows if flow["amount"] > 0)
+    expected_ratio = optional_fraction(item.get("expected_absolute_return"))
+    expected_min = optional_fraction(item.get("expected_min_rate"))
+    expected_max = optional_fraction(item.get("expected_max_rate"))
+    return {
+        "holding_days": date_diff_days(dates[0], dates[-1]),
+        "total_invested": total_invested,
+        "total_redeemed": total_redeemed,
+        "expected_decision": item["expected_decision"],
+        "expected_ratio": expected_ratio,
+        "expected_min_rate": expected_min,
+        "expected_max_rate": expected_max,
+    }
+
+
+def performance_metrics_case(item: dict) -> dict:
+    transactions = [performance_transaction(tx) for tx in item["transactions"]]
+    as_of_date = parse_date(item["as_of_date"])
+    expected_current = scaled_int(item["expected_current_value"], 2)
+    transaction_dates = [tx["date"] for tx in transactions]
+    first_date = min(transaction_dates)
+    last_date = max(transaction_dates)
+    if expected_current > 0 and as_of_date > last_date:
+        last_date = as_of_date
+    expected_holding_days = int(item["expected_holding_days"])
+    computed_days = date_diff_days(first_date, last_date)
+    if computed_days != expected_holding_days:
+        raise ValueError(
+            f"Performance fixture {item.get('id')!r} holding days mismatch: "
+            f"computed {computed_days}, expected {expected_holding_days}"
+        )
+
+    total_invested = 0
+    total_redeemed = 0
+    for tx in transactions:
+        if tx["direction"] == "dividend_reinvestment":
+            continue
+        if tx["direction"] == "outflow":
+            total_invested += abs(tx["amount"])
+        else:
+            total_redeemed += abs(tx["amount"])
+    if expected_current > 0:
+        total_redeemed += expected_current
+
+    expected_absolute_return = optional_fraction(item["expected_absolute_return"])
+    if expected_absolute_return is None:
+        raise ValueError(f"Missing expected absolute return for {item.get('id')!r}")
+    expected_post_tax_return = optional_fraction(
+        item.get("expected_post_tax_absolute_return")
+    )
+    tax_slab = (
+        reduced_rate(item["tax_slab"]) if item.get("tax_slab") is not None else None
+    )
+    expected_estimated_tax = (
+        scaled_int(item["expected_estimated_tax"], 2)
+        if item.get("expected_estimated_tax") is not None
+        else None
+    )
+    expected_post_tax_value = (
+        scaled_int(item["expected_post_tax_value"], 2)
+        if item.get("expected_post_tax_value") is not None
+        else None
+    )
+    return {
+        "transactions": transactions,
+        "as_of_date": as_of_date,
+        "current_nav": scaled_int(item["current_nav"], 4),
+        "units_override": (
+            scaled_int(item["units_override"], 4)
+            if item.get("units_override") is not None
+            else None
+        ),
+        "tax_slab": tax_slab,
+        "is_equity": bool(item.get("is_equity", False)),
+        "active_units": scaled_int(item["active_units"], 4),
+        "purchase_nav": scaled_int(item["purchase_nav"], 4),
+        "expected_invested": scaled_int(item["expected_invested_amount"], 2),
+        "expected_current": expected_current,
+        "expected_total_gain": scaled_int(item["expected_total_gain"], 2),
+        "expected_absolute_return": (
+            expected_absolute_return.numerator,
+            expected_absolute_return.denominator,
+        ),
+        "expected_decision": item["expected_decision"],
+        "expected_holding_days": expected_holding_days,
+        "first_date": first_date,
+        "last_date": last_date,
+        "total_invested": total_invested,
+        "total_redeemed": total_redeemed,
+        "expected_estimated_tax": expected_estimated_tax,
+        "expected_post_tax_value": expected_post_tax_value,
+        "expected_post_tax_return": (
+            (
+                expected_post_tax_return.numerator,
+                expected_post_tax_return.denominator,
+            )
+            if expected_post_tax_return is not None
+            else (None, None)
+        ),
+    }
+
+
+def performance_cash_flow_case(item: dict) -> dict:
+    transaction = item["transaction"]
+    return {
+        "amount": scaled_int(transaction["amount"], 2),
+        "direction": cash_flow_direction(transaction["tx_type"]),
+        "expected_cash_flow": scaled_int(item["expected_cash_flow"], 2),
+    }
+
+
+def performance_drag_case(item: dict) -> dict:
+    def optional_rate(key: str) -> tuple[int, int] | None:
+        value = item.get(key)
+        if value is None:
+            return None
+        return reduced_rate(value)
+
+    def optional_scaled6(key: str) -> int | None:
+        value = item.get(key)
+        if value is None:
+            return None
+        return scaled_int(value, 6)
+
+    return {
+        "nominal_xirr": optional_rate("nominal_xirr"),
+        "post_tax_xirr": optional_rate("post_tax_xirr"),
+        "debt_tax": scaled_int(item["debt_tax"], 2),
+        "equity_tax": scaled_int(item["equity_tax"], 2),
+        "cess_and_other_tax": scaled_int(item["cess_and_other_tax"], 2),
+        "cpi_inflation_rate": reduced_rate(item["cpi_inflation_rate"]),
+        "risk_free_nominal_rate": optional_rate("risk_free_nominal_rate"),
+        "tax_slab": reduced_rate(item["tax_slab"]),
+        "expected_real_post_tax_xirr": optional_scaled6(
+            "expected_real_post_tax_xirr"
+        ),
+        "expected_debt_drag": scaled_int(item["expected_debt_drag"], 6),
+        "expected_equity_drag": scaled_int(item["expected_equity_drag"], 6),
+        "expected_cess_and_other_drag": scaled_int(
+            item["expected_cess_and_other_drag"], 6
+        ),
+        "expected_inflation_drag": scaled_int(item["expected_inflation_drag"], 6),
+        "expected_total_tax_drag": scaled_int(item["expected_total_tax_drag"], 6),
+        "expected_total_overall_drag": scaled_int(
+            item["expected_total_overall_drag"], 6
+        ),
+        "expected_benchmark_spread": optional_scaled6("expected_benchmark_spread"),
+    }
+
+
+def performance_case(item: dict) -> tuple[str, object]:
+    kind = item.get("kind")
+    if kind == "metrics":
+        return ("metrics", performance_metrics_case(item))
+    if kind == "xirr_guard":
+        return ("xirr_guard", [xirr_guard_check(item)])
+    if kind == "xirr_degenerate":
+        return ("xirr_guard", [xirr_guard_check(check) for check in item["checks"]])
+    if kind == "cash_flow":
+        return ("cash_flow", performance_cash_flow_case(item))
+    if kind == "drag":
+        return ("drag", performance_drag_case(item))
+    raise ValueError(f"Unsupported performance fixture kind: {kind!r}")
+
+
+def render_performance_metrics_lean(symbol: str, case: dict) -> str:
+    post_num, post_den = case["expected_post_tax_return"]
+    return f"""theorem scenario_{symbol} :
+    certifyPerformanceCase
+      (PerformanceCase.metrics
+        {{ activeUnits := {case['active_units']}
+          purchaseNav := {case['purchase_nav']}
+          currentNav := {case['current_nav']}
+          firstDate := {lean_date(case['first_date'])}
+          lastDate := {lean_date(case['last_date'])}
+          totalInvested := {case['total_invested']}
+          totalRedeemed := {case['total_redeemed']}
+          expectedInvested := {case['expected_invested']}
+          expectedCurrent := {case['expected_current']}
+          expectedTotalGain := {case['expected_total_gain']}
+          expectedAbsoluteReturnNum := {case['expected_absolute_return'][0]}
+          expectedAbsoluteReturnDen := {case['expected_absolute_return'][1]}
+          expectedDecision := {LEAN_XIRR_DECISION[case['expected_decision']]}
+          expectedHoldingDays := {case['expected_holding_days']}
+          taxSlab := {lean_optional_rate(case['tax_slab'])}
+          isEquity := {lean_bool(case['is_equity'])}
+          expectedEstimatedTax := {lean_optional_int(case['expected_estimated_tax'])}
+          expectedPostTaxValue := {lean_optional_int(case['expected_post_tax_value'])}
+          expectedPostTaxReturnNum := {lean_optional_int(post_num)}
+          expectedPostTaxReturnDen := {lean_optional_int(post_den)} }}) = true := by decide
+"""
+
+
+def render_performance_drag_lean(symbol: str, case: dict) -> str:
+    return f"""theorem scenario_{symbol} :
+    certifyPerformanceCase
+      (PerformanceCase.drag
+        {{ input :=
+            {{ nominalXirr := {lean_optional_rate(case['nominal_xirr'])}
+              postTaxXirr := {lean_optional_rate(case['post_tax_xirr'])}
+              debtTax := {case['debt_tax']}
+              equityTax := {case['equity_tax']}
+              cessAndOtherTax := {case['cess_and_other_tax']}
+              cpiInflation := {lean_rate(*case['cpi_inflation_rate'])}
+              taxSlab := {lean_rate(*case['tax_slab'])}
+              riskFreeNominalRate := {lean_optional_rate(case['risk_free_nominal_rate'])} }}
+          expectedRealPostTaxXirr := {lean_optional_int(case['expected_real_post_tax_xirr'])}
+          expectedDebtDrag := {case['expected_debt_drag']}
+          expectedEquityDrag := {case['expected_equity_drag']}
+          expectedCessAndOtherDrag := {case['expected_cess_and_other_drag']}
+          expectedInflationDrag := {case['expected_inflation_drag']}
+          expectedTotalTaxDrag := {case['expected_total_tax_drag']}
+          expectedTotalOverallDrag := {case['expected_total_overall_drag']}
+          expectedBenchmarkSpread := {lean_optional_int(case['expected_benchmark_spread'])} }}) = true := by decide
+"""
+
+
+def render_performance_cash_flow_lean(symbol: str, case: dict) -> str:
+    return f"""theorem scenario_{symbol} :
+    certifyPerformanceCase
+      (PerformanceCase.cashFlow
+        {{ amount := {case['amount']}
+          direction := {LEAN_CASH_FLOW_DIRECTION[case['direction']]}
+          expectedCashFlow := {case['expected_cash_flow']} }}) = true := by decide
+"""
+
+
+def render_performance_xirr_guard_lean(symbol: str, checks: list[dict]) -> str:
+    certificates = []
+    for check in checks:
+        ratio = check["expected_ratio"]
+        ratio_num = None if ratio is None else ratio.numerator
+        ratio_den = None if ratio is None else ratio.denominator
+        min_rate = check["expected_min_rate"]
+        max_rate = check["expected_max_rate"]
+        min_rate_tuple = (
+            None if min_rate is None else (min_rate.numerator, min_rate.denominator)
+        )
+        max_rate_tuple = (
+            None if max_rate is None else (max_rate.numerator, max_rate.denominator)
+        )
+        certificates.append(
+            f"""certifyXirrGuardCase
+      {{ holdingDays := {check['holding_days']}
+        totalInvested := {check['total_invested']}
+        totalRedeemed := {check['total_redeemed']}
+        expectedDecision := {LEAN_XIRR_DECISION[check['expected_decision']]}
+        expectedRatioNum := {lean_optional_int(ratio_num)}
+        expectedRatioDen := {lean_optional_int(ratio_den)}
+        expectedMinRate := {lean_optional_rate(min_rate_tuple)}
+        expectedMaxRate := {lean_optional_rate(max_rate_tuple)} }}"""
+        )
+    joined = " &&\n    ".join(certificates)
+    return f"""theorem scenario_{symbol} :
+    {joined} = true := by decide
+"""
+
+
+def render_performance_metrics_rust(symbol: str, case: dict) -> str:
+    transaction_literals = []
+    for tx in case["transactions"]:
+        transaction_literals.append(
+            "        KernelTransaction {\n"
+            f"            date: {rust_date_inline(tx['date'])},\n"
+            f"            kind: KernelTxKind::{tx['kind']},\n"
+            f"            units: {tx['units']},\n"
+            f"            amount: {tx['amount']},\n"
+            f"            nav: {tx['nav']},\n"
+            f"            balance: {tx['balance']},\n"
+            "        }"
+        )
+    direction_literals = [
+        f"        {RUST_CASH_FLOW_DIRECTION[tx['direction']]}"
+        for tx in case["transactions"]
+    ]
+    transactions = ",\n".join(transaction_literals)
+    directions = ",\n".join(direction_literals)
+    post_num, post_den = case["expected_post_tax_return"]
+    return f"""#[rustfmt::skip]
+#[kani::proof]
+fn scenario_{symbol}() {{
+    let transactions = [
+{transactions}
+    ];
+    let directions = [
+{directions}
+    ];
+    portfolio_formal::scenarios::performance::check_performance_case(
+        &portfolio_formal::scenarios::performance::MetricsFormalCase {{
+            transactions: &transactions,
+            directions: &directions,
+            as_of_date: {rust_date_inline(case['as_of_date'])},
+            current_nav: {case['current_nav']},
+            units_override: {rust_optional_int(case['units_override'])},
+            tax_slab: {rust_optional_rate_inline(case['tax_slab'])},
+            is_equity: {rust_bool(case['is_equity'])},
+            expected: portfolio_formal::scenarios::performance::MetricsExpectation {{
+                invested_amount: {case['expected_invested']},
+                current_value: {case['expected_current']},
+                total_gain: {case['expected_total_gain']},
+                absolute_return_num: {case['expected_absolute_return'][0]},
+                absolute_return_den: {case['expected_absolute_return'][1]},
+                estimated_tax: {rust_optional_int(case['expected_estimated_tax'])},
+                post_tax_value: {rust_optional_int(case['expected_post_tax_value'])},
+                post_tax_return_num: {rust_optional_int(post_num)},
+                post_tax_return_den: {rust_optional_int(post_den)},
+                holding_days: {case['expected_holding_days']},
+                expected_decision: {RUST_XIRR_DECISION[case['expected_decision']]},
+            }},
+        }},
+    );
+}}
+"""
+
+
+def render_performance_drag_rust(symbol: str, case: dict) -> str:
+    return f"""#[rustfmt::skip]
+#[kani::proof]
+fn scenario_{symbol}() {{
+    portfolio_formal::scenarios::performance::check_performance_case(
+        &portfolio_formal::scenarios::performance::DragFormalCase {{
+            nominal_xirr: {rust_optional_rate_inline(case['nominal_xirr'])},
+            post_tax_xirr: {rust_optional_rate_inline(case['post_tax_xirr'])},
+            debt_tax: {case['debt_tax']},
+            equity_tax: {case['equity_tax']},
+            cess_and_other_tax: {case['cess_and_other_tax']},
+            cpi_inflation_rate: {rust_rate_inline(case['cpi_inflation_rate'])},
+            risk_free_nominal_rate: {rust_optional_rate_inline(case['risk_free_nominal_rate'])},
+            tax_slab: {rust_rate_inline(case['tax_slab'])},
+            expected_real_post_tax_xirr: {rust_optional_int(case['expected_real_post_tax_xirr'])},
+            expected_debt_drag: {case['expected_debt_drag']},
+            expected_equity_drag: {case['expected_equity_drag']},
+            expected_cess_and_other_drag: {case['expected_cess_and_other_drag']},
+            expected_inflation_drag: {case['expected_inflation_drag']},
+            expected_total_tax_drag: {case['expected_total_tax_drag']},
+            expected_total_overall_drag: {case['expected_total_overall_drag']},
+            expected_benchmark_spread: {rust_optional_int(case['expected_benchmark_spread'])},
+        }},
+    );
+}}
+"""
+
+
+def render_performance_cash_flow_rust(symbol: str, case: dict) -> str:
+    return f"""#[rustfmt::skip]
+#[kani::proof]
+fn scenario_{symbol}() {{
+    portfolio_formal::scenarios::performance::check_performance_case(
+        &portfolio_formal::scenarios::performance::CashFlowFormalCase {{
+            amount: {case['amount']},
+            direction: {RUST_CASH_FLOW_DIRECTION[case['direction']]},
+            expected_amount: {case['expected_cash_flow']},
+        }},
+    );
+}}
+"""
+
+
+def render_performance_xirr_guard_rust(symbol: str, checks: list[dict]) -> str:
+    calls = []
+    for check in checks:
+        ratio = check["expected_ratio"]
+        ratio_literal = (
+            "None"
+            if ratio is None
+            else f"Some({rust_rate_inline((ratio.numerator, ratio.denominator))})"
+        )
+        calls.append(
+            "    portfolio_formal::scenarios::performance::check_xirr_guard_case(\n"
+            "        portfolio_formal::scenarios::performance::XirrGuardCase {\n"
+            f"            holding_days: {check['holding_days']},\n"
+            f"            total_invested: {check['total_invested']},\n"
+            f"            total_redeemed: {check['total_redeemed']},\n"
+            f"            expected_decision: {RUST_XIRR_DECISION[check['expected_decision']]},\n"
+            f"            expected_absolute_return: {ratio_literal},\n"
+            f"            expected_min_rate: {rust_optional_f64(check['expected_min_rate'])},\n"
+            f"            expected_max_rate: {rust_optional_f64(check['expected_max_rate'])},\n"
+            "        },\n"
+            "    );"
+        )
+    return f"""#[rustfmt::skip]
+#[kani::proof]
+fn scenario_{symbol}() {{
+{chr(10).join(calls)}
+}}
+"""
+
+
+def render_performance_lean(symbol: str, kind: str, case: object) -> str:
+    if kind == "metrics":
+        return render_performance_metrics_lean(symbol, case)
+    if kind == "drag":
+        return render_performance_drag_lean(symbol, case)
+    if kind == "cash_flow":
+        return render_performance_cash_flow_lean(symbol, case)
+    if kind == "xirr_guard":
+        return render_performance_xirr_guard_lean(symbol, case)
+    raise ValueError(f"Unsupported performance template kind: {kind!r}")
+
+
+def render_performance_rust(symbol: str, kind: str, case: object) -> str:
+    if kind == "metrics":
+        return render_performance_metrics_rust(symbol, case)
+    if kind == "drag":
+        return render_performance_drag_rust(symbol, case)
+    if kind == "cash_flow":
+        return render_performance_cash_flow_rust(symbol, case)
+    if kind == "xirr_guard":
+        return render_performance_xirr_guard_rust(symbol, case)
+    raise ValueError(f"Unsupported performance template kind: {kind!r}")
+
+
 def render_outputs(manifest: dict) -> dict[Path, str]:
     lean_sections: list[str] = []
     rust_sections: list[str] = []
@@ -1194,6 +1724,10 @@ def render_outputs(manifest: dict) -> dict[Path, str]:
             case["symbol"] = symbol
             lean_sections.append(render_holdings_lean(case))
             rust_sections.append(render_holdings_rust(case))
+        elif domain == "performance":
+            kind, case = performance_case(item)
+            lean_sections.append(render_performance_lean(symbol, kind, case))
+            rust_sections.append(render_performance_rust(symbol, kind, case))
         else:
             raise ValueError(f"Unsupported domain {domain!r} for scenario {scenario.get('id')!r}")
 
@@ -1207,12 +1741,14 @@ import PortfolioSpec.Tax.LossSetOff
 import PortfolioSpec.Tax.AdvanceTax
 import PortfolioSpec.Tax.Rules
 import PortfolioSpec.Fifo
+import PortfolioSpec.Performance
 
 namespace PortfolioSpec.Generated.Scenarios
 
 open PortfolioSpec
 open PortfolioSpec.Dates
 open PortfolioSpec.Fifo
+open PortfolioSpec.Performance
 open PortfolioSpec.Tax.Classification
 open PortfolioSpec.Tax.Grandfathering
 open PortfolioSpec.Tax.LossSetOff

@@ -16,5 +16,7 @@ pub mod arithmetic;
 pub mod date;
 /// Fixed-buffer FIFO lot replay and holdings balance kernels.
 pub mod fifo;
+/// Exact performance ratios, post-tax values, cash flows, and XIRR guards.
+pub mod performance;
 /// Statutory tax classification and grandfathering kernels.
 pub mod tax;

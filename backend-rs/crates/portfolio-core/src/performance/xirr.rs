@@ -29,6 +29,28 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::PortfolioError;
 use crate::types::Money;
+use portfolio_exact::performance as exact_performance;
+
+fn exact_ratio_to_decimal(ratio: portfolio_exact::arithmetic::Rate) -> Option<Decimal> {
+    let numerator = Decimal::try_from_i128_with_scale(ratio.numerator, 0).ok()?;
+    let denominator = Decimal::try_from_i128_with_scale(ratio.denominator, 0).ok()?;
+    if denominator.is_zero() {
+        return None;
+    }
+    Some(numerator / denominator)
+}
+
+fn legacy_short_duration_fallback(
+    diff_days: i64,
+    total_invested: Decimal,
+    total_redeemed: Decimal,
+) -> Option<Decimal> {
+    if diff_days < 30 && total_invested > Decimal::ZERO {
+        let abs_ret = (total_redeemed - total_invested) / total_invested;
+        return Some(abs_ret.round_dp(8).normalize());
+    }
+    None
+}
 
 /// A dated cash flow record for XIRR calculation.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -291,24 +313,48 @@ pub fn calculate_xirr(flows: &[CashFlow]) -> Result<Decimal, PortfolioError> {
     }
 
     let diff_days = (last_date - first_date).num_days();
-    // Safety guardrail: If duration is extremely short (< 30 days),
-    // compounding causes astronomical, financially useless annualized rates (e.g. 1% in 1 day = 3678%).
-    // Return Absolute Return as a proxy matching standard financial conventions.
-    if diff_days < 30 {
-        let total_invested: Decimal = sorted_flows
-            .iter()
-            .filter(|f| f.amount < Decimal::ZERO)
-            .map(|f| f.amount.abs())
-            .sum();
-        let total_redeemed: Decimal = sorted_flows
-            .iter()
-            .filter(|f| f.amount > Decimal::ZERO)
-            .map(|f| f.amount)
-            .sum();
-        if total_invested > Decimal::ZERO {
-            let abs_ret = (total_redeemed - total_invested) / total_invested;
-            return Ok(abs_ret.round_dp(8).normalize());
+    let total_invested: Decimal = sorted_flows
+        .iter()
+        .filter(|f| f.amount < Decimal::ZERO)
+        .map(|f| f.amount.abs())
+        .sum();
+    let total_redeemed: Decimal = sorted_flows
+        .iter()
+        .filter(|f| f.amount > Decimal::ZERO)
+        .map(|f| f.amount)
+        .sum();
+
+    // Safety guardrail: if duration is extremely short (< 30 days), compounding
+    // causes astronomical, financially useless annualized rates. Delegate the
+    // in-domain branch decision and absolute-return ratio to the exact kernel,
+    // retaining the legacy decimal branch as an out-of-domain fallback.
+    let exact_guard = match (
+        crate::tax::decimal_to_scaled(total_invested, 2),
+        crate::tax::decimal_to_scaled(total_redeemed, 2),
+    ) {
+        (Some(invested_paise), Some(redeemed_paise)) => Some((
+            exact_performance::xirr_guard(diff_days, invested_paise, redeemed_paise),
+            invested_paise,
+            redeemed_paise,
+        )),
+        _ => None,
+    };
+    let fallback = match exact_guard {
+        Some((exact_performance::XirrGuardDecision::AbsoluteReturn, invested, redeemed)) => {
+            if let Ok(ratio) = exact_performance::absolute_return_ratio(invested, redeemed)
+                && let Some(value) = exact_ratio_to_decimal(ratio)
+            {
+                return Ok(value.round_dp(8).normalize());
+            }
+            legacy_short_duration_fallback(diff_days, total_invested, total_redeemed)
         }
+        Some((exact_performance::XirrGuardDecision::Annualized, _, _)) => None,
+        Some((exact_performance::XirrGuardDecision::InvalidFlowDirections, _, _)) | None => {
+            legacy_short_duration_fallback(diff_days, total_invested, total_redeemed)
+        }
+    };
+    if let Some(value) = fallback {
+        return Ok(value);
     }
 
     let t0 = sorted_flows[0].date;
@@ -417,16 +463,12 @@ pub fn calculate_xirr(flows: &[CashFlow]) -> Result<Decimal, PortfolioError> {
         last_guess: last_guess_dec,
     })?;
 
-    if !rate.is_finite() {
+    let Ok(rate) = exact_performance::clamp_xirr_rate(rate) else {
         return Err(PortfolioError::XirrConvergenceFailure {
             iterations: 100,
             last_guess: last_guess_dec,
         });
-    }
-
-    // Clamp astronomical XIRR values (usually data errors or ultra-short terms).
-    // 10.0 = 1000% annual return. -1.0 = -100% loss.
-    let rate = rate.clamp(-1.0, 10.0);
+    };
 
     let dec_rate =
         Decimal::from_f64_retain(rate).ok_or(PortfolioError::XirrConvergenceFailure {

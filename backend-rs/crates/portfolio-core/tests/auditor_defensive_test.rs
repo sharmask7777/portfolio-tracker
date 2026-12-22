@@ -65,23 +65,46 @@ fn fixture_transactions(item: &serde_json::Value) -> Vec<Transaction> {
         .and_then(serde_json::Value::as_array)
         .unwrap_or_else(|| panic!("missing transactions array"))
         .iter()
-        .map(|tx| {
-            Transaction::new(
-                fixture_str(tx, "id"),
-                NaiveDate::from_str(fixture_str(tx, "date"))
-                    .unwrap_or_else(|_| panic!("valid fixture date")),
-                fixture_transaction_type(fixture_str(tx, "tx_type")),
-                Money::from_str(fixture_str(tx, "amount"))
-                    .unwrap_or_else(|_| panic!("valid fixture amount")),
-                Units::from_str(fixture_str(tx, "units"))
-                    .unwrap_or_else(|_| panic!("valid fixture units")),
-                Nav::from_str(fixture_str(tx, "nav"))
-                    .unwrap_or_else(|_| panic!("valid fixture nav")),
-                Units::from_str(fixture_str(tx, "balance"))
-                    .unwrap_or_else(|_| panic!("valid fixture balance")),
-            )
-        })
+        .map(parse_fixture_transaction)
         .collect()
+}
+
+fn parse_fixture_transaction(tx: &serde_json::Value) -> Transaction {
+    Transaction::new(
+        fixture_str(tx, "id"),
+        NaiveDate::from_str(fixture_str(tx, "date"))
+            .unwrap_or_else(|_| panic!("valid fixture date")),
+        fixture_transaction_type(fixture_str(tx, "tx_type")),
+        Money::from_str(fixture_str(tx, "amount"))
+            .unwrap_or_else(|_| panic!("valid fixture amount")),
+        Units::from_str(fixture_str(tx, "units")).unwrap_or_else(|_| panic!("valid fixture units")),
+        Nav::from_str(fixture_str(tx, "nav")).unwrap_or_else(|_| panic!("valid fixture nav")),
+        Units::from_str(fixture_str(tx, "balance"))
+            .unwrap_or_else(|_| panic!("valid fixture balance")),
+    )
+}
+
+const PERFORMANCE_SCENARIO_JSON: &str = include_str!("../../../formal/scenarios/performance.json");
+
+fn performance_scenarios() -> &'static serde_json::Value {
+    use std::sync::OnceLock;
+    static SCENARIOS: OnceLock<serde_json::Value> = OnceLock::new();
+    SCENARIOS.get_or_init(|| {
+        serde_json::from_str(PERFORMANCE_SCENARIO_JSON)
+            .unwrap_or_else(|_| panic!("valid performance scenario fixture JSON"))
+    })
+}
+
+fn performance_fixture_item(id: &str) -> &'static serde_json::Value {
+    performance_scenarios()
+        .get("performance_cases")
+        .and_then(serde_json::Value::as_array)
+        .and_then(|items| {
+            items
+                .iter()
+                .find(|item| item.get("id").and_then(serde_json::Value::as_str) == Some(id))
+        })
+        .unwrap_or_else(|| panic!("missing performance fixture {id}"))
 }
 
 #[test]
@@ -118,26 +141,22 @@ fn test_get_latest_units_falls_back_to_fifo_when_balances_are_zero() {
 #[test]
 fn test_get_metrics_as_of_date_evaluation_for_active_holding() {
     // Single purchase on 2023-01-01 evaluated on 2024-01-01 with current NAV 150
-    let t1 = Transaction::new(
-        "tx-1",
-        NaiveDate::from_ymd_opt(2023, 1, 1).unwrap(),
-        TransactionType::Purchase,
-        Money::from_str("10000.00").unwrap(),
-        Units::from_str("100.0000").unwrap(),
-        Nav::from_str("100.0000").unwrap(),
-        Units::from_str("100.0000").unwrap(),
-    );
+    let item = performance_fixture_item("get_metrics_as_of_date_evaluation_for_active_holding");
+    let txs = fixture_transactions(item);
 
-    let current_nav = Nav::from_str("150.0000").unwrap();
-    let options =
-        PerformanceOptions::new().with_as_of_date(NaiveDate::from_ymd_opt(2024, 1, 1).unwrap());
-    let metrics = get_metrics(&[t1], current_nav, Some(options));
+    let current_nav = Nav::from_str(fixture_str(item, "current_nav")).unwrap();
+    let options = PerformanceOptions::new()
+        .with_as_of_date(NaiveDate::from_str(fixture_str(item, "as_of_date")).unwrap());
+    let metrics = get_metrics(&txs, current_nav, Some(options));
 
     assert_eq!(
         metrics.invested_amount,
-        Money::from_str("10000.00").unwrap()
+        Money::from_str(fixture_str(item, "expected_invested_amount")).unwrap()
     );
-    assert_eq!(metrics.current_value, Money::from_str("15000.00").unwrap());
+    assert_eq!(
+        metrics.current_value,
+        Money::from_str(fixture_str(item, "expected_current_value")).unwrap()
+    );
     assert!(
         metrics.xirr.is_some(),
         "XIRR must be computable for active holding when evaluated at valuation date!"
@@ -150,19 +169,16 @@ fn test_get_metrics_as_of_date_evaluation_for_active_holding() {
 
 #[test]
 fn test_dividend_reinvestment_does_not_count_as_external_cash_outflow() {
-    let t_div = Transaction::new(
-        "tx-div",
-        NaiveDate::from_ymd_opt(2023, 4, 1).unwrap(),
-        TransactionType::DividendReinvestment,
-        Money::from_str("2500.00").unwrap(),
-        Units::from_str("25.0000").unwrap(),
-        Nav::from_str("100.0000").unwrap(),
-        Units::from_str("125.0000").unwrap(),
-    );
+    let item =
+        performance_fixture_item("dividend_reinvestment_does_not_count_as_external_cash_outflow");
+    let entry = item
+        .get("transaction")
+        .expect("performance fixture transaction");
+    let t_div = parse_fixture_transaction(entry);
 
     assert_eq!(
         t_div.cash_flow_amount(),
-        Money::ZERO,
+        Money::from_str(fixture_str(item, "expected_cash_flow")).unwrap(),
         "DividendReinvestment does not take external cash from investor bank account, cash flow must be 0 for XIRR!"
     );
 }
@@ -456,13 +472,14 @@ fn test_calculate_drag_attribution_with_negative_xirr() {
     use rust_decimal::Decimal;
     use std::str::FromStr;
 
+    let item = performance_fixture_item("calculate_drag_attribution_with_negative_xirr");
     let res = calculate_drag_attribution(
-        Some(Decimal::from_str("-0.05").unwrap()),
-        Some(Decimal::from_str("-0.05").unwrap()),
-        Money::ZERO,
-        Money::ZERO,
-        Money::ZERO,
-        Decimal::from_str("0.06").unwrap(),
+        Some(Decimal::from_str(fixture_str(item, "nominal_xirr")).unwrap()),
+        Some(Decimal::from_str(fixture_str(item, "post_tax_xirr")).unwrap()),
+        Money::from_str(fixture_str(item, "debt_tax")).unwrap(),
+        Money::from_str(fixture_str(item, "equity_tax")).unwrap(),
+        Money::from_str(fixture_str(item, "cess_and_other_tax")).unwrap(),
+        Decimal::from_str(fixture_str(item, "cpi_inflation_rate")).unwrap(),
         None,
     )
     .unwrap();

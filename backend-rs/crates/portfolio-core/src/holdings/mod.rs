@@ -136,6 +136,22 @@ impl Transaction {
     /// - **Dividend Reinvestment**: `Money::ZERO` because dividend reinvestment is an internal
     ///   scheme NAV distribution converted into units without net cash crossing the investor's bank boundary.
     pub fn cash_flow_amount(&self) -> Money {
+        use portfolio_exact::performance::{CashFlowDirection, external_cash_flow};
+        let direction = if self.tx_type == TransactionType::DividendReinvestment {
+            CashFlowDirection::DividendReinvestment
+        } else if self.tx_type.is_outflow() {
+            CashFlowDirection::Outflow
+        } else if self.tx_type.is_inflow() {
+            CashFlowDirection::Inflow
+        } else {
+            CashFlowDirection::Outflow
+        };
+        if let Some(amount_paise) = crate::tax::money_to_paise(self.amount)
+            && let Ok(exact) = external_cash_flow(amount_paise, direction)
+            && let Ok(decimal) = Decimal::try_from_i128_with_scale(exact, 2)
+        {
+            return Money::new(decimal);
+        }
         if self.tx_type == TransactionType::DividendReinvestment {
             // Dividend reinvestment is an internal scheme action; no cash leaves investor's bank account
             Money::ZERO

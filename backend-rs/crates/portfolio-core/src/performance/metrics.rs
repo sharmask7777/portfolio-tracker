@@ -19,6 +19,22 @@ use crate::error::PortfolioError;
 use crate::holdings::Transaction;
 use crate::performance::xirr::{CashFlow, calculate_xirr};
 use crate::types::{AssetType, Money, Nav, Units};
+use portfolio_exact::performance as exact_performance;
+
+fn exact_ratio_to_decimal(ratio: portfolio_exact::arithmetic::Rate) -> Option<Decimal> {
+    let numerator = Decimal::try_from_i128_with_scale(ratio.numerator, 0).ok()?;
+    let denominator = Decimal::try_from_i128_with_scale(ratio.denominator, 0).ok()?;
+    if denominator.is_zero() {
+        return None;
+    }
+    Some(numerator / denominator)
+}
+
+fn exact_scaled_to_decimal(value: i128, scale: u32) -> Option<Decimal> {
+    Decimal::try_from_i128_with_scale(value, scale)
+        .ok()
+        .map(|decimal| decimal.normalize())
+}
 
 /// Comprehensive performance metrics for a position, folio, or aggregated portfolio.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -126,6 +142,20 @@ impl PerformanceOptions {
 ///
 /// Returns `Decimal::ZERO` if invested amount is zero or negative.
 pub fn calculate_absolute_return(invested_amount: Money, current_value: Money) -> Decimal {
+    if let (Some(invested_paise), Some(current_paise)) = (
+        crate::tax::money_to_paise(invested_amount),
+        crate::tax::money_to_paise(current_value),
+    ) && let Ok(ratio) = exact_performance::absolute_return_ratio(invested_paise, current_paise)
+        && let Some(value) = exact_ratio_to_decimal(ratio)
+    {
+        return value;
+    }
+    calculate_absolute_return_legacy(invested_amount, current_value)
+}
+
+/// Legacy decimal absolute-return implementation retained for out-of-domain
+/// conversion or overflow fallback.
+fn calculate_absolute_return_legacy(invested_amount: Money, current_value: Money) -> Decimal {
     if invested_amount.is_zero() || invested_amount.is_negative() {
         return Decimal::ZERO;
     }
@@ -213,6 +243,28 @@ pub fn calculate_post_tax_real_xirr(
     nominal_post_tax_xirr: Option<Decimal>,
     cpi_inflation_rate: Decimal,
 ) -> Result<Option<Decimal>, PortfolioError> {
+    if let Some(post_tax) = nominal_post_tax_xirr
+        && let Some(post_tax_rate) = crate::tax::decimal_to_rate(post_tax)
+        && let Some(inflation_rate) = crate::tax::decimal_to_rate(cpi_inflation_rate)
+        && let Ok(real_rate) =
+            exact_performance::real_post_tax_return(post_tax_rate, inflation_rate)
+        && let Ok(scaled) = exact_performance::rate_scaled_even(real_rate, 1_000_000)
+        && let Some(value) = exact_scaled_to_decimal(scaled, 6)
+    {
+        return Ok(Some(value));
+    }
+    if nominal_post_tax_xirr.is_none() {
+        return Ok(None);
+    }
+    calculate_post_tax_real_xirr_legacy(nominal_post_tax_xirr, cpi_inflation_rate)
+}
+
+/// Legacy decimal real post-tax XIRR retained for out-of-domain conversion or
+/// overflow fallback and validation errors.
+fn calculate_post_tax_real_xirr_legacy(
+    nominal_post_tax_xirr: Option<Decimal>,
+    cpi_inflation_rate: Decimal,
+) -> Result<Option<Decimal>, PortfolioError> {
     let Some(post_tax) = nominal_post_tax_xirr else {
         return Ok(None);
     };
@@ -260,11 +312,110 @@ pub fn calculate_drag_attribution(
     )
 }
 
+/// Builds exact rational drag-attribution inputs from production decimal values.
+fn exact_drag_input(
+    nominal_xirr: Option<Decimal>,
+    post_tax_xirr: Option<Decimal>,
+    taxes: [Money; 3],
+    cpi_inflation_rate: Decimal,
+    risk_free_nominal_rate: Option<Decimal>,
+    tax_slab: Decimal,
+) -> Option<portfolio_exact::performance::DragAttributionInput> {
+    let [debt_tax, equity_tax, cess_and_other_tax] = taxes;
+    Some(portfolio_exact::performance::DragAttributionInput {
+        nominal_xirr: match nominal_xirr {
+            Some(value) => Some(crate::tax::decimal_to_rate(value)?),
+            None => None,
+        },
+        post_tax_xirr: match post_tax_xirr {
+            Some(value) => Some(crate::tax::decimal_to_rate(value)?),
+            None => None,
+        },
+        debt_tax: crate::tax::money_to_paise(debt_tax)?,
+        equity_tax: crate::tax::money_to_paise(equity_tax)?,
+        cess_and_other_tax: crate::tax::money_to_paise(cess_and_other_tax)?,
+        cpi_inflation: crate::tax::decimal_to_rate(cpi_inflation_rate)?,
+        tax_slab: crate::tax::decimal_to_rate(tax_slab)?,
+        risk_free_nominal_rate: match risk_free_nominal_rate {
+            Some(value) => Some(crate::tax::decimal_to_rate(value)?),
+            None => None,
+        },
+    })
+}
+
+fn drag_decomposition_from_exact(
+    nominal_xirr: Option<Decimal>,
+    post_tax_xirr: Option<Decimal>,
+    scaled: portfolio_exact::performance::DragAttributionScaled,
+) -> Option<DragDecomposition> {
+    let real_post_tax_xirr = match scaled.real_post_tax_xirr {
+        Some(value) => Some(exact_scaled_to_decimal(value, 6)?),
+        None => None,
+    };
+    let benchmark_spread = match scaled.benchmark_spread {
+        Some(value) => Some(exact_scaled_to_decimal(value, 6)?),
+        None => None,
+    };
+    Some(DragDecomposition {
+        nominal_xirr,
+        post_tax_xirr,
+        debt_drag: exact_scaled_to_decimal(scaled.debt_drag, 6)?,
+        equity_drag: exact_scaled_to_decimal(scaled.equity_drag, 6)?,
+        cess_and_other_drag: exact_scaled_to_decimal(scaled.cess_and_other_drag, 6)?,
+        inflation_drag: exact_scaled_to_decimal(scaled.inflation_drag, 6)?,
+        total_tax_drag: exact_scaled_to_decimal(scaled.total_tax_drag, 6)?,
+        total_overall_drag: exact_scaled_to_decimal(scaled.total_overall_drag, 6)?,
+        real_post_tax_xirr,
+        benchmark_spread,
+    })
+}
+
 /// Computes drag attribution with an explicit marginal `tax_slab` (e.g. `0.30` for 30%).
 ///
-/// Computes `inflation_drag = post_tax_xirr - real_post_tax_xirr` even when `nominal_xirr <= 0`.
+/// Delegates in-domain rational components to the exact performance kernel and
+/// falls back to the legacy decimal path for out-of-domain conversions or
+/// overflow. Computes `inflation_drag = post_tax_xirr - real_post_tax_xirr` even
+/// when `nominal_xirr <= 0`.
 #[allow(clippy::too_many_arguments)]
 pub fn calculate_drag_attribution_with_slab(
+    nominal_xirr: Option<Decimal>,
+    post_tax_xirr: Option<Decimal>,
+    debt_tax: Money,
+    equity_tax: Money,
+    cess_and_other_tax: Money,
+    cpi_inflation_rate: Decimal,
+    risk_free_nominal_rate: Option<Decimal>,
+    tax_slab: Decimal,
+) -> Result<DragDecomposition, PortfolioError> {
+    if let Some(input) = exact_drag_input(
+        nominal_xirr,
+        post_tax_xirr,
+        [debt_tax, equity_tax, cess_and_other_tax],
+        cpi_inflation_rate,
+        risk_free_nominal_rate,
+        tax_slab,
+    ) && let Ok(scaled) = exact_performance::drag_attribution(input)
+        && let Some(decomposition) =
+            drag_decomposition_from_exact(nominal_xirr, post_tax_xirr, scaled)
+    {
+        return Ok(decomposition);
+    }
+    calculate_drag_attribution_with_slab_legacy(
+        nominal_xirr,
+        post_tax_xirr,
+        debt_tax,
+        equity_tax,
+        cess_and_other_tax,
+        cpi_inflation_rate,
+        risk_free_nominal_rate,
+        tax_slab,
+    )
+}
+
+/// Legacy decimal drag-attribution implementation retained for out-of-domain
+/// conversion, overflow, and validation-error fallback.
+#[allow(clippy::too_many_arguments)]
+fn calculate_drag_attribution_with_slab_legacy(
     nominal_xirr: Option<Decimal>,
     post_tax_xirr: Option<Decimal>,
     debt_tax: Money,
@@ -456,7 +607,15 @@ pub fn get_metrics(
             None,
         );
         estimated_tax = Some(est_tax);
-        let post_tax_val = if current_value > est_tax {
+        let post_tax_val = if let (Some(current_paise), Some(tax_paise)) = (
+            crate::tax::money_to_paise(current_value),
+            crate::tax::money_to_paise(est_tax),
+        ) && let Ok(value) =
+            exact_performance::post_tax_value(current_paise, tax_paise)
+            && let Some(money) = crate::holdings::exact_money(value)
+        {
+            money
+        } else if current_value > est_tax {
             current_value - est_tax
         } else {
             Money::ZERO

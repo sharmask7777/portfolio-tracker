@@ -28,18 +28,15 @@
     {
       "kind": "rust_tests",
       "path": "backend-rs/crates/portfolio-core/tests/tax_compliance_test.rs",
-      "prefix": "compliance",
-      "exclude": [
-        "test_performance_metrics_post_tax_parity",
-        "test_closed_position_calculates_realized_xirr"
-      ]
+      "prefix": "compliance"
     },
     {
       "kind": "rust_tests",
       "path": "backend-rs/crates/portfolio-core/tests/exhaustive_coverage_test.rs",
       "prefix": "exhaustive",
       "include": [
-        "test_tax_setoff_and_fy_helpers"
+        "test_tax_setoff_and_fy_helpers",
+        "test_xirr_degenerate_and_fallback_cases"
       ]
     },
     {
@@ -50,8 +47,16 @@
         "test_get_latest_units_fractional_dust_does_not_resurrect_earlier_balance",
         "test_get_latest_units_falls_back_to_fifo_when_balances_are_zero",
         "test_get_latest_units_with_zeroed_intermediate_balances",
-        "test_reversal_lots_purchase_and_redemption"
+        "test_reversal_lots_purchase_and_redemption",
+        "test_get_metrics_as_of_date_evaluation_for_active_holding",
+        "test_dividend_reinvestment_does_not_count_as_external_cash_outflow",
+        "test_calculate_drag_attribution_with_negative_xirr"
       ]
+    },
+    {
+      "kind": "rust_tests",
+      "path": "backend-rs/crates/portfolio-core/tests/xirr_safeguards_test.rs",
+      "prefix": "xirr"
     }
   ],
   "scenarios": [
@@ -781,6 +786,150 @@
           "id": "reversal_lots_purchase_and_redemption"
         }
       }
+    },
+    {
+      "id": "xirr.xirr_short_duration_under_30_days_falls_back_to_absolute_return",
+      "domain": "performance",
+      "obligation": "guardrail",
+      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/xirr_safeguards_test.rs",
+        "id": "xirr_short_duration_under_30_days_falls_back_to_absolute_return",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/performance.json",
+          "collection": "performance_cases",
+          "id": "xirr_short_duration_under_30_days_falls_back_to_absolute_return"
+        }
+      },
+      "projection": "exact short-duration (<30 days) fallback branch and absolute-return ratio 0.0394262; XIRR solver convergence remains in existing xirr_safeguards_test"
+    },
+    {
+      "id": "xirr.xirr_clamping_to_max_1000_percent",
+      "domain": "performance",
+      "obligation": "guardrail",
+      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/xirr_safeguards_test.rs",
+        "id": "xirr_clamping_to_max_1000_percent",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/performance.json",
+          "collection": "performance_cases",
+          "id": "xirr_clamping_to_max_1000_percent"
+        }
+      },
+      "projection": "annualized (>=30 days) guard branch and clamp bounds [-1, 10]; numerical solver convergence remains in existing xirr_safeguards_test"
+    },
+    {
+      "id": "xirr.invesco_arbitrage_scenario_with_proper_as_of_date",
+      "domain": "performance",
+      "obligation": "guardrail",
+      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/xirr_safeguards_test.rs",
+        "id": "invesco_arbitrage_scenario_with_proper_as_of_date",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/performance.json",
+          "collection": "performance_cases",
+          "id": "invesco_arbitrage_scenario_with_proper_as_of_date"
+        }
+      },
+      "projection": "exact invested/current/total-gain monetary components and annualized guard branch; XIRR solver range 0.04..0.06 remains in existing xirr_safeguards_test"
+    },
+    {
+      "id": "compliance.performance_metrics_post_tax_parity",
+      "domain": "performance",
+      "obligation": "guardrail",
+      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/tax_compliance_test.rs",
+        "id": "performance_metrics_post_tax_parity",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/performance.json",
+          "collection": "performance_cases",
+          "id": "performance_metrics_post_tax_parity"
+        }
+      },
+      "projection": "exact invested/current/estimated-tax/post-tax-value/post-tax-return components and annualized guard branch; post-tax XIRR ordering and solver convergence remain in existing tax_compliance_test and parity suites"
+    },
+    {
+      "id": "compliance.closed_position_calculates_realized_xirr",
+      "domain": "performance",
+      "obligation": "guardrail",
+      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/tax_compliance_test.rs",
+        "id": "closed_position_calculates_realized_xirr",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/performance.json",
+          "collection": "performance_cases",
+          "id": "closed_position_calculates_realized_xirr"
+        }
+      },
+      "projection": "exact zero active invested/current monetary components and annualized guard branch; realized XIRR solver range 0.19..0.21 remains in existing tax_compliance_test"
+    },
+    {
+      "id": "exhaustive.xirr_degenerate_and_fallback_cases",
+      "domain": "performance",
+      "obligation": "guardrail",
+      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/exhaustive_coverage_test.rs",
+        "id": "xirr_degenerate_and_fallback_cases",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/performance.json",
+          "collection": "performance_cases",
+          "id": "xirr_degenerate_and_fallback_cases"
+        }
+      },
+      "projection": "guard decisions for degenerate flow directions and zero-return exact ratio; solver errors and zero-return tolerance remain in existing exhaustive_coverage_test"
+    },
+    {
+      "id": "defensive.get_metrics_as_of_date_evaluation_for_active_holding",
+      "domain": "performance",
+      "obligation": "guardrail",
+      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/auditor_defensive_test.rs",
+        "id": "get_metrics_as_of_date_evaluation_for_active_holding",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/performance.json",
+          "collection": "performance_cases",
+          "id": "get_metrics_as_of_date_evaluation_for_active_holding"
+        }
+      },
+      "projection": "exact invested/current/total-gain/absolute-return components and annualized guard branch; XIRR/CAGR solver presence remains in existing auditor_defensive_test"
+    },
+    {
+      "id": "defensive.dividend_reinvestment_does_not_count_as_external_cash_outflow",
+      "domain": "performance",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/auditor_defensive_test.rs",
+        "id": "dividend_reinvestment_does_not_count_as_external_cash_outflow",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/performance.json",
+          "collection": "performance_cases",
+          "id": "dividend_reinvestment_does_not_count_as_external_cash_outflow"
+        }
+      },
+      "projection": "exact zero external cash flow classification for dividend reinvestment"
+    },
+    {
+      "id": "defensive.calculate_drag_attribution_with_negative_xirr",
+      "domain": "performance",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/auditor_defensive_test.rs",
+        "id": "calculate_drag_attribution_with_negative_xirr",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/performance.json",
+          "collection": "performance_cases",
+          "id": "calculate_drag_attribution_with_negative_xirr"
+        }
+      },
+      "projection": "exact six-decimal real post-tax return and inflation/tax drag components for negative XIRR"
     }
   ]
 }

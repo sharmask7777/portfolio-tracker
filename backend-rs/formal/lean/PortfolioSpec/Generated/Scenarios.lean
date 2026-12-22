@@ -8,12 +8,14 @@ import PortfolioSpec.Tax.LossSetOff
 import PortfolioSpec.Tax.AdvanceTax
 import PortfolioSpec.Tax.Rules
 import PortfolioSpec.Fifo
+import PortfolioSpec.Performance
 
 namespace PortfolioSpec.Generated.Scenarios
 
 open PortfolioSpec
 open PortfolioSpec.Dates
 open PortfolioSpec.Fifo
+open PortfolioSpec.Performance
 open PortfolioSpec.Tax.Classification
 open PortfolioSpec.Tax.Grandfathering
 open PortfolioSpec.Tax.LossSetOff
@@ -851,5 +853,189 @@ theorem scenario_defensive_reversal_lots_purchase_and_redemption :
         expectedProceeds := 440000
         expectedRealizedGain := 40000
         expectedLatestUnits := 1000000 } = true := by decide
+
+theorem scenario_xirr_xirr_short_duration_under_30_days_falls_back_to_absolute_return :
+    certifyXirrGuardCase
+      { holdingDays := 1
+        totalInvested := 5000000
+        totalRedeemed := 5197131
+        expectedDecision := XirrGuardDecision.absoluteReturn
+        expectedRatioNum := some (197131)
+        expectedRatioDen := some (5000000)
+        expectedMinRate := none
+        expectedMaxRate := none } = true := by decide
+
+theorem scenario_xirr_xirr_clamping_to_max_1000_percent :
+    certifyXirrGuardCase
+      { holdingDays := 40
+        totalInvested := 1000000
+        totalRedeemed := 5000000
+        expectedDecision := XirrGuardDecision.annualized
+        expectedRatioNum := none
+        expectedRatioDen := none
+        expectedMinRate := some { num := -1, den := 1 }
+        expectedMaxRate := some { num := 10, den := 1 } } = true := by decide
+
+theorem scenario_xirr_invesco_arbitrage_scenario_with_proper_as_of_date :
+    certifyPerformanceCase
+      (PerformanceCase.metrics
+        { activeUnits := 14029350
+          purchaseNav := 356378
+          currentNav := 370447
+          firstDate := { year := 2025, month := 12, day := 31 }
+          lastDate := { year := 2026, month := 10, day := 19 }
+          totalInvested := 5000000
+          totalRedeemed := 5197131
+          expectedInvested := 4999752
+          expectedCurrent := 5197131
+          expectedTotalGain := 197379
+          expectedAbsoluteReturnNum := 21931
+          expectedAbsoluteReturnDen := 555528
+          expectedDecision := XirrGuardDecision.annualized
+          expectedHoldingDays := 292
+          taxSlab := none
+          isEquity := false
+          expectedEstimatedTax := none
+          expectedPostTaxValue := none
+          expectedPostTaxReturnNum := none
+          expectedPostTaxReturnDen := none }) = true := by decide
+
+theorem scenario_compliance_performance_metrics_post_tax_parity :
+    certifyPerformanceCase
+      (PerformanceCase.metrics
+        { activeUnits := 100000
+          purchaseNav := 1000000
+          currentNav := 1500000
+          firstDate := { year := 2026, month := 1, day := 1 }
+          lastDate := { year := 2026, month := 5, day := 17 }
+          totalInvested := 100000
+          totalRedeemed := 150000
+          expectedInvested := 100000
+          expectedCurrent := 150000
+          expectedTotalGain := 50000
+          expectedAbsoluteReturnNum := 1
+          expectedAbsoluteReturnDen := 2
+          expectedDecision := XirrGuardDecision.annualized
+          expectedHoldingDays := 136
+          taxSlab := some { num := 3, den := 10 }
+          isEquity := true
+          expectedEstimatedTax := some (10400)
+          expectedPostTaxValue := some (139600)
+          expectedPostTaxReturnNum := some (99)
+          expectedPostTaxReturnDen := some (250) }) = true := by decide
+
+theorem scenario_compliance_closed_position_calculates_realized_xirr :
+    certifyPerformanceCase
+      (PerformanceCase.metrics
+        { activeUnits := 0
+          purchaseNav := 0
+          currentNav := 1200000
+          firstDate := { year := 2023, month := 1, day := 1 }
+          lastDate := { year := 2024, month := 1, day := 1 }
+          totalInvested := 1000000
+          totalRedeemed := 1200000
+          expectedInvested := 0
+          expectedCurrent := 0
+          expectedTotalGain := 0
+          expectedAbsoluteReturnNum := 0
+          expectedAbsoluteReturnDen := 1
+          expectedDecision := XirrGuardDecision.annualized
+          expectedHoldingDays := 365
+          taxSlab := none
+          isEquity := false
+          expectedEstimatedTax := none
+          expectedPostTaxValue := none
+          expectedPostTaxReturnNum := none
+          expectedPostTaxReturnDen := none }) = true := by decide
+
+theorem scenario_exhaustive_xirr_degenerate_and_fallback_cases :
+    certifyXirrGuardCase
+      { holdingDays := 365
+        totalInvested := 150000
+        totalRedeemed := 0
+        expectedDecision := XirrGuardDecision.invalid
+        expectedRatioNum := none
+        expectedRatioDen := none
+        expectedMinRate := none
+        expectedMaxRate := none } &&
+    certifyXirrGuardCase
+      { holdingDays := 365
+        totalInvested := 0
+        totalRedeemed := 150000
+        expectedDecision := XirrGuardDecision.invalid
+        expectedRatioNum := none
+        expectedRatioDen := none
+        expectedMinRate := none
+        expectedMaxRate := none } &&
+    certifyXirrGuardCase
+      { holdingDays := 0
+        totalInvested := 100000
+        totalRedeemed := 0
+        expectedDecision := XirrGuardDecision.invalid
+        expectedRatioNum := none
+        expectedRatioDen := none
+        expectedMinRate := none
+        expectedMaxRate := none } &&
+    certifyXirrGuardCase
+      { holdingDays := 365
+        totalInvested := 100000
+        totalRedeemed := 100000
+        expectedDecision := XirrGuardDecision.annualized
+        expectedRatioNum := some (0)
+        expectedRatioDen := some (1)
+        expectedMinRate := none
+        expectedMaxRate := none } = true := by decide
+
+theorem scenario_defensive_get_metrics_as_of_date_evaluation_for_active_holding :
+    certifyPerformanceCase
+      (PerformanceCase.metrics
+        { activeUnits := 1000000
+          purchaseNav := 1000000
+          currentNav := 1500000
+          firstDate := { year := 2023, month := 1, day := 1 }
+          lastDate := { year := 2024, month := 1, day := 1 }
+          totalInvested := 1000000
+          totalRedeemed := 1500000
+          expectedInvested := 1000000
+          expectedCurrent := 1500000
+          expectedTotalGain := 500000
+          expectedAbsoluteReturnNum := 1
+          expectedAbsoluteReturnDen := 2
+          expectedDecision := XirrGuardDecision.annualized
+          expectedHoldingDays := 365
+          taxSlab := none
+          isEquity := false
+          expectedEstimatedTax := none
+          expectedPostTaxValue := none
+          expectedPostTaxReturnNum := none
+          expectedPostTaxReturnDen := none }) = true := by decide
+
+theorem scenario_defensive_dividend_reinvestment_does_not_count_as_external_cash_outflow :
+    certifyPerformanceCase
+      (PerformanceCase.cashFlow
+        { amount := 250000
+          direction := CashFlowDirection.dividendReinvestment
+          expectedCashFlow := 0 }) = true := by decide
+
+theorem scenario_defensive_calculate_drag_attribution_with_negative_xirr :
+    certifyPerformanceCase
+      (PerformanceCase.drag
+        { input :=
+            { nominalXirr := some { num := -1, den := 20 }
+              postTaxXirr := some { num := -1, den := 20 }
+              debtTax := 0
+              equityTax := 0
+              cessAndOtherTax := 0
+              cpiInflation := { num := 3, den := 50 }
+              taxSlab := { num := 3, den := 10 }
+              riskFreeNominalRate := none }
+          expectedRealPostTaxXirr := some (-103774)
+          expectedDebtDrag := 0
+          expectedEquityDrag := 0
+          expectedCessAndOtherDrag := 0
+          expectedInflationDrag := 53774
+          expectedTotalTaxDrag := 0
+          expectedTotalOverallDrag := 53774
+          expectedBenchmarkSpread := none }) = true := by decide
 
 end PortfolioSpec.Generated.Scenarios

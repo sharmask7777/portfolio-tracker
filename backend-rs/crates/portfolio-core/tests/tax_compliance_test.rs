@@ -13,10 +13,6 @@ use portfolio_core::tax::{
 };
 use portfolio_core::types::{AssetType, Money, Nav, Units};
 
-fn date(year: i32, month: u32, day: u32) -> NaiveDate {
-    NaiveDate::from_ymd_opt(year, month, day).expect("valid test date")
-}
-
 fn dec(s: &str) -> Decimal {
     Decimal::from_str(s).expect("valid decimal")
 }
@@ -48,6 +44,56 @@ fn scenario_vectors() -> &'static serde_json::Value {
     VECTORS.get_or_init(|| {
         serde_json::from_str(SCENARIO_VECTORS_JSON).expect("valid scenario fixture JSON")
     })
+}
+
+const PERFORMANCE_SCENARIO_JSON: &str = include_str!("../../../formal/scenarios/performance.json");
+
+fn performance_scenarios() -> &'static serde_json::Value {
+    use std::sync::OnceLock;
+    static SCENARIOS: OnceLock<serde_json::Value> = OnceLock::new();
+    SCENARIOS.get_or_init(|| {
+        serde_json::from_str(PERFORMANCE_SCENARIO_JSON).expect("valid performance fixture JSON")
+    })
+}
+
+fn performance_fixture_item(id: &str) -> &'static serde_json::Value {
+    performance_scenarios()
+        .get("performance_cases")
+        .and_then(serde_json::Value::as_array)
+        .and_then(|items| {
+            items
+                .iter()
+                .find(|item| item.get("id").and_then(serde_json::Value::as_str) == Some(id))
+        })
+        .unwrap_or_else(|| panic!("missing performance fixture {id}"))
+}
+
+fn performance_transactions(item: &serde_json::Value) -> Vec<Transaction> {
+    item.get("transactions")
+        .and_then(serde_json::Value::as_array)
+        .unwrap_or_else(|| panic!("missing performance transactions array"))
+        .iter()
+        .map(|entry| {
+            let tx_type = fixture_tx_kind(field_str(entry, "tx_type"));
+            tx(
+                field_str(entry, "id"),
+                fixture_date(field_str(entry, "date")),
+                tx_type,
+                units(field_str(entry, "units")),
+                nav(field_str(entry, "nav")),
+            )
+        })
+        .collect()
+}
+
+fn fixture_tx_kind(value: &str) -> TransactionType {
+    match value {
+        "Buy" => TransactionType::Buy,
+        "Sell" => TransactionType::Sell,
+        "Purchase" => TransactionType::Purchase,
+        "Redemption" => TransactionType::Redemption,
+        other => panic!("unsupported performance fixture transaction type {other}"),
+    }
 }
 
 fn fixture_item(collection: &str, id: &str) -> &'static serde_json::Value {
@@ -220,27 +266,37 @@ fn test_performance_metrics_post_tax_parity() {
     // Gain = 500, STCG Tax (20%) = 100
     // Current Value = 1500, Post-Tax Value = 1400
     // Post-Tax Absolute Return = (1400 - 1000) / 1000 = 0.40
-    let txs = vec![tx(
-        "t1",
-        date(2026, 1, 1),
-        TransactionType::Buy,
-        units("10"),
-        nav("100"),
-    )];
+    let item = performance_fixture_item("performance_metrics_post_tax_parity");
+    let txs = performance_transactions(item);
     let options = PerformanceOptions::new()
-        .with_units_override(units("10"))
-        .with_tax_slab(dec("0.30"))
-        .with_asset_type(AssetType::MutualFund)
-        .with_asset_name("Equity Fund")
-        .with_as_of_date(date(2026, 5, 17));
+        .with_units_override(units(field_str(item, "units_override")))
+        .with_tax_slab(dec(field_str(item, "tax_slab")))
+        .with_asset_type(asset_type_from_fixture(field_str(item, "asset_type")))
+        .with_asset_name(field_str(item, "asset_name"))
+        .with_as_of_date(fixture_date(field_str(item, "as_of_date")));
 
-    let metrics = get_metrics(&txs, nav("150"), Some(options));
+    let metrics = get_metrics(&txs, nav(field_str(item, "current_nav")), Some(options));
 
-    assert_eq!(metrics.estimated_tax, Some(money("104")));
-    assert_eq!(metrics.current_value, money("1500"));
-    assert_eq!(metrics.invested_amount, money("1000"));
-    assert_eq!(metrics.absolute_return, dec("0.5"));
-    assert_eq!(metrics.post_tax_absolute_return, Some(dec("0.396")));
+    assert_eq!(
+        metrics.estimated_tax,
+        Some(money(field_str(item, "expected_estimated_tax")))
+    );
+    assert_eq!(
+        metrics.current_value,
+        money(field_str(item, "expected_current_value"))
+    );
+    assert_eq!(
+        metrics.invested_amount,
+        money(field_str(item, "expected_invested_amount"))
+    );
+    assert_eq!(
+        metrics.absolute_return,
+        dec(field_str(item, "expected_absolute_return"))
+    );
+    assert_eq!(
+        metrics.post_tax_absolute_return,
+        Some(dec(field_str(item, "expected_post_tax_absolute_return")))
+    );
 
     // Post-tax XIRR must be strictly less than pre-tax XIRR, but positive
     assert!(metrics.xirr.is_some());
@@ -254,34 +310,29 @@ fn test_performance_metrics_post_tax_parity() {
 #[test]
 fn test_closed_position_calculates_realized_xirr() {
     // Buy on 2023-01-01 at 100, sell on 2024-01-01 at 120 (gain of 20%)
-    let txs = vec![
-        tx(
-            "t1",
-            date(2023, 1, 1),
-            TransactionType::Buy,
-            units("100"),
-            nav("100"),
-        ),
-        tx(
-            "t2",
-            date(2024, 1, 1),
-            TransactionType::Sell,
-            units("100"),
-            nav("120"),
-        ),
-    ];
+    let item = performance_fixture_item("closed_position_calculates_realized_xirr");
+    let txs = performance_transactions(item);
 
-    let options = PerformanceOptions::new().with_as_of_date(date(2024, 1, 1));
-    let metrics = get_metrics(&txs, nav("120"), Some(options));
+    let options =
+        PerformanceOptions::new().with_as_of_date(fixture_date(field_str(item, "as_of_date")));
+    let metrics = get_metrics(&txs, nav(field_str(item, "current_nav")), Some(options));
 
     // Units are 0, so invested and current value are 0
-    assert_eq!(metrics.current_value, money("0"));
-    assert_eq!(metrics.invested_amount, money("0"));
+    assert_eq!(
+        metrics.current_value,
+        money(field_str(item, "expected_current_value"))
+    );
+    assert_eq!(
+        metrics.invested_amount,
+        money(field_str(item, "expected_invested_amount"))
+    );
     // BUT historical realized XIRR must be calculated, not None!
     assert!(metrics.xirr.is_some());
     let xirr = metrics.xirr.unwrap();
     // Annualized return for ~1 year from 10,000 to 12,000 should be ~20% (0.20)
-    assert!(xirr > dec("0.19") && xirr < dec("0.21"));
+    let min = dec(field_str(item, "expected_xirr_min"));
+    let max = dec(field_str(item, "expected_xirr_max"));
+    assert!(xirr > min && xirr < max);
 }
 
 #[test]
