@@ -8,7 +8,7 @@
 use portfolio_exact::arithmetic::{Nav4, Paise, Rate, Units4, apply_rate, nav_times_units};
 use portfolio_exact::date::{
     AdvanceTaxQuarter, CivilDate, advance_tax_quarter, cost_inflation_index, days_between,
-    elss_lock_in_expiry,
+    days_in_month, elss_lock_in_expiry,
 };
 use portfolio_exact::tax::advance::{
     GainPoint, QUARTER_COUNT, SectionPoint, aggregate_section_totals, annual_aggregate,
@@ -20,7 +20,7 @@ use portfolio_exact::tax::rules::{
     ExitLoadCategory, SellSimulationInput, exit_load_amount, exit_load_rate, harvest_cap,
     harvestable_gain, is_lot_locked, simulate_sell_numeric,
 };
-use portfolio_exact::tax::{TaxKind, TaxSectionKind, calculate_gain_with_expenses};
+use portfolio_exact::tax::{HoldingKind, TaxClass, TaxKind, TaxSectionKind, calculate_gain_with_expenses, classify};
 
 /// Checks one Section 70 loss set-off scenario against the exact kernel.
 pub fn check_loss_set_off_case(
@@ -550,4 +550,85 @@ fn property_exit_load_nonnegative() {
     assert_exit_load_nonnegative(value, days, ExitLoadCategory::ParagParikhFlexi);
     assert_exit_load_nonnegative(value, days, ExitLoadCategory::Equity);
     assert_exit_load_nonnegative(value, days, ExitLoadCategory::Debt);
+}
+
+fn classify_checked(is_equity: bool, buy: CivilDate, sell: CivilDate) -> Option<TaxClass> {
+    classify(is_equity, buy, sell, Rate {
+        numerator: 3,
+        denominator: 10,
+    })
+    .ok()
+}
+
+/// Bounded property mirroring the Lean classification cutoffs: valid calendar
+/// dates are never rejected, same-day sales are short-term, and the Budget
+/// 2024, Section 50AA and 12-month anniversary boundaries flip as statute says.
+#[kani::proof]
+fn property_classification_cutoffs() {
+    let year: i16 = kani::any();
+    let month: u8 = kani::any();
+    let day: u8 = kani::any();
+    kani::assume(year >= 2015 && year <= 2030);
+    kani::assume(month >= 1 && month <= 12);
+    let dim = match days_in_month(i32::from(year), month) {
+        Some(value) => value,
+        None => {
+            assert!(false);
+            return;
+        }
+    };
+    kani::assume(day >= 1 && day <= dim);
+    let is_equity: bool = kani::any();
+    let date = CivilDate::new(i32::from(year), month, day);
+    let Some(same_day) = classify_checked(is_equity, date, date) else {
+        assert!(false);
+        return;
+    };
+    assert!(same_day.holding_days == 0);
+    assert!(same_day.holding_kind == HoldingKind::ShortTerm);
+
+    let Some(pre_budget) =
+        classify_checked(true, CivilDate::new(2022, 7, 23), CivilDate::new(2024, 7, 22))
+    else {
+        assert!(false);
+        return;
+    };
+    let Some(post_budget) =
+        classify_checked(true, CivilDate::new(2022, 7, 23), CivilDate::new(2024, 7, 23))
+    else {
+        assert!(false);
+        return;
+    };
+    assert!(pre_budget.section_kind == TaxSectionKind::Sec112A10);
+    assert!(post_budget.section_kind == TaxSectionKind::Sec112A12_5);
+
+    let Some(pre_50aa) =
+        classify_checked(false, CivilDate::new(2020, 1, 1), CivilDate::new(2024, 6, 1))
+    else {
+        assert!(false);
+        return;
+    };
+    let Some(post_50aa) =
+        classify_checked(false, CivilDate::new(2023, 4, 1), CivilDate::new(2024, 6, 1))
+    else {
+        assert!(false);
+        return;
+    };
+    assert!(pre_50aa.section_kind == TaxSectionKind::Sec112Debt20);
+    assert!(post_50aa.section_kind == TaxSectionKind::Sec50AA);
+
+    let Some(day_before) =
+        classify_checked(true, CivilDate::new(2023, 3, 1), CivilDate::new(2024, 2, 29))
+    else {
+        assert!(false);
+        return;
+    };
+    let Some(anniversary) =
+        classify_checked(true, CivilDate::new(2023, 3, 1), CivilDate::new(2024, 3, 1))
+    else {
+        assert!(false);
+        return;
+    };
+    assert!(day_before.holding_kind == HoldingKind::ShortTerm);
+    assert!(anniversary.holding_kind == HoldingKind::LongTerm);
 }
