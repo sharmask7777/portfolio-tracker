@@ -83,10 +83,14 @@ def addGainPoint (totals : QuarterTotals) (point : GainPoint) : QuarterTotals :=
     cess := totals.cess + point.cess
     estimatedTax := totals.estimatedTax + point.estimatedTax }
 
+/-- Adds a gain point to an accumulator only when it belongs to `quarter`. -/
+def quarterStep (quarter : AdvanceTaxQuarter)
+    (acc : QuarterTotals) (point : GainPoint) : QuarterTotals :=
+  if point.quarter == quarter then addGainPoint acc point else acc
+
 def quarterTotalsFor (quarter : AdvanceTaxQuarter)
     (points : List GainPoint) : QuarterTotals :=
-  points.foldl (fun acc point =>
-    if point.quarter == quarter then addGainPoint acc point else acc) emptyQuarterTotals
+  points.foldl (quarterStep quarter) emptyQuarterTotals
 
 /-- Aggregate points into the six statutory Table F quarter totals. -/
 def tableFQuarterTotals (points : List GainPoint) : List QuarterTotals :=
@@ -97,28 +101,234 @@ structure AnnualTotals where
   totalGain : Int
   estimatedTax : Int
 
+/-- Folds a selected gain/tax field over points independently of Table F
+bucket assignment. -/
+def sumPointsFrom (select : GainPoint → Int) (init : Int)
+    (points : List GainPoint) : Int :=
+  points.foldl (fun acc point => acc + select point) init
+
+/-- Step function for a selected field restricted to one statutory quarter. -/
+def selectedStep (select : GainPoint → Int) (quarter : AdvanceTaxQuarter)
+    (acc : Int) (point : GainPoint) : Int :=
+  if point.quarter == quarter then acc + select point else acc
+
+/-- Folds a selected field restricted to one statutory quarter. -/
+def selectedSumFrom (select : GainPoint → Int) (quarter : AdvanceTaxQuarter)
+    (init : Int) (points : List GainPoint) : Int :=
+  points.foldl (selectedStep select quarter) init
+
+/-- Sum of any field across a list of quarter totals. -/
+def sumQuarterValues (get : QuarterTotals → Int)
+    (quarters : List QuarterTotals) : Int :=
+  quarters.foldl (fun acc quarter => acc + get quarter) 0
+
+/-- Sum of quarter gain totals. -/
 def sumQuarterGains (quarters : List QuarterTotals) : Int :=
-  quarters.foldl (fun acc quarter => acc + quarter.totalGain) 0
+  sumQuarterValues (fun quarter => quarter.totalGain) quarters
 
+/-- Sum of quarter estimated-tax totals. -/
 def sumQuarterEstimatedTax (quarters : List QuarterTotals) : Int :=
-  quarters.foldl (fun acc quarter => acc + quarter.estimatedTax) 0
+  sumQuarterValues (fun quarter => quarter.estimatedTax) quarters
 
-/-- Annual aggregate derived from the six Table F quarter totals. -/
+/-- Annual aggregate folded directly over gain points, independently of the
+six Table F quarter buckets. -/
 def annualAggregate (points : List GainPoint) : AnnualTotals :=
-  let quarters := tableFQuarterTotals points
-  { totalGain := sumQuarterGains quarters
-    estimatedTax := sumQuarterEstimatedTax quarters }
+  { totalGain := sumPointsFrom (fun point => point.gain) 0 points
+    estimatedTax := sumPointsFrom (fun point => point.estimatedTax) 0 points }
 
-/-- Table F quarterly sum equals the annual gain total by construction of the
-shared aggregation model. -/
+theorem foldl_selected_shift (select : GainPoint → Int)
+    (quarter : AdvanceTaxQuarter) (init : Int) (points : List GainPoint) :
+    points.foldl (selectedStep select quarter) init =
+      init + points.foldl (selectedStep select quarter) 0 := by
+  induction points generalizing init with
+  | nil => simp
+  | cons point rest ih =>
+    simp only [List.foldl_cons]
+    cases hb : (point.quarter == quarter) with
+    | false =>
+      have hinit : selectedStep select quarter init point = init := by
+        simp [selectedStep, hb]
+      have hzero : selectedStep select quarter 0 point = 0 := by
+        simp [selectedStep, hb]
+      rw [hinit, hzero, ih init]
+    | true =>
+      have hinit : selectedStep select quarter init point = init + select point := by
+        simp [selectedStep, hb]
+      have hzero : selectedStep select quarter 0 point = select point := by
+        simp [selectedStep, hb]
+      rw [hinit, hzero, ih (init + select point), ih (select point)]
+      omega
+
+theorem selectedSumFrom_cons (select : GainPoint → Int)
+    (quarter : AdvanceTaxQuarter) (point : GainPoint) (rest : List GainPoint) :
+    selectedSumFrom select quarter 0 (point :: rest) =
+      (if point.quarter == quarter then select point else 0) +
+        selectedSumFrom select quarter 0 rest := by
+  unfold selectedSumFrom
+  simp only [List.foldl_cons]
+  have hstep : selectedStep select quarter 0 point =
+      (if point.quarter == quarter then select point else 0) := by
+    unfold selectedStep
+    split <;> omega
+  rw [hstep]
+  have hshift := foldl_selected_shift select quarter
+    (if point.quarter == quarter then select point else 0) rest
+  rw [hshift]
+
+theorem foldl_sumPoints_shift (select : GainPoint → Int) (init : Int)
+    (points : List GainPoint) :
+    points.foldl (fun acc point => acc + select point) init =
+      init + points.foldl (fun acc point => acc + select point) 0 := by
+  induction points generalizing init with
+  | nil => simp
+  | cons point rest ih =>
+    simp only [List.foldl_cons]
+    rw [ih (init + select point), ih (0 + select point)]
+    omega
+
+theorem sumPointsFrom_cons (select : GainPoint → Int) (point : GainPoint)
+    (rest : List GainPoint) :
+    sumPointsFrom select 0 (point :: rest) =
+      select point + sumPointsFrom select 0 rest := by
+  unfold sumPointsFrom
+  simp only [List.foldl_cons]
+  have hshift := foldl_sumPoints_shift select (0 + select point) rest
+  rw [hshift]
+  omega
+
+theorem foldl_quarter_field (get : QuarterTotals → Int)
+    (select : GainPoint → Int) (quarter : AdvanceTaxQuarter)
+    (points : List GainPoint) (init : QuarterTotals)
+    (hadd : ∀ acc point, get (addGainPoint acc point) = get acc + select point) :
+    get (points.foldl (quarterStep quarter) init) =
+      get init + selectedSumFrom select quarter 0 points := by
+  induction points generalizing init with
+  | nil => simp [selectedSumFrom]
+  | cons point rest ih =>
+    simp only [List.foldl_cons]
+    cases hb : (point.quarter == quarter) with
+    | false =>
+      have hstep : quarterStep quarter init point = init := by
+        simp [quarterStep, hb]
+      rw [hstep, ih init, selectedSumFrom_cons select quarter point rest]
+      simp [hb]
+    | true =>
+      have hstep : quarterStep quarter init point = addGainPoint init point := by
+        simp [quarterStep, hb]
+      rw [hstep, ih (addGainPoint init point), hadd init point,
+        selectedSumFrom_cons select quarter point rest]
+      simp [hb]
+      omega
+
+theorem quarterTotalsFor_field (get : QuarterTotals → Int)
+    (select : GainPoint → Int) (quarter : AdvanceTaxQuarter)
+    (points : List GainPoint)
+    (hadd : ∀ acc point, get (addGainPoint acc point) = get acc + select point)
+    (hzero : get emptyQuarterTotals = 0) :
+    get (quarterTotalsFor quarter points) =
+      selectedSumFrom select quarter 0 points := by
+  unfold quarterTotalsFor
+  have hfold := foldl_quarter_field get select quarter points emptyQuarterTotals hadd
+  simpa [hzero] using hfold
+
+def selectedSix (select : GainPoint → Int) (point : GainPoint) : Int :=
+  ((if point.quarter == AdvanceTaxQuarter.Q1 then select point else 0) +
+    (if point.quarter == AdvanceTaxQuarter.Q2A then select point else 0) +
+    (if point.quarter == AdvanceTaxQuarter.Q2B then select point else 0) +
+    (if point.quarter == AdvanceTaxQuarter.Q3 then select point else 0) +
+    (if point.quarter == AdvanceTaxQuarter.Q4 then select point else 0) +
+    (if point.quarter == AdvanceTaxQuarter.Q5 then select point else 0))
+
+theorem selectedSix_covers (select : GainPoint → Int) (point : GainPoint) :
+    selectedSix select point = select point := by
+  cases hq : point.quarter <;> simp [selectedSix, hq]
+
+theorem selected_six_sum (select : GainPoint → Int) (points : List GainPoint) :
+    selectedSumFrom select AdvanceTaxQuarter.Q1 0 points +
+      selectedSumFrom select AdvanceTaxQuarter.Q2A 0 points +
+      selectedSumFrom select AdvanceTaxQuarter.Q2B 0 points +
+      selectedSumFrom select AdvanceTaxQuarter.Q3 0 points +
+      selectedSumFrom select AdvanceTaxQuarter.Q4 0 points +
+      selectedSumFrom select AdvanceTaxQuarter.Q5 0 points =
+    sumPointsFrom select 0 points := by
+  induction points with
+  | nil => simp [selectedSumFrom, sumPointsFrom]
+  | cons point rest ih =>
+    rw [selectedSumFrom_cons select AdvanceTaxQuarter.Q1 point rest,
+      selectedSumFrom_cons select AdvanceTaxQuarter.Q2A point rest,
+      selectedSumFrom_cons select AdvanceTaxQuarter.Q2B point rest,
+      selectedSumFrom_cons select AdvanceTaxQuarter.Q3 point rest,
+      selectedSumFrom_cons select AdvanceTaxQuarter.Q4 point rest,
+      selectedSumFrom_cons select AdvanceTaxQuarter.Q5 point rest,
+      sumPointsFrom_cons select point rest]
+    have hcover := selectedSix_covers select point
+    unfold selectedSix at hcover
+    omega
+
+theorem sumQuarterValues_tableF (get : QuarterTotals → Int)
+    (select : GainPoint → Int) (points : List GainPoint)
+    (hadd : ∀ acc point, get (addGainPoint acc point) = get acc + select point)
+    (hzero : get emptyQuarterTotals = 0) :
+    sumQuarterValues get (tableFQuarterTotals points) =
+      sumPointsFrom select 0 points := by
+  unfold sumQuarterValues tableFQuarterTotals allQuarters
+  simp only [List.map_cons, List.map_nil, List.foldl_cons, List.foldl_nil]
+  rw [quarterTotalsFor_field get select AdvanceTaxQuarter.Q1 points hadd hzero,
+    quarterTotalsFor_field get select AdvanceTaxQuarter.Q2A points hadd hzero,
+    quarterTotalsFor_field get select AdvanceTaxQuarter.Q2B points hadd hzero,
+    quarterTotalsFor_field get select AdvanceTaxQuarter.Q3 points hadd hzero,
+    quarterTotalsFor_field get select AdvanceTaxQuarter.Q4 points hadd hzero,
+    quarterTotalsFor_field get select AdvanceTaxQuarter.Q5 points hadd hzero]
+  simpa using selected_six_sum select points
+
 theorem tableF_sum_equals_annual_gain (points : List GainPoint) :
     sumQuarterGains (tableFQuarterTotals points) =
-      (annualAggregate points).totalGain := rfl
+      (annualAggregate points).totalGain := by
+  unfold sumQuarterGains annualAggregate
+  exact sumQuarterValues_tableF (fun quarter => quarter.totalGain)
+    (fun point => point.gain) points (by intro acc point; rfl) rfl
 
-/-- Table F quarterly estimated-tax sum equals the annual tax total. -/
 theorem tableF_sum_equals_annual_tax (points : List GainPoint) :
     sumQuarterEstimatedTax (tableFQuarterTotals points) =
-      (annualAggregate points).estimatedTax := rfl
+      (annualAggregate points).estimatedTax := by
+  unfold sumQuarterEstimatedTax annualAggregate
+  exact sumQuarterValues_tableF (fun quarter => quarter.estimatedTax)
+    (fun point => point.estimatedTax) points (by intro acc point; rfl) rfl
+
+/-- Multi-point certificate across quarters and negative gains, comparing the
+quarter-sum against the independent point fold. -/
+theorem tableF_multi_point_aggregation_guard :
+    sumQuarterGains (tableFQuarterTotals [
+        { quarter := AdvanceTaxQuarter.Q2B, sectionKind := TaxSectionKind.Sec112A12_5,
+          gain := 1_000_000, taxBeforeCess := 125_000, cess := 5_000, estimatedTax := 130_000 },
+        { quarter := AdvanceTaxQuarter.Q2B, sectionKind := TaxSectionKind.Sec111A20,
+          gain := 200_000, taxBeforeCess := 40_000, cess := 1_600, estimatedTax := 41_600 },
+        { quarter := AdvanceTaxQuarter.Q4, sectionKind := TaxSectionKind.Sec50AA,
+          gain := -50_000, taxBeforeCess := 0, cess := 0, estimatedTax := 0 }
+      ]) = (annualAggregate [
+        { quarter := AdvanceTaxQuarter.Q2B, sectionKind := TaxSectionKind.Sec112A12_5,
+          gain := 1_000_000, taxBeforeCess := 125_000, cess := 5_000, estimatedTax := 130_000 },
+        { quarter := AdvanceTaxQuarter.Q2B, sectionKind := TaxSectionKind.Sec111A20,
+          gain := 200_000, taxBeforeCess := 40_000, cess := 1_600, estimatedTax := 41_600 },
+        { quarter := AdvanceTaxQuarter.Q4, sectionKind := TaxSectionKind.Sec50AA,
+          gain := -50_000, taxBeforeCess := 0, cess := 0, estimatedTax := 0 }
+      ]).totalGain ∧
+    sumQuarterEstimatedTax (tableFQuarterTotals [
+        { quarter := AdvanceTaxQuarter.Q2B, sectionKind := TaxSectionKind.Sec112A12_5,
+          gain := 1_000_000, taxBeforeCess := 125_000, cess := 5_000, estimatedTax := 130_000 },
+        { quarter := AdvanceTaxQuarter.Q2B, sectionKind := TaxSectionKind.Sec111A20,
+          gain := 200_000, taxBeforeCess := 40_000, cess := 1_600, estimatedTax := 41_600 },
+        { quarter := AdvanceTaxQuarter.Q4, sectionKind := TaxSectionKind.Sec50AA,
+          gain := -50_000, taxBeforeCess := 0, cess := 0, estimatedTax := 0 }
+      ]) = (annualAggregate [
+        { quarter := AdvanceTaxQuarter.Q2B, sectionKind := TaxSectionKind.Sec112A12_5,
+          gain := 1_000_000, taxBeforeCess := 125_000, cess := 5_000, estimatedTax := 130_000 },
+        { quarter := AdvanceTaxQuarter.Q2B, sectionKind := TaxSectionKind.Sec111A20,
+          gain := 200_000, taxBeforeCess := 40_000, cess := 1_600, estimatedTax := 41_600 },
+        { quarter := AdvanceTaxQuarter.Q4, sectionKind := TaxSectionKind.Sec50AA,
+          gain := -50_000, taxBeforeCess := 0, cess := 0, estimatedTax := 0 }
+      ]).estimatedTax := by
+  decide
 
 /-- Statutory quarter partition: every civil date resolves to one of the six
 quarters. -/

@@ -824,7 +824,8 @@ pub fn verify_itr_invariants(report: &TaxReport) -> Result<(), TaxInvariantError
 }
 
 /// Validates ITR invariants using exact kernels when all report values fit the
-/// kernel domain. Returns `None` to signal fallback to the legacy path.
+/// kernel domain. Returns `None` to signal fallback to the legacy path,
+/// `Some(Ok(()))` when every quarter passes, and `Some(Err(_))` on a violation.
 fn check_table_f_quarters_numeric(
     table_f: &AdvanceTaxAccrualMatrix,
 ) -> Option<Result<(), TaxInvariantError>> {
@@ -879,7 +880,7 @@ fn check_table_f_quarters_numeric(
             }));
         }
     }
-    None
+    Some(Ok(()))
 }
 
 fn build_itr_exact_input(
@@ -1047,8 +1048,10 @@ fn verify_itr_invariants_exact(report: &TaxReport) -> Option<Result<(), TaxInvar
             net_realized: paise_to_money(violation.related)?,
         }));
     }
-    if let Some(result) = check_table_f_quarters_numeric(table_f) {
-        return Some(result);
+    match check_table_f_quarters_numeric(table_f) {
+        Some(Ok(())) => {}
+        Some(Err(error)) => return Some(Err(error)),
+        None => return None,
     }
     let input = build_itr_exact_input(report, start_year)?;
     if let Err(violation) = portfolio_exact::tax::check_itr_invariants(&input) {
@@ -2333,6 +2336,39 @@ mod tests {
         assert!(matches!(
             verify_itr_invariants(&report),
             Err(TaxInvariantError::MissingTableF)
+        ));
+    }
+    #[test]
+    fn test_itr_invariant_table_f_conversion_failure_falls_back_to_legacy() {
+        let summary = calculate_portfolio_tax(
+            "Test Fund",
+            AssetType::MutualFund,
+            &[],
+            nav("100"),
+            dec("0.30"),
+            None,
+        );
+        let mut report = TaxReport {
+            financial_year: "2024-25".to_string(),
+            assessment_year: None,
+            assessee_name: None,
+            pan: None,
+            summary,
+            exempt_ltcg_112a: Money::ZERO,
+        };
+        let table_f = report.summary.table_f.as_mut().expect("table F present");
+        let quarter = table_f
+            .quarters
+            .values_mut()
+            .next()
+            .expect("quarter present");
+        // Bucket sum = Decimal::MAX; converting that paise sum back to Money
+        // overflows Decimal range while formatting the bucket-mismatch error.
+        // The exact path must signal fallback so the legacy gate still rejects.
+        quarter.stcg15 = Money::new(Decimal::MAX);
+        assert!(matches!(
+            verify_itr_invariants(&report),
+            Err(TaxInvariantError::TableFInternalMismatch { .. })
         ));
     }
 }
