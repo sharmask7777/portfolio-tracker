@@ -188,7 +188,17 @@ if [ "${MODE}" = "all" ] || [ "${MODE}" = "kani" ]; then
 
   echo ""
   echo "▶ Kani Bounded Verification (portfolio-formal)"
+  SECONDS=0
   (cd backend-rs && cargo kani --package portfolio-formal --output-format terse --jobs 2)
+  KANI_ELAPSED="${SECONDS}"
+  KANI_MAX_SECONDS="${KANI_MAX_SECONDS:-900}"
+  echo "  Kani wall time: ${KANI_ELAPSED}s (budget ~360s, hard ceiling ${KANI_MAX_SECONDS}s)"
+  if [ "${KANI_ELAPSED}" -gt "${KANI_MAX_SECONDS}" ]; then
+    echo "❌ ERROR: Kani exceeded KANI_MAX_SECONDS (${KANI_ELAPSED}s > ${KANI_MAX_SECONDS}s)" >&2
+    exit 1
+  elif [ "${KANI_ELAPSED}" -gt 360 ]; then
+    echo "⚠️  WARNING: Kani took longer than the 6-minute budget" >&2
+  fi
 fi
 
 echo ""
