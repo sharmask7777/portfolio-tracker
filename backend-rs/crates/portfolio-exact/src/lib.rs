@@ -14,5 +14,7 @@
 pub mod arithmetic;
 /// Civil-date arithmetic and statutory date tables.
 pub mod date;
+/// Fixed-buffer FIFO lot replay and holdings balance kernels.
+pub mod fifo;
 /// Statutory tax classification and grandfathering kernels.
 pub mod tax;

@@ -41,6 +41,17 @@
       "include": [
         "test_tax_setoff_and_fy_helpers"
       ]
+    },
+    {
+      "kind": "rust_tests",
+      "path": "backend-rs/crates/portfolio-core/tests/auditor_defensive_test.rs",
+      "prefix": "defensive",
+      "include": [
+        "test_get_latest_units_fractional_dust_does_not_resurrect_earlier_balance",
+        "test_get_latest_units_falls_back_to_fifo_when_balances_are_zero",
+        "test_get_latest_units_with_zeroed_intermediate_balances",
+        "test_reversal_lots_purchase_and_redemption"
+      ]
     }
   ],
   "scenarios": [
@@ -708,6 +719,66 @@
           "path": "backend-rs/formal/scenarios/tax_compliance/vectors.json",
           "collection": "loss_set_off_cases",
           "id": "tax_setoff_and_fy_helpers"
+        }
+      }
+    },
+    {
+      "id": "defensive.get_latest_units_fractional_dust_does_not_resurrect_earlier_balance",
+      "domain": "holdings.fifo",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/auditor_defensive_test.rs",
+        "id": "get_latest_units_fractional_dust_does_not_resurrect_earlier_balance",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/holdings.json",
+          "collection": "holdings_cases",
+          "id": "get_latest_units_fractional_dust_does_not_resurrect_earlier_balance"
+        }
+      }
+    },
+    {
+      "id": "defensive.get_latest_units_falls_back_to_fifo_when_balances_are_zero",
+      "domain": "holdings.fifo",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/auditor_defensive_test.rs",
+        "id": "get_latest_units_falls_back_to_fifo_when_balances_are_zero",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/holdings.json",
+          "collection": "holdings_cases",
+          "id": "get_latest_units_falls_back_to_fifo_when_balances_are_zero"
+        }
+      }
+    },
+    {
+      "id": "defensive.get_latest_units_with_zeroed_intermediate_balances",
+      "domain": "holdings.fifo",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/auditor_defensive_test.rs",
+        "id": "get_latest_units_with_zeroed_intermediate_balances",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/holdings.json",
+          "collection": "holdings_cases",
+          "id": "get_latest_units_with_zeroed_intermediate_balances"
+        }
+      }
+    },
+    {
+      "id": "defensive.reversal_lots_purchase_and_redemption",
+      "domain": "holdings.fifo",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/auditor_defensive_test.rs",
+        "id": "reversal_lots_purchase_and_redemption",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/holdings.json",
+          "collection": "holdings_cases",
+          "id": "reversal_lots_purchase_and_redemption"
         }
       }
     }

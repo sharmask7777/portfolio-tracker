@@ -1,0 +1,190 @@
+{
+  "version": "1",
+  "description": "Extracted synthetic holdings/FIFO scenarios for defensive tests, Lean certificates, and Kani harnesses (Task 4).",
+  "holdings_cases": [
+    {
+      "id": "get_latest_units_fractional_dust_does_not_resurrect_earlier_balance",
+      "description": "Fractional dust below the 0.001 unit threshold returns zero instead of reviving an earlier balance.",
+      "transactions": [
+        {
+          "id": "tx-1",
+          "date": "2023-01-01",
+          "tx_type": "Purchase",
+          "amount": "50000.00",
+          "units": "500.0000",
+          "nav": "100.0000",
+          "balance": "500.0000"
+        },
+        {
+          "id": "tx-2",
+          "date": "2023-06-01",
+          "tx_type": "Redemption",
+          "amount": "60000.00",
+          "units": "-499.9996",
+          "nav": "120.0000",
+          "balance": "0.0004"
+        }
+      ],
+      "expected_remaining_units": "0.0004",
+      "expected_depleted_units": "499.9996",
+      "expected_cost_basis": "49999.96",
+      "expected_proceeds": "59999.95",
+      "expected_realized_gain": "9999.99",
+      "expected_latest_units": "0.0000",
+      "expected_lot_count": 1,
+      "expected_depletion_count": 1,
+      "expected_has_synthetic_anchors": false
+    },
+    {
+      "id": "get_latest_units_falls_back_to_fifo_when_balances_are_zero",
+      "description": "Transactions with no explicit running balances derive active units from FIFO lots.",
+      "transactions": [
+        {
+          "id": "tx-1",
+          "date": "2023-01-01",
+          "tx_type": "Purchase",
+          "amount": "10000.00",
+          "units": "100.0000",
+          "nav": "100.0000",
+          "balance": "0.0000"
+        },
+        {
+          "id": "tx-2",
+          "date": "2023-02-01",
+          "tx_type": "Purchase",
+          "amount": "5000.00",
+          "units": "50.0000",
+          "nav": "100.0000",
+          "balance": "0.0000"
+        }
+      ],
+      "expected_remaining_units": "150.0000",
+      "expected_depleted_units": "0.0000",
+      "expected_cost_basis": "0.00",
+      "expected_proceeds": "0.00",
+      "expected_realized_gain": "0.00",
+      "expected_latest_units": "150.0000",
+      "expected_lot_count": 2,
+      "expected_depletion_count": 0,
+      "expected_has_synthetic_anchors": false
+    },
+    {
+      "id": "get_latest_units_with_zeroed_intermediate_balances",
+      "description": "Zeroed intermediate addition balances replay forward from the last explicit balance anchor.",
+      "transactions": [
+        {
+          "id": "t1",
+          "date": "2025-01-01",
+          "tx_type": "Purchase",
+          "amount": "10000.00",
+          "units": "100.0000",
+          "nav": "100.0000",
+          "balance": "100.0000"
+        },
+        {
+          "id": "t2",
+          "date": "2025-02-01",
+          "tx_type": "Purchase",
+          "amount": "5000.00",
+          "units": "50.0000",
+          "nav": "100.0000",
+          "balance": "0.0000"
+        },
+        {
+          "id": "t3",
+          "date": "2025-03-01",
+          "tx_type": "Purchase",
+          "amount": "2500.00",
+          "units": "25.0000",
+          "nav": "100.0000",
+          "balance": "0.0000"
+        }
+      ],
+      "expected_remaining_units": "175.0000",
+      "expected_depleted_units": "0.0000",
+      "expected_cost_basis": "0.00",
+      "expected_proceeds": "0.00",
+      "expected_realized_gain": "0.00",
+      "expected_latest_units": "175.0000",
+      "expected_lot_count": 3,
+      "expected_depletion_count": 0,
+      "expected_has_synthetic_anchors": false
+    },
+    {
+      "id": "reversal_lots_purchase_and_redemption",
+      "description": "Purchase reversals remove units without taxable depletions; redemption reversals credit units back as a new lot.",
+      "transactions": [
+        {
+          "id": "p1",
+          "date": "2025-01-01",
+          "tx_type": "Purchase",
+          "amount": "10000.00",
+          "units": "100.0000",
+          "nav": "100.0000",
+          "balance": "100.0000"
+        },
+        {
+          "id": "rev1",
+          "date": "2025-01-05",
+          "tx_type": "Reversal",
+          "amount": "-4000.00",
+          "units": "-40.0000",
+          "nav": "100.0000",
+          "balance": "60.0000"
+        }
+      ],
+      "expected_remaining_units": "60.0000",
+      "expected_depleted_units": "0.0000",
+      "expected_cost_basis": "0.00",
+      "expected_proceeds": "0.00",
+      "expected_realized_gain": "0.00",
+      "expected_latest_units": "60.0000",
+      "expected_lot_count": 1,
+      "expected_depletion_count": 0,
+      "expected_has_synthetic_anchors": true,
+      "additional_cases": [
+        {
+          "description": "Redemption reversal credits units back as a fresh lot instead of double-redeeming.",
+          "transactions": [
+            {
+              "id": "p1",
+              "date": "2025-01-01",
+              "tx_type": "Purchase",
+              "amount": "10000.00",
+              "units": "100.0000",
+              "nav": "100.0000",
+              "balance": "100.0000"
+            },
+            {
+              "id": "r1",
+              "date": "2025-01-02",
+              "tx_type": "Redemption",
+              "amount": "4400.00",
+              "units": "-40.0000",
+              "nav": "110.0000",
+              "balance": "60.0000"
+            },
+            {
+              "id": "rev-credit",
+              "date": "2025-01-03",
+              "tx_type": "Reversal",
+              "amount": "4400.00",
+              "units": "40.0000",
+              "nav": "110.0000",
+              "balance": "100.0000"
+            }
+          ],
+          "expected_remaining_units": "100.0000",
+          "expected_depleted_units": "40.0000",
+          "expected_cost_basis": "4000.00",
+          "expected_proceeds": "4400.00",
+          "expected_realized_gain": "400.00",
+          "expected_latest_units": "100.0000",
+          "expected_lot_count": 2,
+          "expected_depletion_count": 1,
+          "expected_has_synthetic_anchors": true
+        }
+      ]
+    }
+  ]
+}

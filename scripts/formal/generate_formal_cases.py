@@ -999,6 +999,159 @@ fn scenario_{case['symbol']}() {{
 
 
 
+HOLDINGS_ADDITION_TYPES = {
+    "Purchase",
+    "PurchaseSip",
+    "Buy",
+    "SwitchIn",
+    "DividendReinvestment",
+}
+HOLDINGS_REDEMPTION_TYPES = {"Redemption", "Sell", "SwitchOut"}
+
+
+def holdings_tx_kind(tx: dict) -> str:
+    tx_type = tx["tx_type"]
+    units = Fraction(str(tx["units"]))
+    amount = Fraction(str(tx["amount"]))
+    if tx_type == "Reversal":
+        if units < 0 or amount < 0:
+            return "PurchaseReversal"
+        return "RedemptionReversal"
+    if tx_type in HOLDINGS_ADDITION_TYPES:
+        return "NegativeAddition" if units < 0 else "Addition"
+    if tx_type in HOLDINGS_REDEMPTION_TYPES:
+        return "Redemption"
+    if tx_type in {"Other", "StampDuty"}:
+        return "Auxiliary"
+    if tx_type == "DividendPayout":
+        return "DividendPayout"
+    raise ValueError(f"Unsupported holdings transaction type: {tx_type!r}")
+
+
+def holdings_transaction(tx: dict) -> dict:
+    return {
+        "date": parse_date(tx["date"]),
+        "kind": holdings_tx_kind(tx),
+        "units": scaled_int(tx["units"], 4),
+        "amount": scaled_int(tx["amount"], 2),
+        "nav": scaled_int(tx["nav"], 4),
+        "balance": scaled_int(tx["balance"], 4),
+    }
+
+
+def holdings_case_fields(item: dict) -> dict:
+    return {
+        "transactions": [holdings_transaction(tx) for tx in item["transactions"]],
+        "expected_lot_count": int(item["expected_lot_count"]),
+        "expected_depletion_count": int(item["expected_depletion_count"]),
+        "expected_remaining_units": scaled_int(item["expected_remaining_units"], 4),
+        "expected_depleted_units": scaled_int(item["expected_depleted_units"], 4),
+        "expected_cost_basis": scaled_int(item["expected_cost_basis"], 2),
+        "expected_proceeds": scaled_int(item["expected_proceeds"], 2),
+        "expected_realized_gain": scaled_int(item["expected_realized_gain"], 2),
+        "expected_latest_units": scaled_int(item["expected_latest_units"], 4),
+    }
+
+
+def holdings_case(item: dict) -> dict:
+    case = holdings_case_fields(item)
+    case["additional_cases"] = [
+        holdings_case_fields(extra) for extra in item.get("additional_cases", [])
+    ]
+    return case
+
+
+def lean_fifo_kind(kind: str) -> str:
+    return kind[0].lower() + kind[1:]
+
+
+def render_holdings_lean_record(case: dict, indent: int) -> str:
+    pad = " " * indent
+    tx_parts = []
+    for tx in case["transactions"]:
+        tx_parts.append(
+            f"{pad}    {{ date := {lean_date(tx['date'])}\n"
+            f"{pad}      kind := KernelTxKind.{lean_fifo_kind(tx['kind'])}\n"
+            f"{pad}      units := {tx['units']}\n"
+            f"{pad}      amount := {tx['amount']}\n"
+            f"{pad}      nav := {tx['nav']}\n"
+            f"{pad}      balance := {tx['balance']} }}"
+        )
+    tx_block = "[\n" + ",\n".join(tx_parts) + f"\n{pad}  ]"
+    return (
+        f"{{ transactions := {tx_block}\n"
+        f"{pad}  expectedLotCount := {case['expected_lot_count']}\n"
+        f"{pad}  expectedDepletionCount := {case['expected_depletion_count']}\n"
+        f"{pad}  expectedRemainingUnits := {case['expected_remaining_units']}\n"
+        f"{pad}  expectedDepletedUnits := {case['expected_depleted_units']}\n"
+        f"{pad}  expectedCostBasis := {case['expected_cost_basis']}\n"
+        f"{pad}  expectedProceeds := {case['expected_proceeds']}\n"
+        f"{pad}  expectedRealizedGain := {case['expected_realized_gain']}\n"
+        f"{pad}  expectedLatestUnits := {case['expected_latest_units']} }}"
+    )
+
+
+def render_holdings_lean(case: dict) -> str:
+    cases = [case, *case.get("additional_cases", [])]
+    certificates = []
+    for item in cases:
+        record = render_holdings_lean_record(item, 6)
+        certificates.append(f"certifyFifoCase\n      {record}")
+    joined = " &&\n    ".join(certificates)
+    return f"""theorem scenario_{case['symbol']} :
+    {joined} = true := by decide
+"""
+
+
+def render_holdings_rust_transaction(tx: dict) -> str:
+    year, month, day = tx["date"]
+    return (
+        "KernelTransaction {\n"
+        f"            date: CivilDate {{ year: {year}, month: {month}, day: {day} }},\n"
+        f"            kind: KernelTxKind::{tx['kind']},\n"
+        f"            units: {tx['units']},\n"
+        f"            amount: {tx['amount']},\n"
+        f"            nav: {tx['nav']},\n"
+        f"            balance: {tx['balance']},\n"
+        "        }"
+    )
+
+
+def render_holdings_rust_call(case: dict) -> str:
+    transactions = ",\n".join(
+        f"        {render_holdings_rust_transaction(tx)}"
+        for tx in case["transactions"]
+    )
+    return f"""    {{
+        let transactions = [
+{transactions}
+        ];
+        portfolio_formal::scenarios::holdings::check_holdings_case(
+            &transactions,
+            {case['expected_lot_count']},
+            {case['expected_depletion_count']},
+            {case['expected_remaining_units']},
+            {case['expected_depleted_units']},
+            {case['expected_cost_basis']},
+            {case['expected_proceeds']},
+            {case['expected_realized_gain']},
+            {case['expected_latest_units']},
+        );
+    }}"""
+
+
+def render_holdings_rust(case: dict) -> str:
+    cases = [case, *case.get("additional_cases", [])]
+    calls = "\n".join(render_holdings_rust_call(item) for item in cases)
+    return f"""#[rustfmt::skip]
+#[kani::proof]
+#[kani::unwind(24)]
+fn scenario_{case['symbol']}() {{
+{calls}
+}}
+"""
+
+
 def render_outputs(manifest: dict) -> dict[Path, str]:
     lean_sections: list[str] = []
     rust_sections: list[str] = []
@@ -1036,6 +1189,11 @@ def render_outputs(manifest: dict) -> dict[Path, str]:
             case["symbol"] = symbol
             lean_sections.append(render_rules_lean(case))
             rust_sections.append(render_rules_rust(case))
+        elif domain == "holdings.fifo":
+            case = holdings_case(item)
+            case["symbol"] = symbol
+            lean_sections.append(render_holdings_lean(case))
+            rust_sections.append(render_holdings_rust(case))
         else:
             raise ValueError(f"Unsupported domain {domain!r} for scenario {scenario.get('id')!r}")
 
@@ -1048,11 +1206,13 @@ import PortfolioSpec.Tax.Grandfathering
 import PortfolioSpec.Tax.LossSetOff
 import PortfolioSpec.Tax.AdvanceTax
 import PortfolioSpec.Tax.Rules
+import PortfolioSpec.Fifo
 
 namespace PortfolioSpec.Generated.Scenarios
 
 open PortfolioSpec
 open PortfolioSpec.Dates
+open PortfolioSpec.Fifo
 open PortfolioSpec.Tax.Classification
 open PortfolioSpec.Tax.Grandfathering
 open PortfolioSpec.Tax.LossSetOff
@@ -1072,6 +1232,7 @@ open PortfolioSpec.Tax.Rules
 
 use portfolio_exact::arithmetic::Rate;
 use portfolio_exact::date::{AdvanceTaxQuarter, CivilDate};
+use portfolio_exact::fifo::{KernelTransaction, KernelTxKind};
 use portfolio_exact::tax::itr::{ItrInvariantErrorKind, ItrInvariantInput};
 use portfolio_exact::tax::rules::ExitLoadCategory;
 use portfolio_exact::tax::{HoldingKind, TaxKind, TaxSectionKind};

@@ -13,30 +13,87 @@ use portfolio_core::tax::{
 use portfolio_core::types::{AssetType, Money, Nav, Units};
 use portfolio_core::xray::{CommonStock, FundOverlap};
 
+const HOLDINGS_SCENARIO_JSON: &str = include_str!("../../../formal/scenarios/holdings.json");
+
+fn holdings_scenarios() -> &'static serde_json::Value {
+    use std::sync::OnceLock;
+    static SCENARIOS: OnceLock<serde_json::Value> = OnceLock::new();
+    SCENARIOS.get_or_init(|| {
+        serde_json::from_str(HOLDINGS_SCENARIO_JSON)
+            .unwrap_or_else(|_| panic!("valid holdings scenario fixture JSON"))
+    })
+}
+
+fn holdings_fixture_item(id: &str) -> &'static serde_json::Value {
+    holdings_scenarios()
+        .get("holdings_cases")
+        .and_then(serde_json::Value::as_array)
+        .and_then(|items| {
+            items
+                .iter()
+                .find(|item| item.get("id").and_then(serde_json::Value::as_str) == Some(id))
+        })
+        .unwrap_or_else(|| panic!("missing holdings fixture {id}"))
+}
+
+fn fixture_str<'a>(item: &'a serde_json::Value, key: &str) -> &'a str {
+    item.get(key)
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or_else(|| panic!("missing string field {key}"))
+}
+
+fn fixture_transaction_type(value: &str) -> TransactionType {
+    match value {
+        "Purchase" => TransactionType::Purchase,
+        "PurchaseSip" => TransactionType::PurchaseSip,
+        "Redemption" => TransactionType::Redemption,
+        "Buy" => TransactionType::Buy,
+        "Sell" => TransactionType::Sell,
+        "SwitchIn" => TransactionType::SwitchIn,
+        "SwitchOut" => TransactionType::SwitchOut,
+        "DividendPayout" => TransactionType::DividendPayout,
+        "DividendReinvestment" => TransactionType::DividendReinvestment,
+        "Reversal" => TransactionType::Reversal,
+        "StampDuty" => TransactionType::StampDuty,
+        "Other" => TransactionType::Other,
+        other => panic!("unsupported fixture transaction type {other}"),
+    }
+}
+
+fn fixture_transactions(item: &serde_json::Value) -> Vec<Transaction> {
+    item.get("transactions")
+        .and_then(serde_json::Value::as_array)
+        .unwrap_or_else(|| panic!("missing transactions array"))
+        .iter()
+        .map(|tx| {
+            Transaction::new(
+                fixture_str(tx, "id"),
+                NaiveDate::from_str(fixture_str(tx, "date"))
+                    .unwrap_or_else(|_| panic!("valid fixture date")),
+                fixture_transaction_type(fixture_str(tx, "tx_type")),
+                Money::from_str(fixture_str(tx, "amount"))
+                    .unwrap_or_else(|_| panic!("valid fixture amount")),
+                Units::from_str(fixture_str(tx, "units"))
+                    .unwrap_or_else(|_| panic!("valid fixture units")),
+                Nav::from_str(fixture_str(tx, "nav"))
+                    .unwrap_or_else(|_| panic!("valid fixture nav")),
+                Units::from_str(fixture_str(tx, "balance"))
+                    .unwrap_or_else(|_| panic!("valid fixture balance")),
+            )
+        })
+        .collect()
+}
+
 #[test]
 fn test_get_latest_units_fractional_dust_does_not_resurrect_earlier_balance() {
     // Buy 500 units with balance 500
     // Then redeem with remaining balance recorded as 0.0004 (fractional dust < 0.001)
-    let t1 = Transaction::new(
-        "tx-1",
-        NaiveDate::from_ymd_opt(2023, 1, 1).unwrap(),
-        TransactionType::Purchase,
-        Money::from_str("50000.00").unwrap(),
-        Units::from_str("500.0000").unwrap(),
-        Nav::from_str("100.0000").unwrap(),
-        Units::from_str("500.0000").unwrap(),
+    let item = holdings_fixture_item(
+        "get_latest_units_fractional_dust_does_not_resurrect_earlier_balance",
     );
-    let t2 = Transaction::new(
-        "tx-2",
-        NaiveDate::from_ymd_opt(2023, 6, 1).unwrap(),
-        TransactionType::Redemption,
-        Money::from_str("60000.00").unwrap(),
-        Units::from_str("-499.9996").unwrap(),
-        Nav::from_str("120.0000").unwrap(),
-        Units::from_str("0.0004").unwrap(), // Dust remaining in CAS
-    );
+    let txs = fixture_transactions(item);
 
-    let latest_units = get_latest_units(&[t1, t2]);
+    let latest_units = get_latest_units(&txs);
     assert_eq!(
         latest_units,
         Units::ZERO,
@@ -47,26 +104,10 @@ fn test_get_latest_units_fractional_dust_does_not_resurrect_earlier_balance() {
 #[test]
 fn test_get_latest_units_falls_back_to_fifo_when_balances_are_zero() {
     // Imported transactions without balance tracking (all balance = 0)
-    let t1 = Transaction::new(
-        "tx-1",
-        NaiveDate::from_ymd_opt(2023, 1, 1).unwrap(),
-        TransactionType::Purchase,
-        Money::from_str("10000.00").unwrap(),
-        Units::from_str("100.0000").unwrap(),
-        Nav::from_str("100.0000").unwrap(),
-        Units::ZERO, // No balance recorded
-    );
-    let t2 = Transaction::new(
-        "tx-2",
-        NaiveDate::from_ymd_opt(2023, 2, 1).unwrap(),
-        TransactionType::Purchase,
-        Money::from_str("5000.00").unwrap(),
-        Units::from_str("50.0000").unwrap(),
-        Nav::from_str("100.0000").unwrap(),
-        Units::ZERO, // No balance recorded
-    );
+    let item = holdings_fixture_item("get_latest_units_falls_back_to_fifo_when_balances_are_zero");
+    let txs = fixture_transactions(item);
 
-    let latest_units = get_latest_units(&[t1, t2]);
+    let latest_units = get_latest_units(&txs);
     assert_eq!(
         latest_units,
         Units::from_str("150.0000").unwrap(),
@@ -278,39 +319,10 @@ fn test_fund_overlap_and_common_stock_serialize_numbers_as_floats() {
 #[test]
 fn test_get_latest_units_with_zeroed_intermediate_balances() {
     use portfolio_core::holdings::registry::get_latest_units;
-    use portfolio_core::holdings::{Transaction, TransactionType};
-    use portfolio_core::types::{Money, Nav, Units};
-    use rust_decimal::Decimal;
+    use portfolio_core::types::Units;
 
-    let txs = vec![
-        Transaction::new(
-            "t1",
-            chrono::NaiveDate::from_ymd_opt(2025, 1, 1).unwrap(),
-            TransactionType::Purchase,
-            Money::new(Decimal::from(10000)),
-            Units::new(Decimal::from(100)),
-            Nav::new(Decimal::from(100)),
-            Units::new(Decimal::from(100)),
-        ),
-        Transaction::new(
-            "t2",
-            chrono::NaiveDate::from_ymd_opt(2025, 2, 1).unwrap(),
-            TransactionType::Purchase,
-            Money::new(Decimal::from(5000)),
-            Units::new(Decimal::from(50)),
-            Nav::new(Decimal::from(100)),
-            Units::ZERO,
-        ),
-        Transaction::new(
-            "t3",
-            chrono::NaiveDate::from_ymd_opt(2025, 3, 1).unwrap(),
-            TransactionType::Purchase,
-            Money::new(Decimal::from(2500)),
-            Units::new(Decimal::from(25)),
-            Nav::new(Decimal::from(100)),
-            Units::ZERO,
-        ),
-    ];
+    let item = holdings_fixture_item("get_latest_units_with_zeroed_intermediate_balances");
+    let txs = fixture_transactions(item);
 
     assert_eq!(get_latest_units(&txs), Units::new(Decimal::from(175)));
 }
@@ -318,37 +330,51 @@ fn test_get_latest_units_with_zeroed_intermediate_balances() {
 #[test]
 fn test_reversal_lots_purchase_and_redemption() {
     use portfolio_core::holdings::lot::process_fifo_lots_with_summary;
-    use portfolio_core::holdings::{Transaction, TransactionType};
-    use portfolio_core::types::{Money, Nav, Units};
-    use rust_decimal::Decimal;
+    use portfolio_core::types::{Money, Units};
 
     // Purchase 100 units, then purchase reversal of -40 units -> 60 units left, 0 taxable depletions
-    let txs = vec![
-        Transaction::new(
-            "p1",
-            chrono::NaiveDate::from_ymd_opt(2025, 1, 1).unwrap(),
-            TransactionType::Purchase,
-            Money::new(Decimal::from(10000)),
-            Units::new(Decimal::from(100)),
-            Nav::new(Decimal::from(100)),
-            Units::new(Decimal::from(100)),
-        ),
-        Transaction::new(
-            "rev1",
-            chrono::NaiveDate::from_ymd_opt(2025, 1, 5).unwrap(),
-            TransactionType::Reversal,
-            Money::new(Decimal::from(-4000)),
-            Units::new(Decimal::from(-40)),
-            Nav::new(Decimal::from(100)),
-            Units::new(Decimal::from(60)),
-        ),
-    ];
+    let item = holdings_fixture_item("reversal_lots_purchase_and_redemption");
+    let txs = fixture_transactions(item);
 
     let summary = process_fifo_lots_with_summary(&txs);
     assert!(summary.has_synthetic_anchors);
     assert_eq!(summary.depletions.len(), 0);
     let remaining: Units = summary.active_lots.iter().map(|l| l.remaining_units).sum();
     assert_eq!(remaining, Units::new(Decimal::from(60)));
+
+    // Redemption reversal credits units back as a fresh lot without emitting depletions.
+    let redemption_case = item
+        .get("additional_cases")
+        .and_then(serde_json::Value::as_array)
+        .and_then(|cases| cases.first())
+        .unwrap_or_else(|| panic!("missing redemption reversal fixture case"));
+    let redemption_txs = fixture_transactions(redemption_case);
+    let redemption_summary = process_fifo_lots_with_summary(&redemption_txs);
+    assert!(redemption_summary.has_synthetic_anchors);
+    assert_eq!(redemption_summary.depletions.len(), 1);
+    assert_eq!(
+        redemption_summary.depletions[0].units,
+        Units::from_str("40.0000").unwrap()
+    );
+    let redemption_remaining: Units = redemption_summary
+        .active_lots
+        .iter()
+        .map(|l| l.remaining_units)
+        .sum();
+    assert_eq!(redemption_remaining, Units::new(Decimal::from(100)));
+    assert_eq!(redemption_summary.active_lots.len(), 2);
+    assert_eq!(
+        redemption_summary.depletions[0].proceeds,
+        Money::from_str("4400.00").unwrap()
+    );
+    assert_eq!(
+        redemption_summary.depletions[0].cost_basis,
+        Money::from_str("4000.00").unwrap()
+    );
+    assert_eq!(
+        redemption_summary.depletions[0].realized_gain,
+        Money::from_str("400.00").unwrap()
+    );
 }
 
 #[test]

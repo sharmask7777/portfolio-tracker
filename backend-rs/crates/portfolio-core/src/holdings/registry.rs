@@ -9,9 +9,20 @@
 
 use crate::error::PortfolioError;
 use crate::holdings::lot::process_fifo_lots;
-use crate::holdings::{ConsolidatedScheme, Folio, ManagedProfile, Transaction, TransactionType};
+use crate::holdings::{
+    ConsolidatedScheme, Folio, ManagedProfile, Transaction, TransactionType, exact_money,
+    exact_units, kernel_transaction_from_transaction,
+};
 use crate::performance::{PerformanceOptions, get_metrics};
+use crate::tax::{money_to_paise, nav_to_nav4, units_to_units4};
 use crate::types::{Isin, Money, Nav, Units};
+use portfolio_exact::arithmetic::{
+    Paise, Units4, checked_add_paise, checked_add_units4, checked_sub_nav4, nav_times_units,
+};
+use portfolio_exact::fifo::{
+    KernelDepletion, KernelLot, KernelTransaction, replay_lots_in_place,
+    resolve_balance_latest_units, suppress_fractional_dust,
+};
 
 /// In-memory domain registry for managing multi-member family profiles.
 ///
@@ -90,6 +101,32 @@ pub fn get_latest_units(transactions: &[Transaction]) -> Units {
     if transactions.is_empty() {
         return Units::ZERO;
     }
+    if let Some(units) = try_get_latest_units_exact(transactions) {
+        return units;
+    }
+    get_latest_units_decimal(transactions)
+}
+
+fn try_get_latest_units_exact(transactions: &[Transaction]) -> Option<Units> {
+    let sorted = crate::holdings::lot::sort_transactions(transactions);
+    let kernel_transactions: Vec<KernelTransaction> = sorted
+        .iter()
+        .map(kernel_transaction_from_transaction)
+        .collect::<Option<Vec<_>>>()?;
+
+    if let Some(balance) = resolve_balance_latest_units(&kernel_transactions).ok()? {
+        return exact_units(balance);
+    }
+
+    let depletion_capacity = sorted.len().checked_mul(2)?;
+    let mut lots = vec![KernelLot::EMPTY; sorted.len()];
+    let mut depletions = vec![KernelDepletion::EMPTY; depletion_capacity];
+    let summary = replay_lots_in_place(&kernel_transactions, &mut lots, &mut depletions).ok()?;
+    let total_remaining = suppress_fractional_dust(summary.remaining_units);
+    exact_units(total_remaining)
+}
+
+fn get_latest_units_decimal(transactions: &[Transaction]) -> Units {
     // 0.001 unit threshold to eliminate fractional truncation dust
     let fractional_dust_threshold =
         Units::new(rust_decimal::Decimal::from_parts(1, 0, 0, false, 3));
@@ -173,6 +210,27 @@ pub fn get_latest_nav(transactions: &[Transaction]) -> Nav {
     sorted.last().map_or(Nav::ZERO, |tx| tx.nav)
 }
 
+fn add_units_exact(accumulator: Option<Units4>, value: Units) -> Option<Units4> {
+    let current = accumulator?;
+    let scaled = units_to_units4(value)?;
+    checked_add_units4(current, scaled).ok()
+}
+
+fn add_money_exact(accumulator: Option<Paise>, value: Money) -> Option<Paise> {
+    let current = accumulator?;
+    let scaled = money_to_paise(value)?;
+    checked_add_paise(current, scaled).ok()
+}
+
+fn exact_day_change(units: Units, current_nav: Nav, previous_nav: Nav) -> Option<Money> {
+    let units4 = units_to_units4(units)?;
+    let current_nav4 = nav_to_nav4(current_nav)?;
+    let previous_nav4 = nav_to_nav4(previous_nav)?;
+    let delta_nav4 = checked_sub_nav4(current_nav4, previous_nav4).ok()?;
+    let change_paise = nav_times_units(units4, delta_nav4).ok()?;
+    exact_money(change_paise)
+}
+
 /// Consolidates multiple folios for the same scheme (grouped by ISIN if present, or asset name),
 /// aggregating total units, current valuation, and invested amount without duplicate counting.
 ///
@@ -210,9 +268,12 @@ pub fn consolidate_by_scheme(folios: &[Folio], current_nav: Nav) -> Vec<Consolid
 
     let mut consolidated_schemes = Vec::with_capacity(scheme_groups.len());
     for (_key, isin, asset_name, member_folios) in scheme_groups {
-        let mut total_units = Units::ZERO;
-        let mut total_current_value = Money::ZERO;
-        let mut total_invested_amount = Money::ZERO;
+        let mut decimal_total_units = Units::ZERO;
+        let mut decimal_total_current_value = Money::ZERO;
+        let mut decimal_total_invested_amount = Money::ZERO;
+        let mut exact_total_units = Some(0_i128);
+        let mut exact_total_current_value = Some(0_i128);
+        let mut exact_total_invested_amount = Some(0_i128);
 
         // Resolve a single scheme-level latest NAV across all constituent folios when current_nav == 0
         let scheme_nav = if current_nav.is_positive() {
@@ -232,10 +293,25 @@ pub fn consolidate_by_scheme(folios: &[Folio], current_nav: Nav) -> Vec<Consolid
                 scheme_nav,
                 Some(PerformanceOptions::new().with_units_override(units)),
             );
-            total_units += units;
-            total_current_value += metrics.current_value;
-            total_invested_amount += metrics.invested_amount;
+            decimal_total_units += units;
+            decimal_total_current_value += metrics.current_value;
+            decimal_total_invested_amount += metrics.invested_amount;
+            exact_total_units = add_units_exact(exact_total_units, units);
+            exact_total_current_value =
+                add_money_exact(exact_total_current_value, metrics.current_value);
+            exact_total_invested_amount =
+                add_money_exact(exact_total_invested_amount, metrics.invested_amount);
         }
+
+        let total_units = exact_total_units
+            .and_then(exact_units)
+            .unwrap_or(decimal_total_units);
+        let total_current_value = exact_total_current_value
+            .and_then(exact_money)
+            .unwrap_or(decimal_total_current_value);
+        let total_invested_amount = exact_total_invested_amount
+            .and_then(exact_money)
+            .unwrap_or(decimal_total_invested_amount);
 
         consolidated_schemes.push(ConsolidatedScheme {
             isin,
@@ -319,10 +395,13 @@ pub fn consolidate_schemes_with_metrics(
             let is_active = scheme.total_units.is_positive();
             let (day_change, day_change_pct) = match previous_nav {
                 Some(prev) if prev.is_positive() && scheme_nav.is_positive() && is_active => {
-                    let change_val = Money::new(
-                        scheme.total_units.as_decimal()
-                            * (scheme_nav.as_decimal() - prev.as_decimal()),
-                    );
+                    let change_val = exact_day_change(scheme.total_units, scheme_nav, prev)
+                        .unwrap_or_else(|| {
+                            Money::new(
+                                scheme.total_units.as_decimal()
+                                    * (scheme_nav.as_decimal() - prev.as_decimal()),
+                            )
+                        });
                     let pct = ((scheme_nav.as_decimal() - prev.as_decimal()) / prev.as_decimal())
                         * rust_decimal::Decimal::from(100);
                     let pct_f64 = rust_decimal::prelude::ToPrimitive::to_f64(&pct).unwrap_or(0.0);

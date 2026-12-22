@@ -147,6 +147,27 @@ fn test_archunit_portfolio_exact_zero_io_and_formal_gating() {
         exact_lib.contains("#![forbid(unsafe_code)]"),
         "ArchUnit Violation: portfolio-exact/src/lib.rs MUST contain '#![forbid(unsafe_code)]'"
     );
+    assert!(
+        exact_lib.contains("pub mod fifo;"),
+        "ArchUnit Violation: portfolio-exact/src/lib.rs must expose the fifo kernel module"
+    );
+
+    let exact_fifo = include_str!("../../portfolio-exact/src/fifo.rs");
+    for forbidden in [
+        "rust_decimal",
+        "chrono::",
+        "serde::",
+        "sqlx",
+        "tokio",
+        "std::fs",
+        "std::env",
+        "Vec<",
+    ] {
+        assert!(
+            !exact_fifo.contains(forbidden),
+            "ArchUnit Violation: portfolio-exact/src/fifo.rs must remain allocation-free and zero-I/O (found '{forbidden}')"
+        );
+    }
 
     let formal_lib = include_str!("../../portfolio-formal/src/lib.rs");
     for module_name in ["arithmetic_harness", "scenarios", "generated_scenarios"] {
@@ -171,6 +192,7 @@ fn test_archunit_portfolio_exact_zero_io_and_formal_gating() {
     for source in [
         include_str!("../../portfolio-formal/src/scenarios/mod.rs"),
         include_str!("../../portfolio-formal/src/scenarios/tax.rs"),
+        include_str!("../../portfolio-formal/src/scenarios/holdings.rs"),
         include_str!("../../portfolio-formal/src/generated_scenarios.rs"),
     ] {
         assert!(

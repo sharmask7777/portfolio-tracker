@@ -116,3 +116,48 @@ pub fn apply_rate(amount: Paise, rate: Rate) -> Result<Paise, KernelError> {
         .ok_or(KernelError::Overflow)?;
     round_div_nearest_even(product, rate.denominator)
 }
+
+/// Adds two paise amounts with checked `i128` arithmetic.
+///
+/// # Errors
+///
+/// Returns [`KernelError::Overflow`] when the sum overflows `i128`.
+pub fn checked_add_paise(left: Paise, right: Paise) -> Result<Paise, KernelError> {
+    left.checked_add(right).ok_or(KernelError::Overflow)
+}
+
+/// Subtracts two paise amounts with checked `i128` arithmetic.
+///
+/// # Errors
+///
+/// Returns [`KernelError::Overflow`] when the difference overflows `i128`.
+pub fn checked_sub_paise(left: Paise, right: Paise) -> Result<Paise, KernelError> {
+    left.checked_sub(right).ok_or(KernelError::Overflow)
+}
+
+/// Adds two `Units4` balances with checked `i128` arithmetic.
+///
+/// # Errors
+///
+/// Returns [`KernelError::Overflow`] when the sum overflows `i128`.
+pub fn checked_add_units4(left: Units4, right: Units4) -> Result<Units4, KernelError> {
+    left.checked_add(right).ok_or(KernelError::Overflow)
+}
+
+/// Subtracts two `Units4` balances with checked `i128` arithmetic.
+///
+/// # Errors
+///
+/// Returns [`KernelError::Overflow`] when the difference overflows `i128`.
+pub fn checked_sub_units4(left: Units4, right: Units4) -> Result<Units4, KernelError> {
+    left.checked_sub(right).ok_or(KernelError::Overflow)
+}
+
+/// Subtracts two `Nav4` values with checked `i128` arithmetic.
+///
+/// # Errors
+///
+/// Returns [`KernelError::Overflow`] when the difference overflows `i128`.
+pub fn checked_sub_nav4(left: Nav4, right: Nav4) -> Result<Nav4, KernelError> {
+    left.checked_sub(right).ok_or(KernelError::Overflow)
+}

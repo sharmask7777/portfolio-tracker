@@ -7,11 +7,13 @@ import PortfolioSpec.Tax.Grandfathering
 import PortfolioSpec.Tax.LossSetOff
 import PortfolioSpec.Tax.AdvanceTax
 import PortfolioSpec.Tax.Rules
+import PortfolioSpec.Fifo
 
 namespace PortfolioSpec.Generated.Scenarios
 
 open PortfolioSpec
 open PortfolioSpec.Dates
+open PortfolioSpec.Fifo
 open PortfolioSpec.Tax.Classification
 open PortfolioSpec.Tax.Grandfathering
 open PortfolioSpec.Tax.LossSetOff
@@ -714,5 +716,140 @@ theorem scenario_exhaustive_tax_setoff_and_fy_helpers :
         expectedTaxableLtcg := 5000000
         expectedTaxableSlab := 0
         checkFyHelpers := true } = true := by decide
+
+theorem scenario_defensive_get_latest_units_fractional_dust_does_not_resurrect_earlier_balance :
+    certifyFifoCase
+      { transactions := [
+          { date := { year := 2023, month := 1, day := 1 }
+            kind := KernelTxKind.addition
+            units := 5000000
+            amount := 5000000
+            nav := 1000000
+            balance := 5000000 },
+          { date := { year := 2023, month := 6, day := 1 }
+            kind := KernelTxKind.redemption
+            units := -4999996
+            amount := 6000000
+            nav := 1200000
+            balance := 4 }
+        ]
+        expectedLotCount := 1
+        expectedDepletionCount := 1
+        expectedRemainingUnits := 4
+        expectedDepletedUnits := 4999996
+        expectedCostBasis := 4999996
+        expectedProceeds := 5999995
+        expectedRealizedGain := 999999
+        expectedLatestUnits := 0 } = true := by decide
+
+theorem scenario_defensive_get_latest_units_falls_back_to_fifo_when_balances_are_zero :
+    certifyFifoCase
+      { transactions := [
+          { date := { year := 2023, month := 1, day := 1 }
+            kind := KernelTxKind.addition
+            units := 1000000
+            amount := 1000000
+            nav := 1000000
+            balance := 0 },
+          { date := { year := 2023, month := 2, day := 1 }
+            kind := KernelTxKind.addition
+            units := 500000
+            amount := 500000
+            nav := 1000000
+            balance := 0 }
+        ]
+        expectedLotCount := 2
+        expectedDepletionCount := 0
+        expectedRemainingUnits := 1500000
+        expectedDepletedUnits := 0
+        expectedCostBasis := 0
+        expectedProceeds := 0
+        expectedRealizedGain := 0
+        expectedLatestUnits := 1500000 } = true := by decide
+
+theorem scenario_defensive_get_latest_units_with_zeroed_intermediate_balances :
+    certifyFifoCase
+      { transactions := [
+          { date := { year := 2025, month := 1, day := 1 }
+            kind := KernelTxKind.addition
+            units := 1000000
+            amount := 1000000
+            nav := 1000000
+            balance := 1000000 },
+          { date := { year := 2025, month := 2, day := 1 }
+            kind := KernelTxKind.addition
+            units := 500000
+            amount := 500000
+            nav := 1000000
+            balance := 0 },
+          { date := { year := 2025, month := 3, day := 1 }
+            kind := KernelTxKind.addition
+            units := 250000
+            amount := 250000
+            nav := 1000000
+            balance := 0 }
+        ]
+        expectedLotCount := 3
+        expectedDepletionCount := 0
+        expectedRemainingUnits := 1750000
+        expectedDepletedUnits := 0
+        expectedCostBasis := 0
+        expectedProceeds := 0
+        expectedRealizedGain := 0
+        expectedLatestUnits := 1750000 } = true := by decide
+
+theorem scenario_defensive_reversal_lots_purchase_and_redemption :
+    certifyFifoCase
+      { transactions := [
+          { date := { year := 2025, month := 1, day := 1 }
+            kind := KernelTxKind.addition
+            units := 1000000
+            amount := 1000000
+            nav := 1000000
+            balance := 1000000 },
+          { date := { year := 2025, month := 1, day := 5 }
+            kind := KernelTxKind.purchaseReversal
+            units := -400000
+            amount := -400000
+            nav := 1000000
+            balance := 600000 }
+        ]
+        expectedLotCount := 1
+        expectedDepletionCount := 0
+        expectedRemainingUnits := 600000
+        expectedDepletedUnits := 0
+        expectedCostBasis := 0
+        expectedProceeds := 0
+        expectedRealizedGain := 0
+        expectedLatestUnits := 600000 } &&
+    certifyFifoCase
+      { transactions := [
+          { date := { year := 2025, month := 1, day := 1 }
+            kind := KernelTxKind.addition
+            units := 1000000
+            amount := 1000000
+            nav := 1000000
+            balance := 1000000 },
+          { date := { year := 2025, month := 1, day := 2 }
+            kind := KernelTxKind.redemption
+            units := -400000
+            amount := 440000
+            nav := 1100000
+            balance := 600000 },
+          { date := { year := 2025, month := 1, day := 3 }
+            kind := KernelTxKind.redemptionReversal
+            units := 400000
+            amount := 440000
+            nav := 1100000
+            balance := 1000000 }
+        ]
+        expectedLotCount := 2
+        expectedDepletionCount := 1
+        expectedRemainingUnits := 1000000
+        expectedDepletedUnits := 400000
+        expectedCostBasis := 400000
+        expectedProceeds := 440000
+        expectedRealizedGain := 40000
+        expectedLatestUnits := 1000000 } = true := by decide
 
 end PortfolioSpec.Generated.Scenarios

@@ -15,8 +15,16 @@
 use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
 
-use crate::holdings::{Transaction, TransactionType};
+use crate::holdings::{
+    Transaction, TransactionType, exact_money, exact_nav, exact_units,
+    kernel_transaction_from_transaction, naive_date_from_civil,
+};
+use crate::tax::{nav_to_nav4, units_to_units4};
 use crate::types::{Money, Nav, Units};
+use portfolio_exact::arithmetic::nav_times_units;
+use portfolio_exact::fifo::{
+    KernelDepletion, KernelLot, KernelTransaction, deplete_units, replay_lots_in_place,
+};
 
 /// Classification helper: determines whether a transaction type adds units to the folio.
 ///
@@ -45,6 +53,27 @@ pub fn is_unit_redemption(tx_type: TransactionType) -> bool {
             | TransactionType::SwitchOut
             | TransactionType::Reversal
     )
+}
+
+fn exact_lot_depletion(
+    remaining: Units,
+    requested: Units,
+    purchase_nav: Nav,
+) -> Option<(Units, Units, Money)> {
+    let remaining4 = units_to_units4(remaining)?;
+    let requested4 = units_to_units4(requested)?;
+    let nav4 = nav_to_nav4(purchase_nav)?;
+    let consumed4 = deplete_units(remaining4, requested4);
+    if consumed4 == 0 {
+        return Some((Units::ZERO, remaining, Money::ZERO));
+    }
+    let cost_paise = nav_times_units(consumed4, nav4).ok()?;
+    let remaining_after = remaining4.checked_sub(consumed4)?;
+    Some((
+        exact_units(consumed4)?,
+        exact_units(remaining_after)?,
+        exact_money(cost_paise)?,
+    ))
 }
 
 /// Sorts transactions chronologically with deterministic, multi-tier tie-breaking.
@@ -153,6 +182,13 @@ impl TaxLot {
             return (Units::ZERO, Money::ZERO);
         }
 
+        if let Some((consumed, new_remaining, cost_basis)) =
+            exact_lot_depletion(self.remaining_units, units_to_consume, self.purchase_nav)
+        {
+            self.remaining_units = new_remaining;
+            return (consumed, cost_basis);
+        }
+
         let consumed = if units_to_consume >= self.remaining_units {
             self.remaining_units
         } else {
@@ -222,17 +258,81 @@ pub struct FolioLotSummary {
 /// Processes a slice of transactions in FIFO order and returns a [`FolioLotSummary`].
 pub fn process_fifo_lots_with_summary(transactions: &[Transaction]) -> FolioLotSummary {
     let sorted = sort_transactions(transactions);
+    let has_synthetic_anchors = sorted
+        .iter()
+        .any(|tx| tx.id.starts_with("synthetic") || tx.tx_type == TransactionType::Reversal);
+
+    if let Some((active_lots, depletions)) = process_fifo_lots_with_kernel(&sorted) {
+        return FolioLotSummary {
+            active_lots,
+            depletions,
+            has_synthetic_anchors,
+        };
+    }
+
+    process_fifo_lots_with_decimal_fallback(&sorted, has_synthetic_anchors)
+}
+
+fn map_kernel_lot(lot: &KernelLot) -> Option<TaxLot> {
+    Some(TaxLot {
+        purchase_date: naive_date_from_civil(lot.purchase_date)?,
+        original_units: exact_units(lot.original_units)?,
+        remaining_units: exact_units(lot.remaining_units)?,
+        purchase_nav: exact_nav(lot.purchase_nav)?,
+        purchase_amount: exact_money(lot.purchase_amount)?,
+    })
+}
+
+fn map_kernel_depletion(depletion: &KernelDepletion) -> Option<LotDepletion> {
+    Some(LotDepletion {
+        lot_purchase_date: naive_date_from_civil(depletion.lot_purchase_date)?,
+        redemption_date: naive_date_from_civil(depletion.redemption_date)?,
+        units: exact_units(depletion.units)?,
+        purchase_nav: exact_nav(depletion.purchase_nav)?,
+        redemption_nav: exact_nav(depletion.redemption_nav)?,
+        cost_basis: exact_money(depletion.cost_basis)?,
+        proceeds: exact_money(depletion.proceeds)?,
+        realized_gain: exact_money(depletion.realized_gain)?,
+    })
+}
+
+fn process_fifo_lots_with_kernel(
+    sorted: &[Transaction],
+) -> Option<(Vec<TaxLot>, Vec<LotDepletion>)> {
+    let kernel_transactions: Vec<KernelTransaction> = sorted
+        .iter()
+        .map(kernel_transaction_from_transaction)
+        .collect::<Option<Vec<_>>>()?;
+    let depletion_capacity = sorted.len().checked_mul(2)?;
+    let mut kernel_lots = vec![KernelLot::EMPTY; sorted.len()];
+    let mut kernel_depletions = vec![KernelDepletion::EMPTY; depletion_capacity];
+    let summary = replay_lots_in_place(
+        &kernel_transactions,
+        &mut kernel_lots,
+        &mut kernel_depletions,
+    )
+    .ok()?;
+
+    let active_lots = kernel_lots[..summary.lot_count]
+        .iter()
+        .map(map_kernel_lot)
+        .collect::<Option<Vec<_>>>()?;
+    let depletions = kernel_depletions[..summary.depletion_count]
+        .iter()
+        .map(map_kernel_depletion)
+        .collect::<Option<Vec<_>>>()?;
+    Some((active_lots, depletions))
+}
+
+fn process_fifo_lots_with_decimal_fallback(
+    sorted: &[Transaction],
+    has_synthetic_anchors: bool,
+) -> FolioLotSummary {
     let mut lots: Vec<TaxLot> = Vec::new();
     let mut depletions: Vec<LotDepletion> = Vec::new();
-    let mut has_synthetic_anchors = false;
 
-    for tx in &sorted {
-        if tx.id.starts_with("synthetic") {
-            has_synthetic_anchors = true;
-        }
-
+    for tx in sorted {
         if tx.tx_type == TransactionType::Reversal {
-            has_synthetic_anchors = true;
             let units = tx.units.abs();
             if units.is_zero() {
                 continue;

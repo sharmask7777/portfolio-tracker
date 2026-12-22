@@ -7,6 +7,7 @@
 
 use portfolio_exact::arithmetic::Rate;
 use portfolio_exact::date::{AdvanceTaxQuarter, CivilDate};
+use portfolio_exact::fifo::{KernelTransaction, KernelTxKind};
 use portfolio_exact::tax::itr::{ItrInvariantErrorKind, ItrInvariantInput};
 use portfolio_exact::tax::rules::ExitLoadCategory;
 use portfolio_exact::tax::{HoldingKind, TaxKind, TaxSectionKind};
@@ -1757,4 +1758,199 @@ fn scenario_exhaustive_tax_setoff_and_fy_helpers() {
         0,
         true,
     );
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+#[kani::unwind(24)]
+fn scenario_defensive_get_latest_units_fractional_dust_does_not_resurrect_earlier_balance() {
+    {
+        let transactions = [
+        KernelTransaction {
+            date: CivilDate { year: 2023, month: 1, day: 1 },
+            kind: KernelTxKind::Addition,
+            units: 5000000,
+            amount: 5000000,
+            nav: 1000000,
+            balance: 5000000,
+        },
+        KernelTransaction {
+            date: CivilDate { year: 2023, month: 6, day: 1 },
+            kind: KernelTxKind::Redemption,
+            units: -4999996,
+            amount: 6000000,
+            nav: 1200000,
+            balance: 4,
+        }
+        ];
+        portfolio_formal::scenarios::holdings::check_holdings_case(
+            &transactions,
+            1,
+            1,
+            4,
+            4999996,
+            4999996,
+            5999995,
+            999999,
+            0,
+        );
+    }
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+#[kani::unwind(24)]
+fn scenario_defensive_get_latest_units_falls_back_to_fifo_when_balances_are_zero() {
+    {
+        let transactions = [
+        KernelTransaction {
+            date: CivilDate { year: 2023, month: 1, day: 1 },
+            kind: KernelTxKind::Addition,
+            units: 1000000,
+            amount: 1000000,
+            nav: 1000000,
+            balance: 0,
+        },
+        KernelTransaction {
+            date: CivilDate { year: 2023, month: 2, day: 1 },
+            kind: KernelTxKind::Addition,
+            units: 500000,
+            amount: 500000,
+            nav: 1000000,
+            balance: 0,
+        }
+        ];
+        portfolio_formal::scenarios::holdings::check_holdings_case(
+            &transactions,
+            2,
+            0,
+            1500000,
+            0,
+            0,
+            0,
+            0,
+            1500000,
+        );
+    }
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+#[kani::unwind(24)]
+fn scenario_defensive_get_latest_units_with_zeroed_intermediate_balances() {
+    {
+        let transactions = [
+        KernelTransaction {
+            date: CivilDate { year: 2025, month: 1, day: 1 },
+            kind: KernelTxKind::Addition,
+            units: 1000000,
+            amount: 1000000,
+            nav: 1000000,
+            balance: 1000000,
+        },
+        KernelTransaction {
+            date: CivilDate { year: 2025, month: 2, day: 1 },
+            kind: KernelTxKind::Addition,
+            units: 500000,
+            amount: 500000,
+            nav: 1000000,
+            balance: 0,
+        },
+        KernelTransaction {
+            date: CivilDate { year: 2025, month: 3, day: 1 },
+            kind: KernelTxKind::Addition,
+            units: 250000,
+            amount: 250000,
+            nav: 1000000,
+            balance: 0,
+        }
+        ];
+        portfolio_formal::scenarios::holdings::check_holdings_case(
+            &transactions,
+            3,
+            0,
+            1750000,
+            0,
+            0,
+            0,
+            0,
+            1750000,
+        );
+    }
+}
+
+#[rustfmt::skip]
+#[kani::proof]
+#[kani::unwind(24)]
+fn scenario_defensive_reversal_lots_purchase_and_redemption() {
+    {
+        let transactions = [
+        KernelTransaction {
+            date: CivilDate { year: 2025, month: 1, day: 1 },
+            kind: KernelTxKind::Addition,
+            units: 1000000,
+            amount: 1000000,
+            nav: 1000000,
+            balance: 1000000,
+        },
+        KernelTransaction {
+            date: CivilDate { year: 2025, month: 1, day: 5 },
+            kind: KernelTxKind::PurchaseReversal,
+            units: -400000,
+            amount: -400000,
+            nav: 1000000,
+            balance: 600000,
+        }
+        ];
+        portfolio_formal::scenarios::holdings::check_holdings_case(
+            &transactions,
+            1,
+            0,
+            600000,
+            0,
+            0,
+            0,
+            0,
+            600000,
+        );
+    }
+    {
+        let transactions = [
+        KernelTransaction {
+            date: CivilDate { year: 2025, month: 1, day: 1 },
+            kind: KernelTxKind::Addition,
+            units: 1000000,
+            amount: 1000000,
+            nav: 1000000,
+            balance: 1000000,
+        },
+        KernelTransaction {
+            date: CivilDate { year: 2025, month: 1, day: 2 },
+            kind: KernelTxKind::Redemption,
+            units: -400000,
+            amount: 440000,
+            nav: 1100000,
+            balance: 600000,
+        },
+        KernelTransaction {
+            date: CivilDate { year: 2025, month: 1, day: 3 },
+            kind: KernelTxKind::RedemptionReversal,
+            units: 400000,
+            amount: 440000,
+            nav: 1100000,
+            balance: 1000000,
+        }
+        ];
+        portfolio_formal::scenarios::holdings::check_holdings_case(
+            &transactions,
+            2,
+            1,
+            1000000,
+            400000,
+            400000,
+            440000,
+            40000,
+            1000000,
+        );
+    }
 }
