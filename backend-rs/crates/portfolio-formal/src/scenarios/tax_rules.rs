@@ -632,3 +632,104 @@ fn property_classification_cutoffs() {
     assert!(day_before.holding_kind == HoldingKind::ShortTerm);
     assert!(anniversary.holding_kind == HoldingKind::LongTerm);
 }
+
+fn quarter_rank(quarter: AdvanceTaxQuarter) -> u8 {
+    match quarter {
+        AdvanceTaxQuarter::Q1 => 0,
+        AdvanceTaxQuarter::Q2A => 1,
+        AdvanceTaxQuarter::Q2B => 2,
+        AdvanceTaxQuarter::Q3 => 3,
+        AdvanceTaxQuarter::Q4 => 4,
+        AdvanceTaxQuarter::Q5 => 5,
+    }
+}
+
+/// Bounded property mirroring Lean `advanceTaxQuarter_partition`: every valid
+/// date maps to exactly one quarter, the documented boundary days flip, and the
+/// quarter rank is monotone inside a financial year.
+#[kani::proof]
+fn property_advance_tax_quarter_partition() {
+    let year: i16 = kani::any();
+    let month: u8 = kani::any();
+    let day: u8 = kani::any();
+    kani::assume(year >= 2020 && year <= 2030);
+    kani::assume(month >= 1 && month <= 12);
+    let dim = match days_in_month(i32::from(year), month) {
+        Some(value) => value,
+        None => {
+            assert!(false);
+            return;
+        }
+    };
+    kani::assume(day >= 1 && day <= dim);
+    let date = CivilDate::new(i32::from(year), month, day);
+
+    assert!(advance_tax_quarter(CivilDate::new(2024, 6, 15)) == AdvanceTaxQuarter::Q1);
+    assert!(advance_tax_quarter(CivilDate::new(2024, 6, 16)) == AdvanceTaxQuarter::Q2A);
+    assert!(advance_tax_quarter(CivilDate::new(2024, 7, 22)) == AdvanceTaxQuarter::Q2A);
+    assert!(advance_tax_quarter(CivilDate::new(2024, 7, 23)) == AdvanceTaxQuarter::Q2B);
+    assert!(advance_tax_quarter(CivilDate::new(2024, 9, 15)) == AdvanceTaxQuarter::Q2B);
+    assert!(advance_tax_quarter(CivilDate::new(2024, 9, 16)) == AdvanceTaxQuarter::Q3);
+    assert!(advance_tax_quarter(CivilDate::new(2024, 12, 15)) == AdvanceTaxQuarter::Q3);
+    assert!(advance_tax_quarter(CivilDate::new(2024, 12, 16)) == AdvanceTaxQuarter::Q4);
+    assert!(advance_tax_quarter(CivilDate::new(2024, 3, 15)) == AdvanceTaxQuarter::Q4);
+    assert!(advance_tax_quarter(CivilDate::new(2024, 3, 16)) == AdvanceTaxQuarter::Q5);
+
+    let later_year: i16 = kani::any();
+    let later_month: u8 = kani::any();
+    let later_day: u8 = kani::any();
+    kani::assume(later_year == 2024 || later_year == 2025);
+    kani::assume(later_month >= 1 && later_month <= 12);
+    let later_dim = match days_in_month(i32::from(later_year), later_month) {
+        Some(value) => value,
+        None => {
+            assert!(false);
+            return;
+        }
+    };
+    kani::assume(later_day >= 1 && later_day <= later_dim);
+    let later = CivilDate::new(i32::from(later_year), later_month, later_day);
+    // Rank is monotone only inside one financial year (Q5 is followed by Q1).
+    kani::assume(CivilDate::new(2024, 4, 1) <= date && date <= CivilDate::new(2025, 3, 31));
+    kani::assume(CivilDate::new(2024, 4, 1) <= later && later <= CivilDate::new(2025, 3, 31));
+    kani::assume(date >= later);
+    assert!(quarter_rank(advance_tax_quarter(date)) >= quarter_rank(advance_tax_quarter(later)));
+}
+
+fn gain_point(quarter: AdvanceTaxQuarter, section: TaxSectionKind, gain: i128) -> GainPoint {
+    GainPoint {
+        quarter,
+        section,
+        gain,
+        tax_before_cess: 0,
+        cess: 0,
+        estimated_tax: 0,
+    }
+}
+
+/// Bounded property mirroring Lean `tableF_sum_equals_annual_gain`: the Table F
+/// quarters aggregate exactly the input gains.
+#[kani::proof]
+#[kani::unwind(12)]
+fn property_itr_table_f_symmetry() {
+    let gain0: i32 = kani::any();
+    let gain1: i32 = kani::any();
+    let gain2: i32 = kani::any();
+    let points = [
+        gain_point(AdvanceTaxQuarter::Q1, TaxSectionKind::Sec112A12_5, i128::from(gain0)),
+        gain_point(AdvanceTaxQuarter::Q2A, TaxSectionKind::Sec112Debt20, i128::from(gain1)),
+        gain_point(AdvanceTaxQuarter::Q2B, TaxSectionKind::Sec50AA, i128::from(gain2)),
+    ];
+    let totals = match table_f_quarter_totals(&points) {
+        Ok(value) => value,
+        Err(_) => {
+            assert!(false);
+            return;
+        }
+    };
+    let mut quarterly_gain = 0;
+    for quarter in totals {
+        quarterly_gain += quarter.total_gain;
+    }
+    assert!(quarterly_gain == i128::from(gain0) + i128::from(gain1) + i128::from(gain2));
+}
