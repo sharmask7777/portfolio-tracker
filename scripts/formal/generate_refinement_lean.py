@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# ruff: noqa: E501
 """Generate Lean refinement certificates from Rust kernel observations.
 
 Reads the shared vector corpus and a `REFINE|<id>|<observation>` result file
@@ -17,9 +18,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 VECTORS = REPO_ROOT / "backend-rs" / "formal" / "refinement" / "vectors.json"
 RUST_RESULTS = REPO_ROOT / "backend-rs" / "formal" / "refinement" / "rust_results.txt"
-LEAN_GENERATED = (
-    REPO_ROOT / "backend-rs" / "formal" / "lean" / "PortfolioSpec" / "Generated"
-)
+LEAN_GENERATED = REPO_ROOT / "backend-rs" / "formal" / "lean" / "PortfolioSpec" / "Generated"
 LEAN_VECTORS_OUTPUT = LEAN_GENERATED / "RefinementVectors.lean"
 LEAN_PROOFS_OUTPUT = LEAN_GENERATED / "Refinement.lean"
 
@@ -62,46 +61,46 @@ def render(results: dict[str, list[int]]) -> dict[Path, str]:
     vectors = json.loads(VECTORS.read_text(encoding="utf-8"))
 
     arithmetic_rows = ",\n  ".join(
-        f'({case["num"]}, {case["den"]}, {_expected(results, case["id"])[0]})'
+        f"({case['num']}, {case['den']}, {_expected(results, case['id'])[0]})"
         for case in vectors["arithmetic"]
     )
     date_rows = ",\n  ".join(
-        f'({case["year"]}, {case["month"]}, {case["day"]}, {case["offset"]}, '
-        f'{lean_int_list(_expected(results, case["id"]))})'
+        f"({case['year']}, {case['month']}, {case['day']}, {case['offset']}, "
+        f"{lean_int_list(_expected(results, case['id']))})"
         for case in vectors["dates"]
     )
     grandfathering_rows = ",\n  ".join(
-        f'{{ buy := ({{ year := {case["buy"][0]}, month := {case["buy"][1]}, day := {case["buy"][2]} }} : CivilDate), '
-        f'sell := ({{ year := {case["sell"][0]}, month := {case["sell"][1]}, day := {case["sell"][2]} }} : CivilDate), '
-        f'units := {case["units"]}, actualNav := {case["actual_nav"]}, '
-        f'sellNav := {case["sell_nav"]}, '
-        f'grandfatherNav := {("some " + str(case["grandfather_nav"])) if case["grandfather_nav"] is not None else "none"}, '
-        f'isEquity := {str(case["is_equity"]).lower()}, '
-        f'isAnchor := {str(case["is_anchor"]).lower()}, '
-        f'expected := {lean_int_list(_expected(results, case["id"]))} }}'
+        f"{{ buy := ({{ year := {case['buy'][0]}, month := {case['buy'][1]}, day := {case['buy'][2]} }} : CivilDate), "
+        f"sell := ({{ year := {case['sell'][0]}, month := {case['sell'][1]}, day := {case['sell'][2]} }} : CivilDate), "
+        f"units := {case['units']}, actualNav := {case['actual_nav']}, "
+        f"sellNav := {case['sell_nav']}, "
+        f"grandfatherNav := {('some ' + str(case['grandfather_nav'])) if case['grandfather_nav'] is not None else 'none'}, "
+        f"isEquity := {str(case['is_equity']).lower()}, "
+        f"isAnchor := {str(case['is_anchor']).lower()}, "
+        f"expected := {lean_int_list(_expected(results, case['id']))} }}"
         for case in vectors["grandfathering"]
     )
     loss_set_off_rows = ",\n  ".join(
-        f'({case["stcg"]}, {case["ltcg"]}, {case["slab"]}, '
-        f'{lean_int_list(_expected(results, case["id"]))})'
+        f"({case['stcg']}, {case['ltcg']}, {case['slab']}, "
+        f"{lean_int_list(_expected(results, case['id']))})"
         for case in vectors["loss_set_off"]
     )
     advance_tax_rows = ",\n  ".join(
-        f'(({{ year := {case["year"]}, month := {case["month"]}, day := {case["day"]} }} : CivilDate), '
-        f'{lean_int_list(_expected(results, case["id"]))})'
+        f"(({{ year := {case['year']}, month := {case['month']}, day := {case['day']} }} : CivilDate), "
+        f"{lean_int_list(_expected(results, case['id']))})"
         for case in vectors["advance_tax"]
     )
     performance_guard_rows = ",\n  ".join(
-        f'({case["days"]}, {case["invested"]}, {case["redeemed"]}, '
-        f'{lean_int_list(_expected(results, case["id"]))})'
+        f"({case['days']}, {case['invested']}, {case['redeemed']}, "
+        f"{lean_int_list(_expected(results, case['id']))})"
         for case in vectors["performance_guard"]
     )
     classification_rows = ",\n  ".join(
-        f'({str(case["is_equity"]).lower()}, '
-        f'({{ year := {case["buy"][0]}, month := {case["buy"][1]}, day := {case["buy"][2]} }} : CivilDate), '
-        f'({{ year := {case["sell"][0]}, month := {case["sell"][1]}, day := {case["sell"][2]} }} : CivilDate), '
-        f'{case["slab"][0]}, {case["slab"][1]}, '
-        f'{lean_int_list(_expected(results, case["id"]))})'
+        f"({str(case['is_equity']).lower()}, "
+        f"({{ year := {case['buy'][0]}, month := {case['buy'][1]}, day := {case['buy'][2]} }} : CivilDate), "
+        f"({{ year := {case['sell'][0]}, month := {case['sell'][1]}, day := {case['sell'][2]} }} : CivilDate), "
+        f"{case['slab'][0]}, {case['slab'][1]}, "
+        f"{lean_int_list(_expected(results, case['id']))})"
         for case in vectors["classification"]
     )
     vectors_text = f"""{BANNER}

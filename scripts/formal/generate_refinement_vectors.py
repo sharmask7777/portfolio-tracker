@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# ruff: noqa: E501, PLR2004
 """Generate the shared Lean/Rust refinement vector corpus.
 
 The corpus is deterministic (fixed seed). Rust and Lean consume the same numbers,
@@ -141,9 +142,7 @@ def classification_cases() -> list[dict]:
         sell = _random_valid_date(rng)
         if sell < buy:
             buy, sell = sell, buy
-        rows.append(
-            (rng.random() < 0.5, buy, sell, SLAB_OPTIONS[rng.randrange(len(SLAB_OPTIONS))])
-        )
+        rows.append((rng.random() < 0.5, buy, sell, SLAB_OPTIONS[rng.randrange(len(SLAB_OPTIONS))]))
     return [
         {
             "id": f"class.{index:04d}",
@@ -197,7 +196,9 @@ def grandfathering_cases() -> list[dict]:
             "grandfather_nav": fmv,
             "is_anchor": is_anchor,
         }
-        for index, (is_equity, buy, sell, units, actual_nav, sell_nav, fmv, is_anchor) in enumerate(rows)
+        for index, (is_equity, buy, sell, units, actual_nav, sell_nav, fmv, is_anchor) in enumerate(
+            rows
+        )
     ]
 
 
@@ -206,9 +207,7 @@ def loss_set_off_cases() -> list[dict]:
     rng = random.Random(SEED + 4)
     rows = [(1000, 500, -200), (-1000, 500, 200), (1000, -500, -200), (-1000, -500, -200)]
     while len(rows) < LOSS_SET_OFF_COUNT:
-        rows.append(
-            tuple(rng.randint(-PAISE_BOUND, PAISE_BOUND) for _ in range(3))
-        )
+        rows.append(tuple(rng.randint(-PAISE_BOUND, PAISE_BOUND) for _ in range(3)))
     return [
         {"id": f"setoff.{index:04d}", "stcg": stcg, "ltcg": ltcg, "slab": slab}
         for index, (stcg, ltcg, slab) in enumerate(rows)
@@ -299,37 +298,37 @@ def render() -> dict[Path, str]:
 
     arithmetic_ids = ", ".join(f'"{case["id"]}"' for case in arithmetic)
     arithmetic_pairs = ",\n    ".join(
-        f'({case["num"]}_i128, {case["den"]}_i128)' for case in arithmetic
+        f"({case['num']}_i128, {case['den']}_i128)" for case in arithmetic
     )
     date_ids = ", ".join(f'"{case["id"]}"' for case in dates)
     date_rows = ",\n    ".join(
-        f'({case["year"]}, {case["month"]}, {case["day"]}, {case["offset"]})' for case in dates
+        f"({case['year']}, {case['month']}, {case['day']}, {case['offset']})" for case in dates
     )
     classification_ids = ", ".join(f'"{case["id"]}"' for case in classification)
     classification_rows = ",\n    ".join(
-        f'({str(case["is_equity"]).lower()}, ({_ints(case["buy"])}), '
-        f'({_ints(case["sell"])}), ({_ints(case["slab"])}))'
+        f"({str(case['is_equity']).lower()}, ({_ints(case['buy'])}), "
+        f"({_ints(case['sell'])}), ({_ints(case['slab'])}))"
         for case in classification
     )
     grandfathering_ids = ", ".join(f'"{case["id"]}"' for case in grandfathering)
     grandfathering_rows = ",\n    ".join(
-        f'({str(case["is_equity"]).lower()}, ({_ints(case["buy"])}), ({_ints(case["sell"])}), '
-        f'{case["units"]}_i128, {case["actual_nav"]}_i128, {case["sell_nav"]}_i128, '
-        f'{("Some(" + str(case["grandfather_nav"]) + ")") if case["grandfather_nav"] is not None else "None"}, '
-        f'{str(case["is_anchor"]).lower()})'
+        f"({str(case['is_equity']).lower()}, ({_ints(case['buy'])}), ({_ints(case['sell'])}), "
+        f"{case['units']}_i128, {case['actual_nav']}_i128, {case['sell_nav']}_i128, "
+        f"{('Some(' + str(case['grandfather_nav']) + ')') if case['grandfather_nav'] is not None else 'None'}, "
+        f"{str(case['is_anchor']).lower()})"
         for case in grandfathering
     )
     loss_set_off_ids = ", ".join(f'"{case["id"]}"' for case in loss_set_off)
     loss_set_off_rows = ",\n    ".join(
-        f'({case["stcg"]}_i128, {case["ltcg"]}_i128, {case["slab"]}_i128)' for case in loss_set_off
+        f"({case['stcg']}_i128, {case['ltcg']}_i128, {case['slab']}_i128)" for case in loss_set_off
     )
     advance_tax_ids = ", ".join(f'"{case["id"]}"' for case in advance_tax)
     advance_tax_rows = ",\n    ".join(
-        f'({case["year"]}, {case["month"]}, {case["day"]})' for case in advance_tax
+        f"({case['year']}, {case['month']}, {case['day']})" for case in advance_tax
     )
     performance_guard_ids = ", ".join(f'"{case["id"]}"' for case in performance_guard)
     performance_guard_rows = ",\n    ".join(
-        f'({case["days"]}_i64, {case["invested"]}_i128, {case["redeemed"]}_i128)'
+        f"({case['days']}_i64, {case['invested']}_i128, {case['redeemed']}_i128)"
         for case in performance_guard
     )
     rust_text = f"""// @generated
