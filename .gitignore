@@ -42,6 +42,8 @@ mobile/ios/
 # Canonical formal reference data (security catalog) is committed source-of-truth.
 !backend-rs/formal/data/
 !backend-rs/formal/data/*.json
+# Lean dependency manifest is required by lean-action / lake in CI.
+!backend-rs/formal/lean/lake-manifest.json
 !*.toml
 
 appdata/
