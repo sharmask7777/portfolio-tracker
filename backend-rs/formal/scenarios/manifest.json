@@ -80,7 +80,7 @@
     { "path": "backend-rs/crates/portfolio-api/tests/nav_sync_test.rs", "reason": "io_integration", "native_tests": 0 },
     { "path": "backend-rs/crates/portfolio-api/tests/pairing_test.rs", "reason": "io_integration", "native_tests": 0 },
     { "path": "backend-rs/crates/portfolio-cli/tests/cli_tests.rs", "reason": "io_integration", "native_tests": 8 },
-    { "path": "backend-rs/crates/portfolio-core/tests/architecture_invariants_test.rs", "reason": "architecture_guard", "native_tests": 4 },
+    { "path": "backend-rs/crates/portfolio-core/tests/architecture_invariants_test.rs", "reason": "architecture_guard", "native_tests": 5 },
     { "path": "backend-rs/crates/portfolio-core/tests/classification_test.rs", "reason": "display_labels", "native_tests": 2 },
     { "path": "backend-rs/crates/portfolio-core/tests/proptests.rs", "reason": "property_suite", "native_tests": 9 },
     { "path": "backend-rs/crates/portfolio-core/tests/tax_oracle_test.rs", "reason": "oracle", "native_tests": 5 },
