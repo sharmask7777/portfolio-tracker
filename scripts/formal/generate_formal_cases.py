@@ -4504,6 +4504,7 @@ def render_statutory_rust(data: dict) -> str:
         lines.extend(
             [
                 f"/// Statutory `{key}` date ({dates[key]}).",
+                "#[rustfmt::skip]",
                 f"pub const {name}: CivilDate = CivilDate::new({year}, {month}, {day});",
                 "",
             ]
@@ -4511,6 +4512,7 @@ def render_statutory_rust(data: dict) -> str:
     lines.extend(
         [
             "/// Cost-inflation index for a financial-year start year.",
+            "#[rustfmt::skip]",
             "pub const fn cost_inflation_index(fy_start_year: i32) -> Option<u32> {",
             "    match fy_start_year {",
         ]
@@ -4523,6 +4525,7 @@ def render_statutory_rust(data: dict) -> str:
         lines.extend(
             [
                 f"/// Statutory rate `{key}`.",
+                "#[rustfmt::skip]",
                 f"pub const {name}: Rate = Rate {{ numerator: {numerator}, denominator: {denominator} }};",
                 "",
             ]
@@ -4531,6 +4534,7 @@ def render_statutory_rust(data: dict) -> str:
     lines.extend(
         [
             "/// Statutory health and education cess rate.",
+            "#[rustfmt::skip]",
             f"pub const CESS_RATE: Rate = Rate {{ numerator: {numerator}, denominator: {denominator} }};",
             "",
         ]
@@ -4542,6 +4546,7 @@ def render_statutory_rust(data: dict) -> str:
         lines.extend(
             [
                 "/// Section 112A exemption limit in paise.",
+                "#[rustfmt::skip]",
                 f"pub const {name}: Paise = {data['section_112a_exemption'][key]};",
                 "",
             ]

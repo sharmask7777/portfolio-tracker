@@ -357,7 +357,10 @@ fn asserts_a_value(body: &str) -> bool {
             Some(end) => &window[..end],
             None => window,
         };
-        if ["==", "<=", ">=", "<", ">"].iter().any(|op| window.contains(op)) {
+        if ["==", "<=", ">=", "<", ">"]
+            .iter()
+            .any(|op| window.contains(op))
+        {
             return true;
         }
         rest = &rest[position + 1..];

@@ -9,15 +9,19 @@ use crate::arithmetic::{Paise, Rate};
 use crate::date::CivilDate;
 
 /// Statutory `grandfather` date (2018-01-31).
+#[rustfmt::skip]
 pub const GRANDFATHER_DATE: CivilDate = CivilDate::new(2018, 1, 31);
 
 /// Statutory `budget_2024` date (2024-07-23).
+#[rustfmt::skip]
 pub const BUDGET_2024_DATE: CivilDate = CivilDate::new(2024, 7, 23);
 
 /// Statutory `debt_new_regime` date (2023-04-01).
+#[rustfmt::skip]
 pub const DEBT_NEW_REGIME_DATE: CivilDate = CivilDate::new(2023, 4, 1);
 
 /// Cost-inflation index for a financial-year start year.
+#[rustfmt::skip]
 pub const fn cost_inflation_index(fy_start_year: i32) -> Option<u32> {
     match fy_start_year {
         2001 => Some(100),
@@ -50,31 +54,41 @@ pub const fn cost_inflation_index(fy_start_year: i32) -> Option<u32> {
 }
 
 /// Statutory rate `equity_stcg_pre_budget`.
+#[rustfmt::skip]
 pub const RATE_EQUITY_STCG_PRE_BUDGET: Rate = Rate { numerator: 3, denominator: 20 };
 
 /// Statutory rate `equity_stcg_post_budget`.
+#[rustfmt::skip]
 pub const RATE_EQUITY_STCG_POST_BUDGET: Rate = Rate { numerator: 1, denominator: 5 };
 
 /// Statutory rate `equity_ltcg_pre_budget`.
+#[rustfmt::skip]
 pub const RATE_EQUITY_LTCG_PRE_BUDGET: Rate = Rate { numerator: 1, denominator: 10 };
 
 /// Statutory rate `equity_ltcg_post_budget`.
+#[rustfmt::skip]
 pub const RATE_EQUITY_LTCG_POST_BUDGET: Rate = Rate { numerator: 1, denominator: 8 };
 
 /// Statutory rate `debt_ltcg_pre_budget`.
+#[rustfmt::skip]
 pub const RATE_DEBT_LTCG_PRE_BUDGET: Rate = Rate { numerator: 1, denominator: 5 };
 
 /// Statutory rate `debt_ltcg_post_budget`.
+#[rustfmt::skip]
 pub const RATE_DEBT_LTCG_POST_BUDGET: Rate = Rate { numerator: 1, denominator: 8 };
 
 /// Statutory rate `default_slab`.
+#[rustfmt::skip]
 pub const RATE_DEFAULT_SLAB: Rate = Rate { numerator: 3, denominator: 10 };
 
 /// Statutory health and education cess rate.
+#[rustfmt::skip]
 pub const CESS_RATE: Rate = Rate { numerator: 1, denominator: 25 };
 
 /// Section 112A exemption limit in paise.
+#[rustfmt::skip]
 pub const EXEMPTION_LIMIT_PRE_BUDGET_2024: Paise = 10000000;
 
 /// Section 112A exemption limit in paise.
+#[rustfmt::skip]
 pub const EXEMPTION_LIMIT_BUDGET_2024: Paise = 12500000;

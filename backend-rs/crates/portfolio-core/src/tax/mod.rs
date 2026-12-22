@@ -3031,7 +3031,11 @@ mod conformance_proptests_totals {
         Money::new(Decimal::from_i128_with_scale(i128::from(value), 2))
     }
 
-    fn realized_gain(section: TaxSection, gain: Money, quarter: Option<AdvanceTaxQuarter>) -> RealizedGain {
+    fn realized_gain(
+        section: TaxSection,
+        gain: Money,
+        quarter: Option<AdvanceTaxQuarter>,
+    ) -> RealizedGain {
         RealizedGain {
             asset_name: "Test Fund".to_string(),
             folio_number: None,

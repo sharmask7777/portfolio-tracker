@@ -20,7 +20,9 @@ use portfolio_exact::tax::rules::{
     ExitLoadCategory, SellSimulationInput, exit_load_amount, exit_load_rate, harvest_cap,
     harvestable_gain, is_lot_locked, simulate_sell_numeric,
 };
-use portfolio_exact::tax::{HoldingKind, TaxClass, TaxKind, TaxSectionKind, calculate_gain_with_expenses, classify};
+use portfolio_exact::tax::{
+    HoldingKind, TaxClass, TaxKind, TaxSectionKind, calculate_gain_with_expenses, classify,
+};
 
 /// Checks one Section 70 loss set-off scenario against the exact kernel.
 pub fn check_loss_set_off_case(
@@ -572,10 +574,15 @@ fn property_exit_load_nonnegative() {
 }
 
 fn classify_checked(is_equity: bool, buy: CivilDate, sell: CivilDate) -> Option<TaxClass> {
-    classify(is_equity, buy, sell, Rate {
-        numerator: 3,
-        denominator: 10,
-    })
+    classify(
+        is_equity,
+        buy,
+        sell,
+        Rate {
+            numerator: 3,
+            denominator: 10,
+        },
+    )
     .ok()
 }
 
@@ -606,39 +613,49 @@ fn property_classification_cutoffs() {
     assert!(same_day.holding_days == 0);
     assert!(same_day.holding_kind == HoldingKind::ShortTerm);
 
-    let Some(pre_budget) =
-        classify_checked(true, CivilDate::new(2022, 7, 23), CivilDate::new(2024, 7, 22))
-    else {
+    let Some(pre_budget) = classify_checked(
+        true,
+        CivilDate::new(2022, 7, 23),
+        CivilDate::new(2024, 7, 22),
+    ) else {
         assert!(false);
         return;
     };
-    let Some(post_budget) =
-        classify_checked(true, CivilDate::new(2022, 7, 23), CivilDate::new(2024, 7, 23))
-    else {
+    let Some(post_budget) = classify_checked(
+        true,
+        CivilDate::new(2022, 7, 23),
+        CivilDate::new(2024, 7, 23),
+    ) else {
         assert!(false);
         return;
     };
     assert!(pre_budget.section_kind == TaxSectionKind::Sec112A10);
     assert!(post_budget.section_kind == TaxSectionKind::Sec112A12_5);
 
-    let Some(pre_50aa) =
-        classify_checked(false, CivilDate::new(2020, 1, 1), CivilDate::new(2024, 6, 1))
-    else {
+    let Some(pre_50aa) = classify_checked(
+        false,
+        CivilDate::new(2020, 1, 1),
+        CivilDate::new(2024, 6, 1),
+    ) else {
         assert!(false);
         return;
     };
-    let Some(post_50aa) =
-        classify_checked(false, CivilDate::new(2023, 4, 1), CivilDate::new(2024, 6, 1))
-    else {
+    let Some(post_50aa) = classify_checked(
+        false,
+        CivilDate::new(2023, 4, 1),
+        CivilDate::new(2024, 6, 1),
+    ) else {
         assert!(false);
         return;
     };
     assert!(pre_50aa.section_kind == TaxSectionKind::Sec112Debt20);
     assert!(post_50aa.section_kind == TaxSectionKind::Sec50AA);
 
-    let Some(day_before) =
-        classify_checked(true, CivilDate::new(2023, 3, 1), CivilDate::new(2024, 2, 29))
-    else {
+    let Some(day_before) = classify_checked(
+        true,
+        CivilDate::new(2023, 3, 1),
+        CivilDate::new(2024, 2, 29),
+    ) else {
         assert!(false);
         return;
     };
@@ -735,9 +752,21 @@ fn property_itr_table_f_symmetry() {
     let gain1: i32 = kani::any();
     let gain2: i32 = kani::any();
     let points = [
-        gain_point(AdvanceTaxQuarter::Q1, TaxSectionKind::Sec112A12_5, i128::from(gain0)),
-        gain_point(AdvanceTaxQuarter::Q2A, TaxSectionKind::Sec112Debt20, i128::from(gain1)),
-        gain_point(AdvanceTaxQuarter::Q2B, TaxSectionKind::Sec50AA, i128::from(gain2)),
+        gain_point(
+            AdvanceTaxQuarter::Q1,
+            TaxSectionKind::Sec112A12_5,
+            i128::from(gain0),
+        ),
+        gain_point(
+            AdvanceTaxQuarter::Q2A,
+            TaxSectionKind::Sec112Debt20,
+            i128::from(gain1),
+        ),
+        gain_point(
+            AdvanceTaxQuarter::Q2B,
+            TaxSectionKind::Sec50AA,
+            i128::from(gain2),
+        ),
     ];
     let totals = match table_f_quarter_totals(&points) {
         Ok(value) => value,
@@ -760,8 +789,7 @@ fn previous_day(date: CivilDate) -> Option<CivilDate> {
     }
     if date.month > 1 {
         let month = date.month - 1;
-        return days_in_month(date.year, month)
-            .map(|day| CivilDate::new(date.year, month, day));
+        return days_in_month(date.year, month).map(|day| CivilDate::new(date.year, month, day));
     }
     Some(CivilDate::new(date.year.checked_sub(1)?, 12, 31))
 }
@@ -785,7 +813,10 @@ fn property_dates_add_months_clamp() {
     };
     kani::assume(day >= 1 && day <= dim);
     kani::assume(offset >= -24 && offset <= 24);
-    let shifted = match add_months(CivilDate::new(i32::from(year), month, day), i32::from(offset)) {
+    let shifted = match add_months(
+        CivilDate::new(i32::from(year), month, day),
+        i32::from(offset),
+    ) {
         Ok(value) => value,
         Err(_) => {
             assert!(false);

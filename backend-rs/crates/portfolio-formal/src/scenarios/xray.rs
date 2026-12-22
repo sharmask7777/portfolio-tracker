@@ -309,7 +309,12 @@ fn property_xray_normalize_four() {
 }
 
 /// Cross-multiplied rational equality with a positive actual denominator.
-fn rate_matches(actual_num: i128, actual_den: i128, expected_num: i128, expected_den: i128) -> bool {
+fn rate_matches(
+    actual_num: i128,
+    actual_den: i128,
+    expected_num: i128,
+    expected_den: i128,
+) -> bool {
     actual_den > 0 && actual_num * expected_den == expected_num * actual_den
 }
 
@@ -321,7 +326,11 @@ pub fn check_overlap_self_case(entries: &[WeightInput], expected_self: i128) {
         input[index] = WeightEntry::new(entry.stock_id, entry.weight);
     }
     let mut common = [OverlapEntry::EMPTY; MAX_OVERLAP_FIXTURE_ENTRIES];
-    match weighted_overlap(&input[..entries.len()], &input[..entries.len()], &mut common) {
+    match weighted_overlap(
+        &input[..entries.len()],
+        &input[..entries.len()],
+        &mut common,
+    ) {
         Ok(summary) => assert!(summary.overlap == expected_self),
         Err(_) => assert!(false),
     }

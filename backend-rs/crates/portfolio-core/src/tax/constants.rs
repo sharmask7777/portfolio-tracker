@@ -14,11 +14,8 @@ use crate::types::Money;
 /// Convert a kernel civil date to `chrono::NaiveDate` for a statutory constant.
 macro_rules! statutory_naive_date {
     ($constant:path) => {
-        match NaiveDate::from_ymd_opt(
-            $constant.year,
-            $constant.month as u32,
-            $constant.day as u32,
-        ) {
+        match NaiveDate::from_ymd_opt($constant.year, $constant.month as u32, $constant.day as u32)
+        {
             Some(date) => date,
             None => panic!("invalid statutory date"),
         }
@@ -26,10 +23,12 @@ macro_rules! statutory_naive_date {
 }
 
 /// Statutory date for Section 55(2)(ac) LTCG Grandfathering (31 January 2018).
-pub const GRANDFATHER_DATE: NaiveDate = statutory_naive_date!(portfolio_exact::tax::GRANDFATHER_DATE);
+pub const GRANDFATHER_DATE: NaiveDate =
+    statutory_naive_date!(portfolio_exact::tax::GRANDFATHER_DATE);
 
 /// Budget 2024 effective enactment date (23 July 2024).
-pub const BUDGET_2024_DATE: NaiveDate = statutory_naive_date!(portfolio_exact::tax::BUDGET_2024_DATE);
+pub const BUDGET_2024_DATE: NaiveDate =
+    statutory_naive_date!(portfolio_exact::tax::BUDGET_2024_DATE);
 
 /// Finance Act 2023 Section 50AA effective purchase date for specified mutual funds (01 April 2023).
 pub const DEBT_NEW_REGIME_DATE: NaiveDate =

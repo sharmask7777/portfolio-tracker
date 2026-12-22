@@ -8,9 +8,8 @@ use portfolio_core::holdings::{Transaction, TransactionType};
 use portfolio_core::performance::{PerformanceOptions, get_metrics};
 use portfolio_core::tax::{
     AdvanceTaxQuarter, TaxInvariantError, TaxReport, TaxSection, TaxType, calculate_portfolio_tax,
-    compute_deemed_cost,
-    calculate_unrealized_tax, get_exit_load, simulate_sell_transactions_with_metadata,
-    verify_itr_invariants,
+    calculate_unrealized_tax, compute_deemed_cost, get_exit_load,
+    simulate_sell_transactions_with_metadata, verify_itr_invariants,
 };
 use portfolio_core::types::{AssetType, Money, Nav, Units};
 
@@ -1062,15 +1061,11 @@ fn field_bool(item: &serde_json::Value, key: &str) -> bool {
 }
 
 fn fixture_optional_nav(item: &serde_json::Value, key: &str) -> Option<Nav> {
-    item.get(key)
-        .and_then(serde_json::Value::as_str)
-        .map(nav)
+    item.get(key).and_then(serde_json::Value::as_str).map(nav)
 }
 
 /// Runs `compute_deemed_cost` on one canonical branch fixture.
-fn run_deemed_cost_case(
-    id: &str,
-) -> (Money, bool, Nav, Money) {
+fn run_deemed_cost_case(id: &str) -> (Money, bool, Nav, Money) {
     let item = fixture_item("deemed_cost_cases", id);
     let (deemed_cost, is_grandfathered, _status, fmv_nav, total_fmv) = compute_deemed_cost(
         fixture_date(field_str(item, "buy_date")),

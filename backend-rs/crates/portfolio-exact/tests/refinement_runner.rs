@@ -10,9 +10,7 @@ use portfolio_exact::arithmetic::Rate;
 use portfolio_exact::date::{AdvanceTaxQuarter, CivilDate, advance_tax_quarter};
 use portfolio_exact::performance::{XirrGuardDecision, xirr_guard};
 use portfolio_exact::tax::loss_setoff::apply_capital_loss_set_off_with_slab;
-use portfolio_exact::tax::{
-    HoldingKind, TaxKind, TaxSectionKind, classify, compute_deemed_cost,
-};
+use portfolio_exact::tax::{HoldingKind, TaxKind, TaxSectionKind, classify, compute_deemed_cost};
 
 include!("refinement_vectors.rs");
 
@@ -30,9 +28,13 @@ fn emit_refinement_observations() {
 #[ignore = "run by verify-formal.sh"]
 fn emit_date_observations() {
     for (id, (year, month, day, offset)) in DATE_IDS.iter().zip(DATE_CASES.iter()) {
-        let result = portfolio_exact::date::add_months(CivilDate::new(*year, *month, *day), *offset)
-            .expect("refinement vectors must be valid dates");
-        println!("REFINE|{id}|1,{},{},{}", result.year, result.month, result.day);
+        let result =
+            portfolio_exact::date::add_months(CivilDate::new(*year, *month, *day), *offset)
+                .expect("refinement vectors must be valid dates");
+        println!(
+            "REFINE|{id}|1,{},{},{}",
+            result.year, result.month, result.day
+        );
     }
 }
 
@@ -67,10 +69,10 @@ fn section_ordinal(section: TaxSectionKind) -> i128 {
 #[test]
 #[ignore = "run by verify-formal.sh"]
 fn emit_classification_observations() {
-    for (id, (is_equity, (buy_year, buy_month, buy_day), (sell_year, sell_month, sell_day), slab)) in
-        CLASSIFICATION_IDS
-            .iter()
-            .zip(CLASSIFICATION_CASES.iter())
+    for (
+        id,
+        (is_equity, (buy_year, buy_month, buy_day), (sell_year, sell_month, sell_day), slab),
+    ) in CLASSIFICATION_IDS.iter().zip(CLASSIFICATION_CASES.iter())
     {
         let result = classify(
             *is_equity,
