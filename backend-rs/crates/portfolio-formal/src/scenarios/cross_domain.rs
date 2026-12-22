@@ -13,10 +13,9 @@ use portfolio_exact::arithmetic::{
 };
 use portfolio_exact::date::{CivilDate, days_between};
 use portfolio_exact::decision::{
-    AssetKind, CasTxType, classify_cas_tx_type_from_hits, domestic_equity_from_keyword_presence,
-    find_owned_profile_index, has_regular_plan_drag, has_scheme_proliferation,
-    has_single_stock_concentration, is_domestic_equity_name, is_elss_name, is_equity_for_asset,
-    normalize_cas_tx_type, profile_owned_by,
+    AssetKind, CasTxType, find_owned_profile_index, has_regular_plan_drag,
+    has_scheme_proliferation, has_single_stock_concentration, is_domestic_equity_name,
+    is_elss_name, is_equity_for_asset, normalize_cas_tx_type, profile_owned_by,
 };
 use portfolio_exact::fifo::{
     FifoSummary, KernelDepletion, KernelLot, KernelTransaction, replay_lots_in_place,
@@ -792,18 +791,6 @@ pub fn check_elss_scheme_decision(kind: AssetKind, name_bytes: &[u8], expected: 
 /// Checks one pure CAS transaction-type decision.
 pub fn check_cas_tx_type_decision(raw_bytes: &[u8], expected: CasTxType) {
     assert!(normalize_cas_tx_type(raw_bytes) == expected);
-}
-
-/// Checks the pure CAS keyword-precedence decision projection from a
-/// generator-resolved hit mask.
-pub fn check_cas_tx_hits_decision(hits: u32, expected: CasTxType) {
-    assert!(classify_cas_tx_type_from_hits(hits) == expected);
-}
-
-/// Checks the pure domestic-equity negation projection from a
-/// generator-resolved keyword-presence bit.
-pub fn check_domestic_equity_presence_decision(present: bool, expected: bool) {
-    assert!(domestic_equity_from_keyword_presence(present) == expected);
 }
 
 /// Checks one asset-kind flag projection.

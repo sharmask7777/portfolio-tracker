@@ -1898,39 +1898,39 @@ theorem scenario_defensive_section_50aa_debt_loss_set_off_with_stcg :
         checkFyHelpers := false } = true := by decide
 
 theorem scenario_defensive_normalize_cas_tx_type_ordering :
-    CrossDomain.certifyCasTxHitsDecision 1025 CrossDomain.CasTxType.reversal &&
-    CrossDomain.certifyCasTxHitsDecision 384 CrossDomain.CasTxType.dividendReinvest &&
-    CrossDomain.certifyCasTxHitsDecision 4224 CrossDomain.CasTxType.dividendReinvest &&
-    CrossDomain.certifyCasTxHitsDecision 4 CrossDomain.CasTxType.swp &&
-    CrossDomain.certifyCasTxHitsDecision 8 CrossDomain.CasTxType.stpIn &&
-    CrossDomain.certifyCasTxHitsDecision 16 CrossDomain.CasTxType.stpOut &&
-    CrossDomain.certifyCasTxHitsDecision 4608 CrossDomain.CasTxType.bonus = true := by decide
+    CrossDomain.certifyCasTxTypeDecision ((CrossDomain.bytesOf "SIP Reversal")) CrossDomain.CasTxType.reversal &&
+    CrossDomain.certifyCasTxTypeDecision ((CrossDomain.bytesOf "Dividend Reinvestment")) CrossDomain.CasTxType.dividendReinvest &&
+    CrossDomain.certifyCasTxTypeDecision ((CrossDomain.bytesOf "Purchase Reinvest")) CrossDomain.CasTxType.dividendReinvest &&
+    CrossDomain.certifyCasTxTypeDecision ((CrossDomain.bytesOf "SWP")) CrossDomain.CasTxType.swp &&
+    CrossDomain.certifyCasTxTypeDecision ((CrossDomain.bytesOf "STP In")) CrossDomain.CasTxType.stpIn &&
+    CrossDomain.certifyCasTxTypeDecision ((CrossDomain.bytesOf "STP Out")) CrossDomain.CasTxType.stpOut &&
+    CrossDomain.certifyCasTxTypeDecision ((CrossDomain.bytesOf "Bonus Allotment")) CrossDomain.CasTxType.bonus = true := by decide
 
 theorem scenario_defensive_classification_and_parser_and_insights_coverage :
-    CrossDomain.certifyDomesticEquityPresenceDecision true false &&
-    CrossDomain.certifyDomesticEquityPresenceDecision true false &&
-    CrossDomain.certifyDomesticEquityPresenceDecision true false &&
-    CrossDomain.certifyDomesticEquityPresenceDecision true false &&
-    CrossDomain.certifyDomesticEquityPresenceDecision true false &&
-    CrossDomain.certifyDomesticEquityPresenceDecision true false &&
-    CrossDomain.certifyDomesticEquityPresenceDecision false true &&
-    CrossDomain.certifyCasTxHitsDecision 4097 CrossDomain.CasTxType.reversal &&
-    CrossDomain.certifyCasTxHitsDecision 2 CrossDomain.CasTxType.stampDuty &&
-    CrossDomain.certifyCasTxHitsDecision 4 CrossDomain.CasTxType.swp &&
-    CrossDomain.certifyCasTxHitsDecision 8 CrossDomain.CasTxType.stpIn &&
-    CrossDomain.certifyCasTxHitsDecision 16 CrossDomain.CasTxType.stpOut &&
-    CrossDomain.certifyCasTxHitsDecision 32 CrossDomain.CasTxType.switchIn &&
-    CrossDomain.certifyCasTxHitsDecision 64 CrossDomain.CasTxType.switchOut &&
-    CrossDomain.certifyCasTxHitsDecision 384 CrossDomain.CasTxType.dividendReinvest &&
-    CrossDomain.certifyCasTxHitsDecision 256 CrossDomain.CasTxType.dividendPayout &&
-    CrossDomain.certifyCasTxHitsDecision 4608 CrossDomain.CasTxType.bonus &&
-    CrossDomain.certifyCasTxHitsDecision 1024 CrossDomain.CasTxType.sip &&
-    CrossDomain.certifyCasTxHitsDecision 2048 CrossDomain.CasTxType.redemption &&
-    CrossDomain.certifyCasTxHitsDecision 4096 CrossDomain.CasTxType.purchase &&
-    CrossDomain.certifyCasTxHitsDecision 4096 CrossDomain.CasTxType.purchase &&
-    CrossDomain.certifyCasTxHitsDecision 4096 CrossDomain.CasTxType.purchase &&
-    CrossDomain.certifyCasTxHitsDecision 4096 CrossDomain.CasTxType.purchase &&
-    CrossDomain.certifyCasTxHitsDecision 0 CrossDomain.CasTxType.other &&
+    CrossDomain.certifyDomesticEquityDecision ((CrossDomain.bytesOf "Aditya Birla Sun Life Liquid Fund")) false &&
+    CrossDomain.certifyDomesticEquityDecision ((CrossDomain.bytesOf "HDFC Short Term Debt Fund")) false &&
+    CrossDomain.certifyDomesticEquityDecision ((CrossDomain.bytesOf "ICICI Prudential Multi Asset Fund")) false &&
+    CrossDomain.certifyDomesticEquityDecision ((CrossDomain.bytesOf "Nippon India Gold ETF")) false &&
+    CrossDomain.certifyDomesticEquityDecision ((CrossDomain.bytesOf "SBI International Global Opportunities Fund")) false &&
+    CrossDomain.certifyDomesticEquityDecision ((CrossDomain.bytesOf "Franklin Templeton Treasury Bill Fund")) false &&
+    CrossDomain.certifyDomesticEquityDecision ((CrossDomain.bytesOf "UTI Nifty 50 Index Fund")) true &&
+    CrossDomain.certifyCasTxTypeDecision ((CrossDomain.bytesOf "REVERSAL OF PURCHASE")) CrossDomain.CasTxType.reversal &&
+    CrossDomain.certifyCasTxTypeDecision ((CrossDomain.bytesOf "STAMP DUTY CHARGED")) CrossDomain.CasTxType.stampDuty &&
+    CrossDomain.certifyCasTxTypeDecision ((CrossDomain.bytesOf "SYSTEMATIC WITHDRAWAL PLAN")) CrossDomain.CasTxType.swp &&
+    CrossDomain.certifyCasTxTypeDecision ((CrossDomain.bytesOf "STP IN FROM SCHEME")) CrossDomain.CasTxType.stpIn &&
+    CrossDomain.certifyCasTxTypeDecision ((CrossDomain.bytesOf "STP OUT TO SCHEME")) CrossDomain.CasTxType.stpOut &&
+    CrossDomain.certifyCasTxTypeDecision ((CrossDomain.bytesOf "SWITCH IN FROM OTHER")) CrossDomain.CasTxType.switchIn &&
+    CrossDomain.certifyCasTxTypeDecision ((CrossDomain.bytesOf "SWITCH OUT TO OTHER")) CrossDomain.CasTxType.switchOut &&
+    CrossDomain.certifyCasTxTypeDecision ((CrossDomain.bytesOf "DIVIDEND REINVESTMENT")) CrossDomain.CasTxType.dividendReinvest &&
+    CrossDomain.certifyCasTxTypeDecision ((CrossDomain.bytesOf "IDCW PAYOUT")) CrossDomain.CasTxType.dividendPayout &&
+    CrossDomain.certifyCasTxTypeDecision ((CrossDomain.bytesOf "BONUS ISSUE ALLOTMENT")) CrossDomain.CasTxType.bonus &&
+    CrossDomain.certifyCasTxTypeDecision ((CrossDomain.bytesOf "SIP REGISTRATION INSTALLMENT")) CrossDomain.CasTxType.sip &&
+    CrossDomain.certifyCasTxTypeDecision ((CrossDomain.bytesOf "REDEMPTION PROCEEDS")) CrossDomain.CasTxType.redemption &&
+    CrossDomain.certifyCasTxTypeDecision ((CrossDomain.bytesOf "PURCHASE OF UNITS")) CrossDomain.CasTxType.purchase &&
+    CrossDomain.certifyCasTxTypeDecision ((CrossDomain.bytesOf "BUY TRANSACTION")) CrossDomain.CasTxType.purchase &&
+    CrossDomain.certifyCasTxTypeDecision ((CrossDomain.bytesOf "NFO ALLOTMENT")) CrossDomain.CasTxType.purchase &&
+    CrossDomain.certifyCasTxTypeDecision ((CrossDomain.bytesOf "ALLOTMENT UNITS")) CrossDomain.CasTxType.purchase &&
+    CrossDomain.certifyCasTxTypeDecision ((CrossDomain.bytesOf "UNRECOGNIZED TRANSACTION")) CrossDomain.CasTxType.other &&
     CrossDomain.certifyInsightCase
       { regularPlanPositive := false
         savingsPositive := false

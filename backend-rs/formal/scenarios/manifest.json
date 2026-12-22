@@ -1425,7 +1425,7 @@
           "id": "gold_silver_and_international_funds_are_not_equity"
         }
       },
-      "projection": "pure domestic-equity decision projection via allocation-free keyword kernel; string classification remains authority in auditor_defensive_test.rs"
+      "projection": "exact restriction-free domestic-equity decision over raw fixture names via allocation-free keyword kernel; string classification remains authority in auditor_defensive_test.rs"
     },
     {
       "id": "defensive.grandfathering_not_applied_to_short_term_redemptions",
@@ -1473,7 +1473,7 @@
           "id": "normalize_cas_tx_type_ordering"
         }
       },
-      "projection": "pure CAS keyword-precedence decision projection from generator-resolved hit masks; raw-string normalization remains in auditor_defensive_test.rs"
+      "projection": "exact allocation-free CAS keyword-precedence decision over raw fixture transaction-type strings; raw-string wrapper normalization remains in auditor_defensive_test.rs"
     },
     {
       "id": "defensive.classification_and_parser_and_insights_coverage",
@@ -1489,7 +1489,7 @@
           "id": "classification_and_parser_and_insights_coverage"
         }
       },
-      "projection": "pure domestic-equity presence, CAS keyword-precedence hit-mask, and insight-threshold decision projections; generator-side keyword hit resolution, AssetCategory display/color formatting, and insight message strings remain in auditor_defensive_test.rs"
+      "projection": "exact domestic-equity name decision and CAS keyword-precedence decision over raw fixture strings, plus insight-threshold decision projection; AssetCategory display/color formatting and insight message strings remain in auditor_defensive_test.rs"
     },
     {
       "id": "defensive.tax_rules_exit_load_and_simulation_defensive_coverage",

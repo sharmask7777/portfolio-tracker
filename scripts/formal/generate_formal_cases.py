@@ -2716,38 +2716,6 @@ def make_asset_equity_check(kind: str, name: str, expected: bool) -> dict:
 
 
 
-def parser_keyword_hits(raw: str) -> int:
-    lower = raw.strip().lower()
-    hits = 0
-    if "reversal" in lower or "reversed" in lower:
-        hits |= 1
-    if "stamp duty" in lower or "stt" in lower:
-        hits |= 2
-    if "swp" in lower or "systematic withdrawal" in lower:
-        hits |= 4
-    if "stp in" in lower or "stp-in" in lower or "stp_in" in lower:
-        hits |= 8
-    if "stp out" in lower or "stp-out" in lower or "stp_out" in lower:
-        hits |= 16
-    if "switch in" in lower or "switch-in" in lower or "switch_in" in lower:
-        hits |= 32
-    if "switch out" in lower or "switch-out" in lower or "switch_out" in lower:
-        hits |= 64
-    if "reinvest" in lower:
-        hits |= 128
-    if "dividend" in lower or "idcw" in lower:
-        hits |= 256
-    if "bonus" in lower:
-        hits |= 512
-    if "sip" in lower or "systematic investment" in lower:
-        hits |= 1024
-    if "redemption" in lower or "redeem" in lower or "sell" in lower:
-        hits |= 2048
-    if "purchase" in lower or "buy" in lower or "nfo" in lower or "allotment" in lower:
-        hits |= 4096
-    return hits
-
-
 def make_cas_tx_decision_check(raw: str, expected: str) -> dict:
     if expected not in CAS_TX_KIND_LEAN:
         raise ValueError(f"Unknown expected CAS transaction type: {expected!r}")
@@ -2983,40 +2951,23 @@ def defensive_checks(item: dict) -> list[dict]:
     if kind == "loss_set_off":
         return [make_loss_set_off_check(item)]
     if kind == "cas_tx_decisions":
-        checks = []
-        for check in item["checks"]:
-            if check["expected"] not in CAS_TX_KIND_LEAN:
-                raise ValueError(f"Unknown expected CAS transaction type: {check['expected']!r}")
-            checks.append(
-                {
-                    "kind": "cas_tx_hits",
-                    "hits": parser_keyword_hits(check["raw"]),
-                    "expected": check["expected"],
-                    "raw": check["raw"],
-                }
-            )
-        return checks
+        return [
+            make_cas_tx_decision_check(check["raw"], check["expected"])
+            for check in item["checks"]
+        ]
     if kind == "classification_parser_insights":
         checks = [
             {
-                "kind": "domestic_equity_presence",
-                "keyword_present": not domestic_equity_name_decision(check["name"]),
-                "expected": bool(check["expected"]),
+                "kind": "domestic_equity_decision",
                 "name": check["name"],
+                "expected": bool(check["expected"]),
             }
             for check in item["equity_checks"]
         ]
-        for check in item["cas_tx_checks"]:
-            if check["expected"] not in CAS_TX_KIND_LEAN:
-                raise ValueError(f"Unknown expected CAS transaction type: {check['expected']!r}")
-            checks.append(
-                {
-                    "kind": "cas_tx_hits",
-                    "hits": parser_keyword_hits(check["raw"]),
-                    "expected": check["expected"],
-                    "raw": check["raw"],
-                }
-            )
+        checks.extend(
+            make_cas_tx_decision_check(check["raw"], check["expected"])
+            for check in item["cas_tx_checks"]
+        )
         insight = item["insight_input"]
         expected = item["expected_insights"]
         pct_value = Fraction(str(insight["max_single_stock_pct"]))
@@ -3623,15 +3574,10 @@ def render_cross_lean_atom(check: dict) -> str:
             f"CrossDomain.certifyCasTxTypeDecision ({lean_bytes(check['raw'])}) "
             f"{CAS_TX_KIND_LEAN[check['expected']]}"
         )
-    if kind == "cas_tx_hits":
+    if kind == "domestic_equity_decision":
         return (
-            f"CrossDomain.certifyCasTxHitsDecision {check['hits']} "
-            f"{CAS_TX_KIND_LEAN[check['expected']]}"
-        )
-    if kind == "domestic_equity_presence":
-        return (
-            "CrossDomain.certifyDomesticEquityPresenceDecision "
-            f"{lean_bool(check['keyword_present'])} {lean_bool(check['expected'])}"
+            f"CrossDomain.certifyDomesticEquityDecision ({lean_bytes(check['name'])}) "
+            f"{lean_bool(check['expected'])}"
         )
     if kind == "insight":
         return f"""CrossDomain.certifyInsightCase
@@ -3926,17 +3872,10 @@ def render_cross_rust_check(
         {CAS_TX_KIND_RUST[check['expected']]},
     );"""
         )
-    elif kind == "cas_tx_hits":
+    elif kind == "domestic_equity_decision":
         statements.append(
-            f"""    portfolio_formal::scenarios::cross_domain::check_cas_tx_hits_decision(
-        {check['hits']},
-        {CAS_TX_KIND_RUST[check['expected']]},
-    );"""
-        )
-    elif kind == "domestic_equity_presence":
-        statements.append(
-            f"""    portfolio_formal::scenarios::cross_domain::check_domestic_equity_presence_decision(
-        {rust_bool(check['keyword_present'])},
+            f"""    portfolio_formal::scenarios::cross_domain::check_domestic_equity_decision(
+        {rust_bytes(check['name'])},
         {rust_bool(check['expected'])},
     );"""
         )
@@ -4084,6 +4023,7 @@ def render_cross_domain_case(symbol: str, checks: list[dict]) -> tuple[str, str]
     decision_kinds = {
         "asset_equity_decision",
         "cas_tx_decision",
+        "domestic_equity_decision",
         "elss_scheme_decision",
         "elss",
         "profile_deletion",

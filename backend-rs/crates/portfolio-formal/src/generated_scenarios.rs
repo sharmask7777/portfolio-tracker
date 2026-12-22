@@ -3526,136 +3526,136 @@ fn scenario_defensive_section_50aa_debt_loss_set_off_with_stcg() {
 
 #[rustfmt::skip]
 #[kani::proof]
-#[kani::unwind(12)]
+#[kani::unwind(64)]
 fn scenario_defensive_normalize_cas_tx_type_ordering() {
-    portfolio_formal::scenarios::cross_domain::check_cas_tx_hits_decision(
-        1025,
+    portfolio_formal::scenarios::cross_domain::check_cas_tx_type_decision(
+        b"SIP Reversal",
         CasTxType::Reversal,
     );
-    portfolio_formal::scenarios::cross_domain::check_cas_tx_hits_decision(
-        384,
+    portfolio_formal::scenarios::cross_domain::check_cas_tx_type_decision(
+        b"Dividend Reinvestment",
         CasTxType::DividendReinvest,
     );
-    portfolio_formal::scenarios::cross_domain::check_cas_tx_hits_decision(
-        4224,
+    portfolio_formal::scenarios::cross_domain::check_cas_tx_type_decision(
+        b"Purchase Reinvest",
         CasTxType::DividendReinvest,
     );
-    portfolio_formal::scenarios::cross_domain::check_cas_tx_hits_decision(
-        4,
+    portfolio_formal::scenarios::cross_domain::check_cas_tx_type_decision(
+        b"SWP",
         CasTxType::Swp,
     );
-    portfolio_formal::scenarios::cross_domain::check_cas_tx_hits_decision(
-        8,
+    portfolio_formal::scenarios::cross_domain::check_cas_tx_type_decision(
+        b"STP In",
         CasTxType::StpIn,
     );
-    portfolio_formal::scenarios::cross_domain::check_cas_tx_hits_decision(
-        16,
+    portfolio_formal::scenarios::cross_domain::check_cas_tx_type_decision(
+        b"STP Out",
         CasTxType::StpOut,
     );
-    portfolio_formal::scenarios::cross_domain::check_cas_tx_hits_decision(
-        4608,
+    portfolio_formal::scenarios::cross_domain::check_cas_tx_type_decision(
+        b"Bonus Allotment",
         CasTxType::Bonus,
     );
 }
 
 #[rustfmt::skip]
 #[kani::proof]
-#[kani::unwind(12)]
+#[kani::unwind(64)]
 fn scenario_defensive_classification_and_parser_and_insights_coverage() {
-    portfolio_formal::scenarios::cross_domain::check_domestic_equity_presence_decision(
-        true,
+    portfolio_formal::scenarios::cross_domain::check_domestic_equity_decision(
+        b"Aditya Birla Sun Life Liquid Fund",
         false,
     );
-    portfolio_formal::scenarios::cross_domain::check_domestic_equity_presence_decision(
-        true,
+    portfolio_formal::scenarios::cross_domain::check_domestic_equity_decision(
+        b"HDFC Short Term Debt Fund",
         false,
     );
-    portfolio_formal::scenarios::cross_domain::check_domestic_equity_presence_decision(
-        true,
+    portfolio_formal::scenarios::cross_domain::check_domestic_equity_decision(
+        b"ICICI Prudential Multi Asset Fund",
         false,
     );
-    portfolio_formal::scenarios::cross_domain::check_domestic_equity_presence_decision(
-        true,
+    portfolio_formal::scenarios::cross_domain::check_domestic_equity_decision(
+        b"Nippon India Gold ETF",
         false,
     );
-    portfolio_formal::scenarios::cross_domain::check_domestic_equity_presence_decision(
-        true,
+    portfolio_formal::scenarios::cross_domain::check_domestic_equity_decision(
+        b"SBI International Global Opportunities Fund",
         false,
     );
-    portfolio_formal::scenarios::cross_domain::check_domestic_equity_presence_decision(
-        true,
+    portfolio_formal::scenarios::cross_domain::check_domestic_equity_decision(
+        b"Franklin Templeton Treasury Bill Fund",
         false,
     );
-    portfolio_formal::scenarios::cross_domain::check_domestic_equity_presence_decision(
-        false,
+    portfolio_formal::scenarios::cross_domain::check_domestic_equity_decision(
+        b"UTI Nifty 50 Index Fund",
         true,
     );
-    portfolio_formal::scenarios::cross_domain::check_cas_tx_hits_decision(
-        4097,
+    portfolio_formal::scenarios::cross_domain::check_cas_tx_type_decision(
+        b"REVERSAL OF PURCHASE",
         CasTxType::Reversal,
     );
-    portfolio_formal::scenarios::cross_domain::check_cas_tx_hits_decision(
-        2,
+    portfolio_formal::scenarios::cross_domain::check_cas_tx_type_decision(
+        b"STAMP DUTY CHARGED",
         CasTxType::StampDuty,
     );
-    portfolio_formal::scenarios::cross_domain::check_cas_tx_hits_decision(
-        4,
+    portfolio_formal::scenarios::cross_domain::check_cas_tx_type_decision(
+        b"SYSTEMATIC WITHDRAWAL PLAN",
         CasTxType::Swp,
     );
-    portfolio_formal::scenarios::cross_domain::check_cas_tx_hits_decision(
-        8,
+    portfolio_formal::scenarios::cross_domain::check_cas_tx_type_decision(
+        b"STP IN FROM SCHEME",
         CasTxType::StpIn,
     );
-    portfolio_formal::scenarios::cross_domain::check_cas_tx_hits_decision(
-        16,
+    portfolio_formal::scenarios::cross_domain::check_cas_tx_type_decision(
+        b"STP OUT TO SCHEME",
         CasTxType::StpOut,
     );
-    portfolio_formal::scenarios::cross_domain::check_cas_tx_hits_decision(
-        32,
+    portfolio_formal::scenarios::cross_domain::check_cas_tx_type_decision(
+        b"SWITCH IN FROM OTHER",
         CasTxType::SwitchIn,
     );
-    portfolio_formal::scenarios::cross_domain::check_cas_tx_hits_decision(
-        64,
+    portfolio_formal::scenarios::cross_domain::check_cas_tx_type_decision(
+        b"SWITCH OUT TO OTHER",
         CasTxType::SwitchOut,
     );
-    portfolio_formal::scenarios::cross_domain::check_cas_tx_hits_decision(
-        384,
+    portfolio_formal::scenarios::cross_domain::check_cas_tx_type_decision(
+        b"DIVIDEND REINVESTMENT",
         CasTxType::DividendReinvest,
     );
-    portfolio_formal::scenarios::cross_domain::check_cas_tx_hits_decision(
-        256,
+    portfolio_formal::scenarios::cross_domain::check_cas_tx_type_decision(
+        b"IDCW PAYOUT",
         CasTxType::DividendPayout,
     );
-    portfolio_formal::scenarios::cross_domain::check_cas_tx_hits_decision(
-        4608,
+    portfolio_formal::scenarios::cross_domain::check_cas_tx_type_decision(
+        b"BONUS ISSUE ALLOTMENT",
         CasTxType::Bonus,
     );
-    portfolio_formal::scenarios::cross_domain::check_cas_tx_hits_decision(
-        1024,
+    portfolio_formal::scenarios::cross_domain::check_cas_tx_type_decision(
+        b"SIP REGISTRATION INSTALLMENT",
         CasTxType::Sip,
     );
-    portfolio_formal::scenarios::cross_domain::check_cas_tx_hits_decision(
-        2048,
+    portfolio_formal::scenarios::cross_domain::check_cas_tx_type_decision(
+        b"REDEMPTION PROCEEDS",
         CasTxType::Redemption,
     );
-    portfolio_formal::scenarios::cross_domain::check_cas_tx_hits_decision(
-        4096,
+    portfolio_formal::scenarios::cross_domain::check_cas_tx_type_decision(
+        b"PURCHASE OF UNITS",
         CasTxType::Purchase,
     );
-    portfolio_formal::scenarios::cross_domain::check_cas_tx_hits_decision(
-        4096,
+    portfolio_formal::scenarios::cross_domain::check_cas_tx_type_decision(
+        b"BUY TRANSACTION",
         CasTxType::Purchase,
     );
-    portfolio_formal::scenarios::cross_domain::check_cas_tx_hits_decision(
-        4096,
+    portfolio_formal::scenarios::cross_domain::check_cas_tx_type_decision(
+        b"NFO ALLOTMENT",
         CasTxType::Purchase,
     );
-    portfolio_formal::scenarios::cross_domain::check_cas_tx_hits_decision(
-        4096,
+    portfolio_formal::scenarios::cross_domain::check_cas_tx_type_decision(
+        b"ALLOTMENT UNITS",
         CasTxType::Purchase,
     );
-    portfolio_formal::scenarios::cross_domain::check_cas_tx_hits_decision(
-        0,
+    portfolio_formal::scenarios::cross_domain::check_cas_tx_type_decision(
+        b"UNRECOGNIZED TRANSACTION",
         CasTxType::Other,
     );
     portfolio_formal::scenarios::cross_domain::check_insight_case(

@@ -143,31 +143,8 @@ def normalizeCasTxType (rawBytes : List Nat) : CasTxType :=
   else .other
 
 
-def domesticEquityFromKeywordPresence (present : Bool) : Bool := !present
-
-def certifyDomesticEquityPresenceDecision (present expected : Bool) : Bool :=
-  domesticEquityFromKeywordPresence present == expected
-
-def hasBit (hits bit : Nat) : Bool := (hits / 2 ^ bit) % 2 == 1
-
-def casTxTypeFromHits (hits : Nat) : CasTxType :=
-  if hasBit hits 0 then .reversal
-  else if hasBit hits 1 then .stampDuty
-  else if hasBit hits 2 then .swp
-  else if hasBit hits 3 then .stpIn
-  else if hasBit hits 4 then .stpOut
-  else if hasBit hits 5 then .switchIn
-  else if hasBit hits 6 then .switchOut
-  else if hasBit hits 7 then .dividendReinvest
-  else if hasBit hits 8 then .dividendPayout
-  else if hasBit hits 9 then .bonus
-  else if hasBit hits 10 then .sip
-  else if hasBit hits 11 then .redemption
-  else if hasBit hits 12 then .purchase
-  else .other
-
-def certifyCasTxHitsDecision (hits : Nat) (expected : CasTxType) : Bool :=
-  casTxTypeFromHits hits == expected
+def certifyDomesticEquityDecision (nameBytes : List Nat) (expected : Bool) : Bool :=
+  isDomesticEquityName nameBytes == expected
 
 def certifyAssetEquityDecision (kind : AssetKind) (nameBytes : List Nat)
     (expected : Bool) : Bool :=

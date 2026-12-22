@@ -678,7 +678,7 @@ fn test_portfolio_8_grandfathering_section_112a() {
         fixture_date(item, "buy_date"),
         units(fixture_str(item, "units")),
         nav(fixture_str(item, "buy_nav")),
-        money(fixture_str(item, "expected_gross")),
+        money(fixture_str(item, "buy_amount")),
     );
     let grandfather_nav = nav(fixture_str(item, "fmv_nav")); // FMV as of 31-Jan-2018
     let sell_nav = nav(fixture_str(item, "sell_nav"));
