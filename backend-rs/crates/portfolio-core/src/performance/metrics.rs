@@ -1084,4 +1084,111 @@ mod tests {
         assert_eq!(summary.ex_arbitrage_value, money("100000"));
         assert_eq!(summary.ex_arbitrage_invested, money("80000"));
     }
+
+    #[test]
+    fn legacy_metric_fallbacks_and_drag_paths() {
+        assert_eq!(
+            exact_ratio_to_decimal(portfolio_exact::arithmetic::Rate {
+                numerator: 1,
+                denominator: 0,
+            }),
+            None
+        );
+        assert_eq!(
+            calculate_absolute_return_legacy(money("100"), money("110")),
+            dec("0.1")
+        );
+        assert_eq!(
+            calculate_absolute_return_legacy(Money::ZERO, money("110")),
+            Decimal::ZERO
+        );
+        assert_eq!(
+            calculate_absolute_return_legacy(money("-1"), money("110")),
+            Decimal::ZERO
+        );
+        assert_eq!(
+            calculate_post_tax_real_xirr_legacy(None, dec("0.06")).unwrap(),
+            None
+        );
+        let real = calculate_post_tax_real_xirr_legacy(Some(dec("0.10")), dec("0.05"))
+            .unwrap()
+            .expect("real");
+        assert!(real > dec("0.04"));
+
+        let none_drag = calculate_drag_attribution_with_slab(
+            None,
+            None,
+            Money::ZERO,
+            Money::ZERO,
+            Money::ZERO,
+            dec("0.05"),
+            None,
+            dec("0.30"),
+        )
+        .expect("drag");
+        assert_eq!(none_drag.total_tax_drag, Decimal::ZERO);
+        assert_eq!(none_drag.total_overall_drag, Decimal::ZERO);
+
+        let fallback = calculate_drag_attribution_with_slab(
+            Some(dec("0.18")),
+            Some(dec("0.14")),
+            money("3000"),
+            money("6000"),
+            money("1000"),
+            dec("-2"),
+            Some(dec("0.06")),
+            dec("0.30"),
+        );
+        assert!(fallback.is_err());
+
+        let legacy = calculate_drag_attribution_with_slab_legacy(
+            Some(dec("0.18")),
+            Some(dec("0.14")),
+            money("3000"),
+            money("6000"),
+            money("1000"),
+            dec("0.06"),
+            Some(dec("0.06")),
+            dec("0.30"),
+        )
+        .expect("legacy drag");
+        assert_eq!(legacy.debt_drag, dec("0.012"));
+        assert!(legacy.benchmark_spread.is_some());
+
+        let zero_tax_legacy = calculate_drag_attribution_with_slab_legacy(
+            Some(dec("0.18")),
+            Some(dec("0.14")),
+            Money::ZERO,
+            Money::ZERO,
+            Money::ZERO,
+            dec("0.06"),
+            None,
+            dec("0.30"),
+        )
+        .expect("zero tax drag");
+        assert_eq!(zero_tax_legacy.debt_drag, Decimal::ZERO);
+        assert!(zero_tax_legacy.benchmark_spread.is_none());
+
+        let none_legacy = calculate_drag_attribution_with_slab_legacy(
+            None,
+            None,
+            Money::ZERO,
+            Money::ZERO,
+            Money::ZERO,
+            dec("0.06"),
+            None,
+            dec("0.30"),
+        )
+        .expect("none drag");
+        assert_eq!(none_legacy.total_tax_drag, Decimal::ZERO);
+    }
+
+    #[test]
+    fn empty_metrics_skip_cagr_and_current_flow() {
+        let metrics = get_metrics(&[], Nav::ZERO, None);
+        assert_eq!(metrics.invested_amount, Money::ZERO);
+        assert_eq!(metrics.current_value, Money::ZERO);
+        assert!(metrics.cagr.is_none());
+        assert!(metrics.xirr.is_none());
+    }
 }

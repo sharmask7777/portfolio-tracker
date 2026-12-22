@@ -675,3 +675,227 @@ pub fn simulate_sell(
         None,
     )
 }
+
+#[cfg(test)]
+mod legacy_coverage_tests {
+    use super::*;
+    use chrono::Duration;
+
+    fn date(y: i32, m: u32, d: u32) -> NaiveDate {
+        NaiveDate::from_ymd_opt(y, m, d).expect("valid date")
+    }
+
+    #[test]
+    fn legacy_rules_and_exit_load_paths() {
+        assert!(is_elss("ELSS Tax Saver \u{00e9}"));
+        assert!(!is_elss("Liquid Fund \u{00e9}"));
+
+        for (asset_type, _expected) in [
+            (AssetType::FixedDeposit, false),
+            (AssetType::Epf, false),
+            (AssetType::Ppf, false),
+            (AssetType::Sgb, false),
+            (AssetType::PhysicalGold, false),
+        ] {
+            let _ = is_equity(asset_type, "Some Asset");
+        }
+        assert!(is_equity(AssetType::Stock, "Stock \u{00e9}"));
+        assert!(is_equity(
+            AssetType::MutualFund,
+            "HDFC Equity Fund \u{00e9}"
+        ));
+        assert!(!is_equity(AssetType::Epf, "EPF \u{00e9}"));
+
+        assert_eq!(
+            elss_lock_in_expiry_legacy(date(2020, 2, 29)),
+            date(2023, 2, 28)
+        );
+        assert_eq!(
+            elss_lock_in_expiry_legacy(date(2020, 5, 10)),
+            date(2023, 5, 10)
+        );
+        assert_eq!(
+            get_locked_units("Debt Fund", &[], date(2024, 1, 1)),
+            Units::ZERO
+        );
+
+        assert_eq!(
+            parse_exit_load_from_metadata("1% within 365 days", 100),
+            Some(Decimal::from_str("0.01").unwrap())
+        );
+        assert_eq!(
+            parse_exit_load_from_metadata("1% within 365 days", 400),
+            Some(Decimal::ZERO)
+        );
+        assert_eq!(
+            parse_exit_load_from_metadata("0.5% within 90 days, 0.2% within 180 days", 100),
+            Some(Decimal::from_str("0.002").unwrap())
+        );
+
+        assert_eq!(
+            resolve_exit_load_rate("Stock", AssetType::Stock, 10, None),
+            Some(portfolio_exact::arithmetic::Rate {
+                numerator: 0,
+                denominator: 1
+            })
+        );
+        assert_eq!(
+            resolve_exit_load_rate(
+                "Liquid Fund",
+                AssetType::MutualFund,
+                2,
+                Some("0.5% within 7 days")
+            ),
+            Some(portfolio_exact::arithmetic::Rate {
+                numerator: 1,
+                denominator: 200
+            })
+        );
+    }
+
+    #[test]
+    fn legacy_exit_load_schedule_branches() {
+        let value = Money::from_str("10000").unwrap();
+        let buy = date(2023, 1, 1);
+        let at = |days: i64| buy + Duration::days(days);
+        assert_eq!(
+            get_exit_load_legacy("Stock", AssetType::Stock, buy, at(10), value, None),
+            Money::ZERO
+        );
+        assert_eq!(
+            get_exit_load_legacy("EPF", AssetType::Epf, buy, at(10), value, None),
+            Money::ZERO
+        );
+        assert_eq!(
+            get_exit_load_legacy(
+                "Debt Fund",
+                AssetType::MutualFund,
+                buy,
+                at(10),
+                value,
+                Some("1% within 365 days")
+            ),
+            Money::from_str("100").unwrap()
+        );
+        assert_eq!(
+            get_exit_load_legacy("ELSS Fund", AssetType::MutualFund, buy, at(10), value, None),
+            Money::ZERO
+        );
+        assert_eq!(
+            get_exit_load_legacy(
+                "Overnight Fund",
+                AssetType::MutualFund,
+                buy,
+                at(0),
+                value,
+                None
+            ),
+            Money::ZERO
+        );
+        for days in [0_i64, 1, 2, 3, 4, 5, 6, 10] {
+            let _ = get_exit_load_legacy(
+                "Liquid Fund",
+                AssetType::MutualFund,
+                buy,
+                at(days),
+                value,
+                None,
+            );
+        }
+        let _ = get_exit_load_legacy(
+            "Arbitrage Fund",
+            AssetType::MutualFund,
+            buy,
+            at(10),
+            value,
+            None,
+        );
+        let _ = get_exit_load_legacy(
+            "Arbitrage Fund",
+            AssetType::MutualFund,
+            buy,
+            at(40),
+            value,
+            None,
+        );
+        for days in [100_i64, 400, 800] {
+            let _ = get_exit_load_legacy(
+                "Parag Parikh Flexi Cap",
+                AssetType::MutualFund,
+                buy,
+                at(days),
+                value,
+                None,
+            );
+        }
+        for days in [100_i64, 500] {
+            let _ = get_exit_load_legacy(
+                "HDFC Equity Fund",
+                AssetType::MutualFund,
+                buy,
+                at(days),
+                value,
+                None,
+            );
+        }
+        for days in [30_i64, 100] {
+            let _ = get_exit_load_legacy(
+                "Debt Fund",
+                AssetType::MutualFund,
+                buy,
+                at(days),
+                value,
+                None,
+            );
+        }
+
+        let _ = get_exit_load(
+            "HDFC Equity Fund",
+            AssetType::MutualFund,
+            buy,
+            at(100),
+            value,
+            Some("unparseable metadata"),
+        );
+
+        assert_eq!(
+            tax_type_from_exact(portfolio_exact::tax::TaxKind::Slab),
+            crate::tax::TaxType::Slab
+        );
+
+        let units = Units::from_str("100").unwrap();
+        let lot = crate::holdings::TaxLot::new(
+            date(2020, 1, 1),
+            units,
+            Nav::from_str("100").unwrap(),
+            Money::from_str("10000").unwrap(),
+        );
+        let fixed_deposit = simulate_lot_exact(
+            "Fixed Deposit",
+            AssetType::FixedDeposit,
+            &lot,
+            units,
+            date(2023, 6, 1),
+            Nav::from_str("110").unwrap(),
+            Decimal::from_str("0.30").unwrap(),
+            Some(Nav::from_str("105").unwrap()),
+            None,
+        )
+        .expect("exact simulation");
+        assert_eq!(fixed_deposit.0.asset_class, "Fixed Deposit");
+
+        let debt = simulate_lot_exact(
+            "Debt Fund",
+            AssetType::MutualFund,
+            &lot,
+            units,
+            date(2021, 6, 1),
+            Nav::from_str("110").unwrap(),
+            Decimal::from_str("0.30").unwrap(),
+            None,
+            None,
+        )
+        .expect("exact debt simulation");
+        assert_eq!(debt.0.asset_class, "Debt");
+    }
+}

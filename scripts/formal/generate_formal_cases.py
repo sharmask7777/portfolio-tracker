@@ -9,14 +9,29 @@ import json
 import re
 import sys
 import tempfile
-from datetime import date as CalendarDate
+from datetime import date
 from fractions import Fraction
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_MANIFEST = REPO_ROOT / "backend-rs" / "formal" / "scenarios" / "manifest.json"
-LEAN_OUTPUT = REPO_ROOT / "backend-rs" / "formal" / "lean" / "PortfolioSpec" / "Generated" / "Scenarios.lean"
-RUST_OUTPUT = REPO_ROOT / "backend-rs" / "crates" / "portfolio-formal" / "src" / "generated_scenarios.rs"
+LEAN_OUTPUT = (
+    REPO_ROOT
+    / "backend-rs"
+    / "formal"
+    / "lean"
+    / "PortfolioSpec"
+    / "Generated"
+    / "Scenarios.lean"
+)
+RUST_OUTPUT = (
+    REPO_ROOT
+    / "backend-rs"
+    / "crates"
+    / "portfolio-formal"
+    / "src"
+    / "generated_scenarios.rs"
+)
 CATALOG_SOURCE = REPO_ROOT / "backend-rs" / "formal" / "data" / "sebi_top_equities.json"
 RUST_CATALOG_OUTPUT = (
     REPO_ROOT / "backend-rs" / "crates" / "portfolio-core" / "src" / "xray" / "generated_catalog.rs"
@@ -38,9 +53,12 @@ def sanitize(identifier: str) -> str:
     return re.sub(r"[^A-Za-z0-9]", "_", identifier)
 
 
+ISO_DATE_PART_COUNT = 3
+
+
 def parse_date(value: str) -> tuple[int, int, int]:
     parts = value.split("-")
-    if len(parts) != 3:
+    if len(parts) != ISO_DATE_PART_COUNT:
         raise ValueError(f"Invalid ISO date: {value!r}")
     return int(parts[0]), int(parts[1]), int(parts[2])
 
@@ -620,9 +638,10 @@ fn scenario_{case['symbol']}() {{
 
 def render_advance_tax_lean(case: dict) -> str:
     rows = []
-    for date, quarter in case["checks"]:
+    for check_date, quarter in case["checks"]:
         rows.append(
-            f"          {{ date := {lean_date(date)}, expectedQuarter := {lean_quarter(quarter)} }}"
+            f"          {{ date := {lean_date(check_date)}, "
+            f"expectedQuarter := {lean_quarter(quarter)} }}"
         )
     body = ",\n".join(rows)
     record = f"{{ checks := [\n{body}\n        ] }}"
@@ -634,10 +653,10 @@ def render_advance_tax_lean(case: dict) -> str:
 
 def render_advance_tax_rust(case: dict) -> str:
     calls = []
-    for date, quarter in case["checks"]:
+    for check_date, quarter in case["checks"]:
         calls.append(
             "    portfolio_formal::scenarios::tax_rules::check_advance_tax_case(\n"
-            f"        {rust_date(date)},\n"
+            f"        {rust_date(check_date)},\n"
             f"        {rust_quarter(quarter)},\n"
             "    );"
         )
@@ -1203,7 +1222,9 @@ LEAN_CASH_FLOW_DIRECTION = {
 RUST_CASH_FLOW_DIRECTION = {
     "outflow": "portfolio_exact::performance::CashFlowDirection::Outflow",
     "inflow": "portfolio_exact::performance::CashFlowDirection::Inflow",
-    "dividend_reinvestment": "portfolio_exact::performance::CashFlowDirection::DividendReinvestment",
+    "dividend_reinvestment": (
+        "portfolio_exact::performance::CashFlowDirection::DividendReinvestment"
+    ),
 }
 
 
@@ -1269,7 +1290,7 @@ def performance_flows(flows: list[dict]) -> list[dict]:
 
 
 def date_diff_days(start: tuple[int, int, int], finish: tuple[int, int, int]) -> int:
-    return (CalendarDate(*finish) - CalendarDate(*start)).days
+    return (date(*finish) - date(*start)).days
 
 
 def optional_fraction(value: object) -> Fraction | None:
@@ -1478,6 +1499,7 @@ def render_performance_metrics_lean(symbol: str, case: dict) -> str:
 
 
 def render_performance_drag_lean(symbol: str, case: dict) -> str:
+    benchmark_spread = lean_optional_int(case["expected_benchmark_spread"])
     return f"""theorem scenario_{symbol} :
     certifyPerformanceCase
       (PerformanceCase.drag
@@ -1497,7 +1519,7 @@ def render_performance_drag_lean(symbol: str, case: dict) -> str:
           expectedInflationDrag := {case['expected_inflation_drag']}
           expectedTotalTaxDrag := {case['expected_total_tax_drag']}
           expectedTotalOverallDrag := {case['expected_total_overall_drag']}
-          expectedBenchmarkSpread := {lean_optional_int(case['expected_benchmark_spread'])} }}) = true := by decide
+          expectedBenchmarkSpread := {benchmark_spread} }}) = true := by decide
 """
 
 
@@ -1826,6 +1848,11 @@ def normalize_identifier(value: str) -> str:
     )
 
 
+MIN_SYMBOL_LENGTH = 3
+MIN_NAME_TOKEN_COUNT = 2
+MIN_SINGLE_NAME_TOKEN_LENGTH = 4
+
+
 def catalog_lookup_candidates(
     equities: list[dict], isin: object, symbol: object, name: str
 ) -> dict:
@@ -1867,8 +1894,13 @@ def catalog_lookup_candidates(
                 if normalized_name_index is None:
                     for index, entry in enumerate(equities):
                         sym = entry["symbol"]
-                        if (len(sym) >= 3 and any(word.lower() == sym.lower() for word in input_words)) or (
-                            len(sym) < 3 and norm_input.lower() == sym.lower()
+                        long_symbol_matches = (
+                            len(sym) >= MIN_SYMBOL_LENGTH
+                            and any(word.lower() == sym.lower() for word in input_words)
+                        )
+                        if long_symbol_matches or (
+                            len(sym) < MIN_SYMBOL_LENGTH
+                            and norm_input.lower() == sym.lower()
                         ):
                             symbol_word_index = index
                             break
@@ -1876,11 +1908,11 @@ def catalog_lookup_candidates(
                     for index, entry in enumerate(equities):
                         meta_words = normalize_identifier(entry["name"]).split()
                         if (
-                            len(meta_words) >= 2
+                            len(meta_words) >= MIN_NAME_TOKEN_COUNT
                             and all(word in input_words for word in meta_words)
                         ) or (
                             len(meta_words) == 1
-                            and len(meta_words[0]) >= 4
+                            and len(meta_words[0]) >= MIN_SINGLE_NAME_TOKEN_LENGTH
                             and meta_words[0] in input_words
                         ):
                             name_token_index = index
@@ -1984,9 +2016,11 @@ def security_case(item: dict, equities: list[dict]) -> dict:
             actual_tier = "other" if entry is None else entry["tier"]
             operation = raw["operation"]
             if operation == "resolve":
-                if actual_sector != raw.get("expected_sector") or actual_tier != raw["expected_tier"]:
+                sector_mismatch = actual_sector != raw.get("expected_sector")
+                if sector_mismatch or actual_tier != raw["expected_tier"]:
                     raise ValueError(
-                        f"Security fixture {item['id']!r} resolved {actual_sector!r}/{actual_tier!r}"
+                        f"Security fixture {item['id']!r} resolved "
+                        f"{actual_sector!r}/{actual_tier!r}"
                     )
             elif operation == "market_cap":
                 if actual_tier != raw["expected_tier"]:
@@ -2158,7 +2192,8 @@ def render_xray_overlap_lean(symbol: str, case: dict) -> str:
         ) + "]"
 
     common = "[" + ", ".join(
-        f"{{ stockId := {row['stock_id']}, weightA := {row['weight_a']}, weightB := {row['weight_b']} }}"
+        f"{{ stockId := {row['stock_id']}, weightA := {row['weight_a']}, "
+        f"weightB := {row['weight_b']} }}"
         for row in case["expected_common"]
     ) + "]"
     universe = "[" + ", ".join(str(value) for value in case["universe"]) + "]"
@@ -2190,12 +2225,15 @@ def render_xray_hierarchy_lean(symbol: str, case: dict) -> str:
 def render_xray_overlap_rust(symbol: str, case: dict) -> str:
     def rows(entries: list[dict], weight_key: str) -> str:
         return ",\n".join(
-            f"        portfolio_formal::scenarios::xray::WeightInput {{ stock_id: {entry['stock_id']}, weight: {entry[weight_key]} }}"
+            f"        portfolio_formal::scenarios::xray::WeightInput "
+            f"{{ stock_id: {entry['stock_id']}, weight: {entry[weight_key]} }}"
             for entry in entries
         )
 
     common = ",\n".join(
-        f"        portfolio_formal::scenarios::xray::CommonInput {{ stock_id: {row['stock_id']}, weight_a: {row['weight_a']}, weight_b: {row['weight_b']} }}"
+        f"        portfolio_formal::scenarios::xray::CommonInput "
+        f"{{ stock_id: {row['stock_id']}, weight_a: {row['weight_a']}, "
+        f"weight_b: {row['weight_b']} }}"
         for row in case["expected_common"]
     )
     return f"""#[rustfmt::skip]
@@ -3276,7 +3314,7 @@ def parity_checks(item: dict) -> list[dict]:
         current_paise = scaled_int(expected["current_value"], 2)
         if current_paise > 0 and as_of > last_date:
             last_date = as_of
-        holding_days = (CalendarDate(*last_date) - CalendarDate(*first_date)).days
+        holding_days = (date(*last_date) - date(*first_date)).days
         total_invested = 0
         total_redeemed = 0
         for tx, raw in zip(txs, inputs["transactions"]):
@@ -3388,7 +3426,7 @@ def parity_checks(item: dict) -> list[dict]:
         as_of = parse_date(inputs["as_of_date"])
         first_date = min(tx["date"] for tx in txs)
         last_date = max(max(tx["date"] for tx in txs), as_of)
-        holding_days = (CalendarDate(*last_date) - CalendarDate(*first_date)).days
+        holding_days = (date(*last_date) - date(*first_date)).days
         total_invested = 0
         total_redeemed = 0
         for tx, raw in zip(txs, inputs["transactions"]):
@@ -3580,13 +3618,16 @@ def render_cross_lean_atom(check: dict) -> str:
             f"{lean_bool(check['expected'])}"
         )
     if kind == "insight":
+        single_stock_concentration = lean_bool(
+            check["expected_single_stock_concentration"]
+        )
         return f"""CrossDomain.certifyInsightCase
       {{ regularPlanPositive := {lean_bool(check['regular_plan_positive'])}
         savingsPositive := {lean_bool(check['savings_positive'])}
         maxSingleStockPctTenths := {check['max_single_stock_pct_tenths']}
         activeSchemeCount := {check['active_scheme_count']}
         expectedRegularDrag := {lean_bool(check['expected_regular_drag'])}
-        expectedSingleStockConcentration := {lean_bool(check['expected_single_stock_concentration'])}
+        expectedSingleStockConcentration := {single_stock_concentration}
         expectedSchemeProliferation := {lean_bool(check['expected_scheme_proliferation'])} }}"""
     if kind == "profile_deletion":
         def bytes_list(values: list[str]) -> str:
@@ -3632,7 +3673,8 @@ def render_cross_lean_atom(check: dict) -> str:
             for row in check["entries_b"]
         ) + "]"
         common = "[" + ", ".join(
-            f"{{ stockId := {row['stock_id']}, weightA := {row['weight_a']}, weightB := {row['weight_b']} }}"
+            f"{{ stockId := {row['stock_id']}, weightA := {row['weight_a']}, "
+            f"weightB := {row['weight_b']} }}"
             for row in check["expected_common"]
         ) + "]"
         stock_ids = "[" + ", ".join(str(value) for value in check["stock_ids"]) + "]"
@@ -3938,15 +3980,19 @@ def render_cross_rust_check(
         )
     elif kind == "overlap":
         entries_a = ",\n".join(
-            f"        portfolio_formal::scenarios::xray::WeightInput {{ stock_id: {row['stock_id']}, weight: {row['weight']} }}"
+            f"        portfolio_formal::scenarios::xray::WeightInput "
+            f"{{ stock_id: {row['stock_id']}, weight: {row['weight']} }}"
             for row in check["entries_a"]
         )
         entries_b = ",\n".join(
-            f"        portfolio_formal::scenarios::xray::WeightInput {{ stock_id: {row['stock_id']}, weight: {row['weight']} }}"
+            f"        portfolio_formal::scenarios::xray::WeightInput "
+            f"{{ stock_id: {row['stock_id']}, weight: {row['weight']} }}"
             for row in check["entries_b"]
         )
         common = ",\n".join(
-            f"        portfolio_formal::scenarios::xray::CommonInput {{ stock_id: {row['stock_id']}, weight_a: {row['weight_a']}, weight_b: {row['weight_b']} }}"
+            f"        portfolio_formal::scenarios::xray::CommonInput "
+            f"{{ stock_id: {row['stock_id']}, weight_a: {row['weight_a']}, "
+            f"weight_b: {row['weight_b']} }}"
             for row in check["expected_common"]
         )
         statements.extend(
@@ -4140,13 +4186,17 @@ def render_outputs(manifest: dict) -> dict[Path, str]:
         elif domain == "xray.overlap":
             case = xray_case(item)
             if case["kind"] != "overlap":
-                raise ValueError(f"xray.overlap requires overlap fixture for {scenario.get('id')!r}")
+                raise ValueError(
+                    f"xray.overlap requires overlap fixture for {scenario.get('id')!r}"
+                )
             lean_sections.append(render_xray_overlap_lean(symbol, case))
             rust_sections.append(render_xray_overlap_rust(symbol, case))
         elif domain == "xray.allocation":
             case = xray_case(item)
             if case["kind"] != "hierarchy":
-                raise ValueError(f"xray.allocation requires hierarchy fixture for {scenario.get('id')!r}")
+                raise ValueError(
+                    f"xray.allocation requires hierarchy fixture for {scenario.get('id')!r}"
+                )
             lean_sections.append(render_xray_hierarchy_lean(symbol, case))
             rust_sections.append(render_xray_hierarchy_rust(symbol, case))
         elif domain == "security.master":

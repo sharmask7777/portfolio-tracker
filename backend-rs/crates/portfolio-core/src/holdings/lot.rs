@@ -847,4 +847,50 @@ mod tests {
         let (lots2, _) = process_fifo_lots(&[tx_pos_rev, tx_neg_rev]);
         assert_eq!(lots2.len(), 0);
     }
+
+    #[test]
+    fn legacy_fifo_fallback_covers_all_branches() {
+        let (zero_consumed, remaining, zero_cost) =
+            exact_lot_depletion(units("10"), Units::ZERO, nav("10")).expect("domain");
+        assert_eq!(zero_consumed, Units::ZERO);
+        assert_eq!(remaining, units("10"));
+        assert_eq!(zero_cost, Money::ZERO);
+
+        let tx = |tx_type: TransactionType,
+                  amount: &str,
+                  tx_units: &str,
+                  tx_nav: &str,
+                  balance: &str| {
+            Transaction::new(
+                "tx",
+                date(2023, 1, 1),
+                tx_type,
+                money(amount),
+                units(tx_units),
+                nav(tx_nav),
+                units(balance),
+            )
+        };
+
+        let sorted = vec![
+            tx(TransactionType::Purchase, "1000", "100", "10", "100"),
+            tx(TransactionType::Redemption, "1000", "100", "0", "0"),
+            tx(TransactionType::Purchase, "500", "50", "0", "50"),
+            tx(TransactionType::Reversal, "0", "-10", "0", "40"),
+            tx(TransactionType::Reversal, "0", "0", "0", "40"),
+            tx(TransactionType::Purchase, "0", "10", "0", "50"),
+            tx(TransactionType::Purchase, "0", "10", "5", "60"),
+            tx(TransactionType::Reversal, "0", "5", "5", "65"),
+            tx(TransactionType::Reversal, "50", "5", "0", "70"),
+            tx(TransactionType::Reversal, "0", "5", "0", "75"),
+            tx(TransactionType::Redemption, "0", "0", "5", "75"),
+            tx(TransactionType::Redemption, "100", "5", "0", "70"),
+            tx(TransactionType::Redemption, "0", "1", "0", "69"),
+            tx(TransactionType::Redemption, "7", "1", "7", "68"),
+            tx(TransactionType::Purchase, "0", "0", "5", "68"),
+        ];
+        let summary = process_fifo_lots_with_decimal_fallback(&sorted, true);
+        assert!(summary.has_synthetic_anchors);
+        assert_ne!(summary.depletions.len(), 0);
+    }
 }

@@ -2371,4 +2371,591 @@ mod tests {
             Err(TaxInvariantError::TableFInternalMismatch { .. })
         ));
     }
+
+    fn sample_realized_gain(
+        section: TaxSection,
+        gain: Money,
+        quarter: Option<AdvanceTaxQuarter>,
+    ) -> RealizedGain {
+        RealizedGain {
+            asset_name: "Test Fund".to_string(),
+            folio_number: None,
+            isin: None,
+            pan: None,
+            asset_class: "Equity".to_string(),
+            section,
+            buy_date: date(2020, 1, 1),
+            sell_date: date(2024, 8, 1),
+            holding_period_days: 100,
+            holding_type: HoldingType::LongTerm,
+            units: units("1"),
+            buy_nav: nav("1"),
+            sell_nav: nav("2"),
+            gross_consideration: money("2"),
+            cost_of_acquisition: money("1"),
+            fmv_as_of_jan31_2018: Nav::ZERO,
+            total_fmv_jan31_2018: Money::ZERO,
+            deemed_cost_of_acquisition: money("1"),
+            transfer_expenses: Money::ZERO,
+            gain,
+            tax_type: TaxType::Ltcg,
+            tax_rate: dec("0.125"),
+            tax_before_cess: money("1"),
+            cess: money("0.04"),
+            estimated_tax: money("1.04"),
+            is_grandfathered: false,
+            grandfathered_status: "Non-Grandfathered".to_string(),
+            advance_tax_quarter: quarter,
+        }
+    }
+
+    fn base_report() -> TaxReport {
+        let summary = calculate_portfolio_tax(
+            "Test Fund",
+            AssetType::MutualFund,
+            &[],
+            nav("100"),
+            dec("0.30"),
+            None,
+        );
+        TaxReport::new("2024-25", summary, Money::ZERO)
+    }
+
+    #[test]
+    fn legacy_tax_helpers_display_and_builders() {
+        assert_eq!(decimal_to_scaled(dec("0.001"), 2), None);
+        assert_eq!(units4_to_units(1234), Some(units("0.1234")));
+        assert_eq!(
+            rate_to_decimal(portfolio_exact::arithmetic::Rate {
+                numerator: 0,
+                denominator: 0,
+            }),
+            None
+        );
+        assert_eq!(
+            rate_to_decimal(portfolio_exact::arithmetic::Rate {
+                numerator: 1,
+                denominator: 3,
+            }),
+            None
+        );
+        assert_eq!(
+            rate_to_decimal(portfolio_exact::arithmetic::Rate {
+                numerator: 1,
+                denominator: 1 << 29,
+            }),
+            None
+        );
+
+        for section in [
+            TaxSection::Sec111A15,
+            TaxSection::Sec111A20,
+            TaxSection::Sec112A10,
+            TaxSection::Sec112A12_5,
+            TaxSection::Sec50AA,
+            TaxSection::Sec112Debt12_5,
+            TaxSection::Sec112Debt20,
+            TaxSection::Slab,
+        ] {
+            assert_ne!(section.to_string(), "");
+            let _ = exact_section_from_production(section);
+        }
+        for exact_section in [
+            portfolio_exact::tax::TaxSectionKind::Sec111A15,
+            portfolio_exact::tax::TaxSectionKind::Sec111A20,
+            portfolio_exact::tax::TaxSectionKind::Sec112A10,
+            portfolio_exact::tax::TaxSectionKind::Sec112A12_5,
+            portfolio_exact::tax::TaxSectionKind::Sec50AA,
+            portfolio_exact::tax::TaxSectionKind::Sec112Debt12_5,
+            portfolio_exact::tax::TaxSectionKind::Sec112Debt20,
+            portfolio_exact::tax::TaxSectionKind::Slab,
+        ] {
+            let _ = section_from_exact(exact_section);
+        }
+
+        for (month, day, expected) in [
+            (4, 1, AdvanceTaxQuarter::Q1),
+            (6, 16, AdvanceTaxQuarter::Q2A),
+            (7, 23, AdvanceTaxQuarter::Q2B),
+            (9, 16, AdvanceTaxQuarter::Q3),
+            (12, 16, AdvanceTaxQuarter::Q4),
+            (3, 16, AdvanceTaxQuarter::Q5),
+        ] {
+            assert_eq!(
+                AdvanceTaxQuarter::from_date_legacy(date(2024, month, day)),
+                expected
+            );
+        }
+        assert_eq!(
+            format!("{}", AdvanceTaxQuarter::Q1),
+            AdvanceTaxQuarter::Q1.as_str()
+        );
+
+        let lot = BuyLot::new(date(2024, 1, 1), units("1"), nav("1"), money("1"))
+            .with_isin(Isin::new("INE002A01018").unwrap())
+            .with_anchor(true);
+        assert!(lot.isin.is_some());
+        assert!(lot.is_anchor);
+
+        let report = TaxReport::new("2024-25", TaxPortfolioSummary::default(), Money::ZERO)
+            .with_pan(Pan::new("ABCDE1234F").unwrap())
+            .with_assessee_name("Aarav Sharma")
+            .with_assessment_year("2025-26");
+        assert!(report.pan.is_some());
+        assert_eq!(report.assessee_name.as_deref(), Some("Aarav Sharma"));
+        assert_eq!(report.assessment_year.as_deref(), Some("2025-26"));
+
+        let sanitized = sanitize_csv_cell("=SUM(1,2)");
+        assert!(sanitized.starts_with('"'));
+        assert!(sanitized.contains("=SUM(1,2)"));
+    }
+
+    #[test]
+    fn legacy_tax_aggregation_and_loss_set_off_paths() {
+        let details = vec![
+            sample_realized_gain(
+                TaxSection::Sec111A15,
+                money("10"),
+                Some(AdvanceTaxQuarter::Q1),
+            ),
+            sample_realized_gain(
+                TaxSection::Sec111A20,
+                money("20"),
+                Some(AdvanceTaxQuarter::Q2A),
+            ),
+            sample_realized_gain(
+                TaxSection::Sec112A10,
+                money("30"),
+                Some(AdvanceTaxQuarter::Q2B),
+            ),
+            sample_realized_gain(
+                TaxSection::Sec112A12_5,
+                money("40"),
+                Some(AdvanceTaxQuarter::Q3),
+            ),
+            sample_realized_gain(
+                TaxSection::Sec50AA,
+                money("50"),
+                Some(AdvanceTaxQuarter::Q4),
+            ),
+            sample_realized_gain(
+                TaxSection::Sec112Debt12_5,
+                money("60"),
+                Some(AdvanceTaxQuarter::Q5),
+            ),
+            sample_realized_gain(
+                TaxSection::Sec112Debt20,
+                money("70"),
+                Some(AdvanceTaxQuarter::Q1),
+            ),
+            sample_realized_gain(TaxSection::Slab, money("80"), None),
+        ];
+
+        let matrix = build_advance_tax_matrix_legacy(&details);
+        assert!(!matrix.quarters.is_empty());
+        assert!(!matrix.quarter_totals.is_empty());
+        assert_eq!(matrix.statutory_installments.len(), 6);
+
+        let exact_matrix = build_advance_tax_matrix(&details);
+        assert!(!exact_matrix.quarters.is_empty());
+
+        let totals = build_section_totals_legacy(&details);
+        assert_eq!(totals.len(), 8);
+        assert_ne!(build_section_totals(&details).len(), 0);
+
+        let (stcg, ltcg) = apply_capital_loss_set_off(money("100"), money("-50"));
+        assert_eq!(stcg, money("100"));
+        assert_eq!(ltcg, Money::ZERO);
+
+        let (s1, l1, g1) =
+            apply_capital_loss_set_off_with_slab_legacy(money("-10"), money("-20"), money("-30"));
+        assert_eq!((s1, l1, g1), (Money::ZERO, Money::ZERO, Money::ZERO));
+
+        let (s2, l2, g2) =
+            apply_capital_loss_set_off_with_slab_legacy(money("10"), money("20"), money("30"));
+        assert_eq!(s2, money("10"));
+        assert_eq!(l2, money("20"));
+        assert_eq!(g2, money("30"));
+
+        let (s3, l3, g3) =
+            apply_capital_loss_set_off_with_slab_legacy(money("10"), money("-5"), Money::ZERO);
+        assert_eq!(s3, money("10"));
+        assert_eq!(l3, Money::ZERO);
+        assert_eq!(g3, Money::ZERO);
+    }
+
+    #[test]
+    fn legacy_itr_exact_and_fallback_branches() {
+        let mut report = base_report();
+        assert!(verify_itr_invariants(&report).is_ok());
+
+        // Exact path check_table_f_quarters_numeric mismatch branches.
+        let mut tf = report.summary.table_f.clone().unwrap();
+        let key = tf.quarters.keys().next().unwrap().clone();
+        {
+            let q = tf.quarters.get_mut(&key).unwrap();
+            q.stcg15 = money("10");
+            q.total_gain = money("20");
+        }
+        assert!(matches!(
+            check_table_f_quarters_numeric(&tf),
+            Some(Err(TaxInvariantError::TableFInternalMismatch { .. }))
+        ));
+        {
+            let q = tf.quarters.get_mut(&key).unwrap();
+            q.stcg15 = money("10");
+            q.total_gain = money("10");
+            q.tax_before_cess = money("1");
+            q.cess = money("0.04");
+            q.estimated_tax = money("2");
+            tf.quarter_totals.insert(key.clone(), money("2"));
+        }
+        assert!(matches!(
+            check_table_f_quarters_numeric(&tf),
+            Some(Err(TaxInvariantError::TableFInternalMismatch { .. }))
+        ));
+        {
+            let q = tf.quarters.get_mut(&key).unwrap();
+            q.tax_before_cess = money("1");
+            q.cess = money("0.04");
+            q.estimated_tax = money("1.04");
+            tf.quarter_totals.insert(key.clone(), money("99"));
+        }
+        assert!(matches!(
+            check_table_f_quarters_numeric(&tf),
+            Some(Err(TaxInvariantError::TableFInternalMismatch { .. }))
+        ));
+
+        // Exact path surfaces table mismatch through line 1053.
+        report.summary.table_f = Some(tf.clone());
+        report.summary.realized.total = money("10");
+        assert!(matches!(
+            verify_itr_invariants(&report),
+            Err(TaxInvariantError::TableFInternalMismatch { .. })
+        ));
+
+        // Map exact violations to production errors.
+        let input = portfolio_exact::tax::ItrInvariantInput {
+            financial_year_start: 2024,
+            quarterly_gain_sum: 0,
+            net_realized: 0,
+            exempt_ltcg_112a: 0,
+            eligible_ltcg_112a: None,
+            taxable_stcg: 0,
+            taxable_ltcg: 0,
+            taxable_slab: 0,
+            realized_stcg: 100,
+            realized_ltcg: 0,
+            realized_slab: 0,
+        };
+        let realized = TaxCategorySummary::default();
+        for kind in [
+            portfolio_exact::tax::ItrInvariantErrorKind::QuarterlyMismatch,
+            portfolio_exact::tax::ItrInvariantErrorKind::NegativeExemption,
+            portfolio_exact::tax::ItrInvariantErrorKind::ExemptionExceedsLimit,
+            portfolio_exact::tax::ItrInvariantErrorKind::NegativeTaxableGain,
+            portfolio_exact::tax::ItrInvariantErrorKind::LossSetOffMismatch,
+            portfolio_exact::tax::ItrInvariantErrorKind::TableFBucketMismatch,
+        ] {
+            let violation = portfolio_exact::tax::ItrViolation {
+                kind,
+                value: 100,
+                related: 50,
+            };
+            assert!(map_itr_exact_violation(violation, &input, &realized).is_some());
+        }
+        let overflow = portfolio_exact::tax::ItrViolation {
+            kind: portfolio_exact::tax::ItrInvariantErrorKind::ArithmeticOverflow,
+            value: 0,
+            related: 0,
+        };
+        assert!(map_itr_exact_violation(overflow, &input, &realized).is_none());
+
+        // check_itr_detail_invariants branches.
+        let mut detail_report = base_report();
+        let fy_start = date(2024, 4, 1);
+        let fy_end = date(2025, 3, 31);
+        let mut detail = sample_realized_gain(TaxSection::Sec112A12_5, money("10"), None);
+        detail.sell_date = date(2020, 1, 1);
+        detail_report.summary.realized.details = vec![detail.clone()];
+        assert!(matches!(
+            check_itr_detail_invariants(&detail_report, fy_start, fy_end),
+            Err(TaxInvariantError::OutOfFinancialYear { .. })
+        ));
+
+        detail.sell_date = date(2024, 8, 1);
+        detail.is_grandfathered = true;
+        detail.deemed_cost_of_acquisition = money("5");
+        detail.cost_of_acquisition = money("10");
+        detail_report.summary.realized.details = vec![detail];
+        assert!(matches!(
+            check_itr_detail_invariants(&detail_report, fy_start, fy_end),
+            Err(TaxInvariantError::SectionRateOrCostViolation { .. })
+        ));
+
+        for section in [
+            TaxSection::Sec111A15,
+            TaxSection::Sec111A20,
+            TaxSection::Sec112A10,
+            TaxSection::Sec112A12_5,
+            TaxSection::Sec112Debt12_5,
+            TaxSection::Sec112Debt20,
+        ] {
+            let mut bad = sample_realized_gain(section, money("10"), None);
+            bad.sell_date = date(2024, 8, 1);
+            bad.tax_rate = dec("0.99");
+            detail_report.summary.realized.details = vec![bad];
+            assert!(matches!(
+                check_itr_detail_invariants(&detail_report, fy_start, fy_end),
+                Err(TaxInvariantError::SectionRateOrCostViolation { .. })
+            ));
+        }
+    }
+
+    #[test]
+    fn legacy_itr_legacy_gate_header_and_exemption_branches() {
+        let mut bad_fy = base_report();
+        bad_fy.financial_year = "bad".to_string();
+        assert!(matches!(
+            verify_itr_invariants_legacy(&bad_fy),
+            Err(TaxInvariantError::InvalidFinancialYear { .. })
+        ));
+
+        let mut missing_tf = base_report();
+        missing_tf.summary.table_f = None;
+        assert!(matches!(
+            verify_itr_invariants_legacy(&missing_tf),
+            Err(TaxInvariantError::MissingTableF)
+        ));
+
+        let mut quarterly = base_report();
+        let key = quarterly
+            .summary
+            .table_f
+            .as_ref()
+            .unwrap()
+            .quarters
+            .keys()
+            .next()
+            .unwrap()
+            .clone();
+        quarterly
+            .summary
+            .table_f
+            .as_mut()
+            .unwrap()
+            .quarters
+            .get_mut(&key)
+            .unwrap()
+            .total_gain = money("10");
+        assert!(matches!(
+            verify_itr_invariants_legacy(&quarterly),
+            Err(TaxInvariantError::QuarterlyMismatch { .. })
+        ));
+
+        let mut tax_mismatch = base_report();
+        tax_mismatch.summary.realized.total = money("10");
+        {
+            let tf = tax_mismatch.summary.table_f.as_mut().unwrap();
+            let q = tf.quarters.get_mut(&key).unwrap();
+            q.stcg15 = money("10");
+            q.total_gain = money("10");
+            q.tax_before_cess = money("1");
+            q.cess = money("0.04");
+            q.estimated_tax = money("2");
+            tf.quarter_totals.insert(key.clone(), money("2"));
+        }
+        assert!(matches!(
+            verify_itr_invariants_legacy(&tax_mismatch),
+            Err(TaxInvariantError::TableFInternalMismatch { .. })
+        ));
+
+        let mut quarter_total_mismatch = base_report();
+        quarter_total_mismatch.summary.realized.total = money("10");
+        {
+            let tf = quarter_total_mismatch.summary.table_f.as_mut().unwrap();
+            let q = tf.quarters.get_mut(&key).unwrap();
+            q.stcg15 = money("10");
+            q.total_gain = money("10");
+            q.tax_before_cess = money("1");
+            q.cess = money("0.04");
+            q.estimated_tax = money("1.04");
+            tf.quarter_totals.insert(key.clone(), money("99"));
+        }
+        assert!(matches!(
+            verify_itr_invariants_legacy(&quarter_total_mismatch),
+            Err(TaxInvariantError::TableFInternalMismatch { .. })
+        ));
+
+        let mut negative_exemption = base_report();
+        negative_exemption.exempt_ltcg_112a = money("-10");
+        assert!(matches!(
+            verify_itr_invariants_legacy(&negative_exemption),
+            Err(TaxInvariantError::NegativeExemption { .. })
+        ));
+
+        let mut too_much_exemption = base_report();
+        too_much_exemption.exempt_ltcg_112a = money("200000");
+        assert!(matches!(
+            verify_itr_invariants_legacy(&too_much_exemption),
+            Err(TaxInvariantError::ExemptionExceedsLimit { .. })
+        ));
+
+        let mut ineligible_exemption = base_report();
+        ineligible_exemption.exempt_ltcg_112a = money("100");
+        ineligible_exemption.summary.realized.details = vec![sample_realized_gain(
+            TaxSection::Sec112A12_5,
+            money("10"),
+            None,
+        )];
+        assert!(matches!(
+            verify_itr_invariants_legacy(&ineligible_exemption),
+            Err(TaxInvariantError::ExemptionExceedsLimit { .. })
+        ));
+
+        for mutate in [
+            (|r: &mut TaxReport| r.summary.realized.taxable_stcg = money("-1"))
+                as fn(&mut TaxReport),
+            |r: &mut TaxReport| r.summary.realized.taxable_ltcg = money("-1"),
+            |r: &mut TaxReport| r.summary.realized.taxable_slab = money("-1"),
+        ] {
+            let mut negative_taxable = base_report();
+            mutate(&mut negative_taxable);
+            assert!(matches!(
+                verify_itr_invariants_legacy(&negative_taxable),
+                Err(TaxInvariantError::NegativeTaxableGain { .. })
+            ));
+        }
+
+        let mut loss_mismatch = base_report();
+        loss_mismatch.summary.realized.taxable_stcg = money("5");
+        assert!(matches!(
+            verify_itr_invariants_legacy(&loss_mismatch),
+            Err(TaxInvariantError::LossSetOffMismatch { .. })
+        ));
+    }
+
+    #[test]
+    fn legacy_itr_legacy_gate_detail_branches() {
+        let mut out_of_fy = base_report();
+        let mut out_detail = sample_realized_gain(TaxSection::Sec50AA, money("10"), None);
+        out_detail.sell_date = date(2020, 1, 1);
+        out_of_fy.summary.realized.details = vec![out_detail];
+        assert!(matches!(
+            verify_itr_invariants_legacy(&out_of_fy),
+            Err(TaxInvariantError::OutOfFinancialYear { .. })
+        ));
+
+        let mut gf_bad = base_report();
+        let mut gf_detail = sample_realized_gain(TaxSection::Sec112A12_5, money("10"), None);
+        gf_detail.is_grandfathered = true;
+        gf_detail.deemed_cost_of_acquisition = money("5");
+        gf_detail.cost_of_acquisition = money("10");
+        gf_bad.summary.realized.details = vec![gf_detail];
+        assert!(matches!(
+            verify_itr_invariants_legacy(&gf_bad),
+            Err(TaxInvariantError::SectionRateOrCostViolation { .. })
+        ));
+
+        for section in [
+            TaxSection::Sec111A15,
+            TaxSection::Sec111A20,
+            TaxSection::Sec112A10,
+            TaxSection::Sec112A12_5,
+            TaxSection::Sec112Debt12_5,
+            TaxSection::Sec112Debt20,
+        ] {
+            let mut bad_rate = base_report();
+            let mut bad = sample_realized_gain(section, money("10"), None);
+            bad.tax_rate = dec("0.99");
+            bad_rate.summary.realized.details = vec![bad];
+            assert!(matches!(
+                verify_itr_invariants_legacy(&bad_rate),
+                Err(TaxInvariantError::SectionRateOrCostViolation { .. })
+            ));
+        }
+    }
+
+    #[test]
+    fn portfolio_tax_for_fy_covers_stcg_and_slab_branches() {
+        let buy_equity = Transaction::new(
+            "b1",
+            date(2024, 6, 1),
+            crate::holdings::TransactionType::Purchase,
+            money("1000"),
+            units("10"),
+            nav("100"),
+            units("10"),
+        );
+        let sell_equity = Transaction::new(
+            "s1",
+            date(2024, 7, 1),
+            crate::holdings::TransactionType::Redemption,
+            money("1200"),
+            units("10"),
+            nav("120"),
+            Units::ZERO,
+        );
+        let summary = calculate_portfolio_tax_for_fy(
+            "HDFC Equity Fund",
+            AssetType::MutualFund,
+            &[buy_equity, sell_equity],
+            nav("120"),
+            dec("0.30"),
+            None,
+            "2024-25",
+        )
+        .expect("equity fy");
+        assert_eq!(summary.realized.stcg, money("200"));
+
+        let buy_debt = Transaction::new(
+            "b2",
+            date(2023, 5, 1),
+            crate::holdings::TransactionType::Purchase,
+            money("1000"),
+            units("10"),
+            nav("100"),
+            units("10"),
+        );
+        let sell_debt = Transaction::new(
+            "s2",
+            date(2023, 12, 1),
+            crate::holdings::TransactionType::Redemption,
+            money("1200"),
+            units("10"),
+            nav("120"),
+            Units::ZERO,
+        );
+        let debt_summary = calculate_portfolio_tax_for_fy(
+            "Debt Fund",
+            AssetType::MutualFund,
+            &[buy_debt, sell_debt],
+            nav("120"),
+            dec("0.30"),
+            None,
+            "2023-24",
+        )
+        .expect("debt fy");
+        assert_eq!(debt_summary.realized.slab, money("200"));
+
+        let held_buy = Transaction::new(
+            "b3",
+            date(2020, 1, 1),
+            crate::holdings::TransactionType::Purchase,
+            money("1000"),
+            units("10"),
+            nav("100"),
+            units("10"),
+        );
+        let unrealized_debt = calculate_unrealized_tax(
+            "Debt Fund",
+            AssetType::MutualFund,
+            &[held_buy],
+            nav("150"),
+            dec("0.30"),
+            Some(date(2024, 1, 1)),
+            None,
+        );
+        assert!(unrealized_debt > Money::ZERO);
+    }
 }

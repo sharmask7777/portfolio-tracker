@@ -208,3 +208,49 @@ impl TaxClassification {
         }
     }
 }
+
+#[cfg(test)]
+mod legacy_coverage_tests {
+    use super::*;
+    use std::str::FromStr;
+
+    #[test]
+    fn legacy_classification_covers_all_statutory_branches() {
+        let date = |y, m, d| NaiveDate::from_ymd_opt(y, m, d).expect("valid date");
+        let slab = Decimal::from_str("0.30").expect("valid slab");
+
+        let equity_ltcg_pre =
+            TaxClassification::classify_legacy(true, date(2020, 1, 1), date(2021, 6, 1), slab);
+        assert_eq!(equity_ltcg_pre.section, TaxSection::Sec112A10);
+
+        let equity_ltcg_post =
+            TaxClassification::classify_legacy(true, date(2023, 1, 1), date(2024, 8, 1), slab);
+        assert_eq!(equity_ltcg_post.section, TaxSection::Sec112A12_5);
+
+        let equity_stcg_pre =
+            TaxClassification::classify_legacy(true, date(2024, 1, 1), date(2024, 2, 1), slab);
+        assert_eq!(equity_stcg_pre.section, TaxSection::Sec111A15);
+
+        let equity_stcg_post =
+            TaxClassification::classify_legacy(true, date(2024, 6, 1), date(2024, 8, 1), slab);
+        assert_eq!(equity_stcg_post.section, TaxSection::Sec111A20);
+
+        let debt_post_regime =
+            TaxClassification::classify_legacy(false, date(2023, 5, 1), date(2023, 6, 1), slab);
+        assert_eq!(debt_post_regime.section, TaxSection::Sec50AA);
+        assert_eq!(debt_post_regime.tax_rate, slab);
+
+        let debt_ltcg_post =
+            TaxClassification::classify_legacy(false, date(2020, 1, 1), date(2024, 8, 1), slab);
+        assert_eq!(debt_ltcg_post.section, TaxSection::Sec112Debt12_5);
+
+        let debt_ltcg_pre =
+            TaxClassification::classify_legacy(false, date(2020, 1, 1), date(2024, 1, 1), slab);
+        assert_eq!(debt_ltcg_pre.section, TaxSection::Sec112Debt20);
+
+        let debt_stcg_pre =
+            TaxClassification::classify_legacy(false, date(2022, 1, 1), date(2022, 2, 1), slab);
+        assert_eq!(debt_stcg_pre.section, TaxSection::Slab);
+        assert_eq!(debt_stcg_pre.tax_rate, slab);
+    }
+}

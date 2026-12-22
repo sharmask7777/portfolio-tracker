@@ -51,7 +51,7 @@ Database initialization is self-healing on startup via `portfolio_db::init_schem
 ## 🏛️ Workspace Architecture
 
 ### Rust Backend (`backend-rs`)
-Organized as a 7-crate Cargo workspace following hexagonal architecture:
+Organized as an 8-crate Cargo workspace following hexagonal architecture:
 1. **`portfolio-core`**: Pure, synchronous, deterministic domain engine (**Zero-I/O** — no database, network, async runtime, or filesystem access; `#![forbid(unsafe_code)]`). Handles holdings aggregation, FIFO lot depletion, Section 112A/111A/50AA/55(2)(ac) tax rules, Brent's method XIRR, CAGR, and Jaccard overlap.
 2. **`portfolio-db`**: SQLx PostgreSQL persistence layer (`PortfolioRepository`, `TransactionRepository`, `FamilyRepository`) plus `InMemoryDatabase` for fast Docker-free hermetic testing.
 3. **`portfolio-api`**: Axum REST API gateway with camelCase JSON contract parity, JWT authentication, and CORS.
@@ -59,6 +59,7 @@ Organized as a 7-crate Cargo workspace following hexagonal architecture:
 5. **`portfolio-parity`**: Differential parity harness validating numerical equivalence across synthetic scenarios within strict tolerances: Units $\Delta \le 0.0001$, Money $\Delta \le ₹0.01$, Returns & XIRR $\Delta \le 10^{-6}$.
 6. **`portfolio-exact`**: Pure fixed-width integer/rational kernels shared by `portfolio-core`/`portfolio-worker` (banker's rounding, civil dates, statutory tax, FIFO, X-Ray/catalog, performance guards, timeline/decision rules); Zero-I/O, `#![forbid(unsafe_code)]`, with no `rust_decimal`, `chrono`, `serde`, or async dependencies.
 7. **`portfolio-formal`**: `#[cfg(kani)]` bounded Kani verification harnesses over `portfolio-exact` and pure decision kernels (generated scenario harnesses + domain properties), never executing decimal arithmetic.
+8. **`portfolio-cli`**: Agent-native CLI and REPL for deterministic capital gains tax, performance/XIRR, X-Ray/overlap, CAS parsing/anonymization, synthetic mock scenarios, stateful planning sessions, and repository quality gatekeeping.
 
 ### Web Frontend (`frontend`) & Shared View Core (`packages/core-view`)
 - React, TypeScript, Vite, Recharts, Lucide Icons.

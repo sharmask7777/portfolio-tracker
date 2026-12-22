@@ -401,3 +401,46 @@ pub use self::lot::{
     sort_transactions,
 };
 pub use self::registry::{FamilyRegistry, consolidate_by_scheme, get_latest_nav, get_latest_units};
+
+#[cfg(test)]
+mod legacy_coverage_tests {
+    use super::*;
+    use chrono::NaiveDate;
+    use rust_decimal::Decimal;
+
+    fn transaction(tx_type: TransactionType, amount: Money, units: Units) -> Transaction {
+        Transaction::new(
+            "tx",
+            NaiveDate::from_ymd_opt(2024, 1, 10).expect("valid date"),
+            tx_type,
+            amount,
+            units,
+            Nav::new(Decimal::from(10)),
+            units,
+        )
+    }
+
+    #[test]
+    fn tx_helpers_cover_unit_bearing_and_kernel_kinds() {
+        assert!(TransactionType::Other.is_unit_bearing());
+        assert!(TransactionType::Purchase.is_unit_bearing());
+        let negative_addition = transaction(
+            TransactionType::Purchase,
+            Money::new(Decimal::from(100)),
+            Units::new(Decimal::from(-5)),
+        );
+        assert_eq!(
+            kernel_tx_kind_for_transaction(&negative_addition),
+            KernelTxKind::NegativeAddition
+        );
+        let dividend = transaction(
+            TransactionType::DividendPayout,
+            Money::new(Decimal::from(10)),
+            Units::ZERO,
+        );
+        assert_eq!(
+            kernel_tx_kind_for_transaction(&dividend),
+            KernelTxKind::DividendPayout
+        );
+    }
+}

@@ -634,4 +634,56 @@ mod tests {
         let dummy_f = |_r: f64| 10.0;
         assert!(newton_raphson(dummy_f, zero_df, 0.1, 50).is_err());
     }
+
+    #[test]
+    fn legacy_xirr_fallbacks_and_solver_helpers() {
+        assert_eq!(
+            exact_ratio_to_decimal(portfolio_exact::arithmetic::Rate {
+                numerator: 1,
+                denominator: 0,
+            }),
+            None
+        );
+        assert_eq!(
+            legacy_short_duration_fallback(10, dec("100"), dec("110")),
+            Some(dec("0.1"))
+        );
+        assert_eq!(
+            legacy_short_duration_fallback(30, dec("100"), dec("110")),
+            None
+        );
+        assert_eq!(
+            legacy_short_duration_fallback(10, Decimal::ZERO, dec("110")),
+            None
+        );
+
+        assert!(brent_root(|_| 1.0, 0.0, 1.0, 1e-9, 10).is_err());
+        assert_eq!(brent_root(|x| x, -1.0, 1e-6, 1e-9, 0), Ok(1e-6));
+        assert!(brent_root(|x| x, -1.0, 1.0, 1e-9, 0).is_err());
+        assert!(brent_root(|x| x, 1.0, 2.0, 1e-9, 10).is_err());
+
+        let _ = newton_raphson(|x| x + 1.0, |_| 1.0, -2.0, 2);
+        assert_eq!(
+            newton_raphson(|x| x * 1000.0, |_| 1000.0, 1e-12, 10),
+            Ok(0.0)
+        );
+        assert_eq!(newton_raphson(|_| 1e-6, |_| 1.0, 0.1, 0), Ok(0.1));
+        assert!(newton_raphson(|_| 1.0, |_| 1.0, 0.1, 0).is_err());
+
+        assert!(matches!(
+            calculate_xirr(&[CashFlow::new(date(2023, 1, 1), Decimal::ZERO)]),
+            Err(PortfolioError::InvalidTransaction { .. })
+        ));
+        let high_scale = vec![
+            CashFlow::new(date(2023, 1, 1), dec("-100.12345")),
+            CashFlow::new(date(2023, 2, 15), dec("110.12345")),
+        ];
+        assert!(calculate_xirr(&high_scale).is_ok());
+        let high_scale_short = vec![
+            CashFlow::new(date(2023, 1, 1), dec("-100.12345")),
+            CashFlow::new(date(2023, 1, 15), dec("110.12345")),
+        ];
+        assert!(calculate_xirr(&high_scale_short).is_ok());
+        assert!(calculate_xirr_with_terminal_value(&[], Money::ZERO, date(2024, 1, 1)).is_err());
+    }
 }

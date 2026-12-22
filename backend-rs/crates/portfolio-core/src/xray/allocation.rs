@@ -488,4 +488,83 @@ mod tests {
         assert_eq!(aa_with_zero_lot.cash, dec("10"));
         assert_eq!(aa_with_zero_lot.alternatives, dec("5"));
     }
+
+    #[test]
+    fn legacy_normalization_and_aggregation_fallbacks() {
+        let mc = MarketCapBreakdown::new(dec("1"), dec("1"), dec("1"));
+        let normalized = mc.normalize();
+        assert!(normalized.large_cap > dec("33"));
+        assert_eq!(
+            MarketCapBreakdown::zero().normalize(),
+            MarketCapBreakdown::zero()
+        );
+
+        let aa = AssetAllocationBreakdown::new(dec("1"), dec("1"), dec("1"), dec("1"));
+        let normalized_aa = aa.normalize();
+        assert!(normalized_aa.equity > dec("24"));
+        assert_eq!(
+            AssetAllocationBreakdown::zero().normalize(),
+            AssetAllocationBreakdown::zero()
+        );
+
+        let funds = vec![
+            (
+                dec("1"),
+                MarketCapBreakdown::new(dec("1"), dec("2"), dec("3")),
+            ),
+            (
+                dec("2"),
+                MarketCapBreakdown::new(dec("4"), dec("5"), dec("6")),
+            ),
+        ];
+        assert!(aggregate_market_cap(&funds).total() > Decimal::ZERO);
+        assert_eq!(
+            aggregate_market_cap_legacy(&[(
+                dec("0"),
+                MarketCapBreakdown::new(dec("1"), dec("1"), dec("1"))
+            )]),
+            MarketCapBreakdown::zero()
+        );
+        let legacy_mc = aggregate_market_cap_legacy(&[
+            (
+                dec("100"),
+                MarketCapBreakdown::new(dec("60"), dec("30"), dec("10")),
+            ),
+            (
+                dec("0"),
+                MarketCapBreakdown::new(dec("1"), dec("1"), dec("1")),
+            ),
+        ]);
+        assert_eq!(legacy_mc.large_cap, dec("60"));
+
+        let aa_funds = vec![
+            (
+                dec("1"),
+                AssetAllocationBreakdown::new(dec("1"), dec("2"), dec("3"), dec("4")),
+            ),
+            (
+                dec("2"),
+                AssetAllocationBreakdown::new(dec("5"), dec("6"), dec("7"), dec("8")),
+            ),
+        ];
+        assert!(aggregate_asset_allocation(&aa_funds).total() > Decimal::ZERO);
+        assert_eq!(
+            aggregate_asset_allocation_legacy(&[(
+                dec("0"),
+                AssetAllocationBreakdown::new(dec("1"), dec("1"), dec("1"), dec("1"))
+            )]),
+            AssetAllocationBreakdown::zero()
+        );
+        let legacy_aa = aggregate_asset_allocation_legacy(&[
+            (
+                dec("100"),
+                AssetAllocationBreakdown::new(dec("60"), dec("20"), dec("15"), dec("5")),
+            ),
+            (
+                dec("0"),
+                AssetAllocationBreakdown::new(dec("1"), dec("1"), dec("1"), dec("1")),
+            ),
+        ]);
+        assert_eq!(legacy_aa.equity, dec("60"));
+    }
 }

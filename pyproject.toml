@@ -22,6 +22,20 @@ ignore = [
     "PLR0913", # too many arguments (permit up to 7 in scripts)
 ]
 
+[tool.ruff.lint.per-file-ignores]
+"scripts/formal/generate_formal_cases.py" = [
+    "C901",    # table-driven generator dispatch across scenario domains
+    "PLR0911", # per-kind early returns are the render dispatch contract
+    "PLR0912", # fixture-kind and domain dispatch tables
+    "PLR0915", # template assembly for all scenario kinds
+    "PLR0917", # generator render/check signatures mirror formal fixture fields
+]
+"scripts/formal/check_formal_scenario_registry.py" = [
+    "C901",    # inventory + manifest validation reports all errors in one pass
+    "PLR0912",
+    "PLR0915",
+]
+
 [tool.ruff.lint.mccabe]
 max-complexity = 12
 

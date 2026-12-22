@@ -182,4 +182,26 @@ mod tests {
         assert_eq!(in_progress.shortfall, Money::from_str("150000").unwrap());
         assert!((in_progress.progress_pct - 25.0).abs() < 0.01);
     }
+
+    #[test]
+    fn insights_without_concentration_and_zero_target_goal() {
+        let insights = generate_smart_insights(&InsightInput {
+            total_value: Money::from_str("500000").unwrap(),
+            regular_plan_value: Money::ZERO,
+            potential_annual_ter_savings: Money::ZERO,
+            max_single_stock_pct: 5.0,
+            max_single_stock_name: None,
+            active_scheme_count: 20,
+        });
+        assert!(insights.iter().any(|i| i.code == "SCHEME_PROLIFERATION"));
+        assert!(
+            !insights
+                .iter()
+                .any(|i| i.code == "SINGLE_STOCK_CONCENTRATION")
+        );
+
+        let zero_target = compute_goal_progress("Zero", Money::ZERO, Money::ZERO);
+        assert_eq!(zero_target.progress_pct, 0.0);
+        assert!(!zero_target.is_achieved);
+    }
 }

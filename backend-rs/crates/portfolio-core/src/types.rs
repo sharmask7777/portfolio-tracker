@@ -1125,3 +1125,32 @@ impl FromStr for AssetType {
         }
     }
 }
+
+#[cfg(test)]
+mod legacy_coverage_tests {
+    use super::*;
+
+    #[test]
+    fn parse_errors_and_sum_and_zero_helpers() {
+        assert!("not-a-money".parse::<Money>().is_err());
+        assert!("not-a-units".parse::<Units>().is_err());
+        assert!("not-a-nav".parse::<Nav>().is_err());
+        assert!("not-a-percentage".parse::<Percentage>().is_err());
+        assert!(Pan::new("ABCDE1234F").is_ok());
+        assert!(Pan::new("ABCDE12X4F").is_err());
+        assert!("ABCDE1234F".parse::<FolioNumber>().is_ok());
+        assert!("INE002A01018".parse::<Isin>().is_ok());
+        assert_eq!(AssetType::MutualFund.to_string(), "MUTUAL_FUND");
+        assert_eq!(Money::zero(), Money::ZERO);
+        assert_eq!(Units::zero(), Units::ZERO);
+        assert_eq!(Nav::zero(), Nav::ZERO);
+        assert!(Nav::ZERO.is_zero());
+        assert!(Nav::new(Decimal::from(-1)).is_negative());
+        let money = [Money::new(Decimal::from(1)), Money::new(Decimal::from(2))];
+        assert_eq!(money.iter().sum::<Money>(), Money::new(Decimal::from(3)));
+        let units = [Units::new(Decimal::from(1)), Units::new(Decimal::from(2))];
+        assert_eq!(units.iter().sum::<Units>(), Units::new(Decimal::from(3)));
+        assert!(Units::ZERO.is_zero());
+        assert!(Units::new(Decimal::from(-1)).is_negative());
+    }
+}

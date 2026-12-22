@@ -407,4 +407,45 @@ mod tests {
         let overlap = calculate_fund_overlap("Alpha", &holdings, "Alpha", &holdings);
         assert_eq!(overlap.overlap_percentage, dec("100.0"));
     }
+
+    #[test]
+    fn legacy_overlap_fallback_and_skip_branches() {
+        let only_symbols = vec![FundHolding::new("***", dec("10"))];
+        let empty = calculate_fund_overlap("A", &only_symbols, "B", &only_symbols);
+        assert_eq!(empty.overlap_percentage, Decimal::ZERO);
+
+        let high_scale_a = vec![
+            FundHolding::new("HDFC Bank Ltd", dec("10.12345")),
+            FundHolding::new("Zero Weight", dec("0")),
+            FundHolding::new("***", dec("5")),
+        ];
+        let high_scale_b = vec![
+            FundHolding::new("HDFC Bank Limited", dec("8.54321")),
+            FundHolding::new("Reliance Ltd", dec("4.11111")),
+        ];
+        let overlap = calculate_fund_overlap("A", &high_scale_a, "B", &high_scale_b);
+        assert_eq!(overlap.overlap_percentage, dec("8.54321"));
+        assert_eq!(overlap.common_stocks.len(), 1);
+
+        let empty_legacy = calculate_fund_overlap_legacy("A", &[], "B", &high_scale_b);
+        assert_eq!(empty_legacy.overlap_percentage, Decimal::ZERO);
+
+        let legacy = calculate_fund_overlap_legacy(
+            "A",
+            &[
+                FundHolding::new("HDFC Bank", dec("0")),
+                FundHolding::new("***", dec("5")),
+                FundHolding::new("HDFC Bank Ltd", dec("10")),
+                FundHolding::new("HDFC Bank Limited", dec("2")),
+            ],
+            "B",
+            &[
+                FundHolding::new("HDFC Bank", dec("0")),
+                FundHolding::new("***", dec("1")),
+                FundHolding::new("HDFC Bank Ltd", dec("5")),
+            ],
+        );
+        assert_eq!(legacy.common_stocks.len(), 1);
+        assert_eq!(legacy.overlap_percentage, dec("5"));
+    }
 }

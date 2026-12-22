@@ -14,8 +14,23 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_MANIFEST = REPO_ROOT / "backend-rs" / "formal" / "scenarios" / "manifest.json"
 GENERATOR = Path(__file__).resolve().parent / "generate_formal_cases.py"
-LEAN_GENERATED = REPO_ROOT / "backend-rs" / "formal" / "lean" / "PortfolioSpec" / "Generated" / "Scenarios.lean"
-RUST_GENERATED = REPO_ROOT / "backend-rs" / "crates" / "portfolio-formal" / "src" / "generated_scenarios.rs"
+LEAN_GENERATED = (
+    REPO_ROOT
+    / "backend-rs"
+    / "formal"
+    / "lean"
+    / "PortfolioSpec"
+    / "Generated"
+    / "Scenarios.lean"
+)
+RUST_GENERATED = (
+    REPO_ROOT
+    / "backend-rs"
+    / "crates"
+    / "portfolio-formal"
+    / "src"
+    / "generated_scenarios.rs"
+)
 
 RUST_TEST_RE = re.compile(
     r"#\[test\]\s*\n\s*(?:#\[[^\]]*\]\s*\n\s*)*fn\s+([A-Za-z0-9_]+)",
@@ -73,7 +88,12 @@ def parse_inventory(inventory: list[dict]) -> tuple[dict[str, tuple], dict[tuple
         kind = entry.get("kind")
         path_text = entry.get("path")
         prefix = entry.get("prefix")
-        if not isinstance(kind, str) or not isinstance(path_text, str) or not isinstance(prefix, str):
+        valid_fields = (
+            isinstance(kind, str)
+            and isinstance(path_text, str)
+            and isinstance(prefix, str)
+        )
+        if not valid_fields:
             errors.append(f"Invalid inventory entry: {entry!r}")
             continue
         path = resolve_repo_path(path_text)

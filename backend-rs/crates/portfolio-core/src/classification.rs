@@ -173,3 +173,16 @@ pub fn classify_asset(asset_type: &str, name: &str) -> AssetCategory {
 
     AssetCategory::Other
 }
+
+#[cfg(test)]
+mod legacy_coverage_tests {
+    use super::*;
+
+    #[test]
+    fn non_ascii_names_route_through_legacy_keyword_scan() {
+        assert!(!is_domestic_equity_scheme(
+            "HDFC International Fund \u{00e9}"
+        ));
+        assert!(is_domestic_equity_scheme("HDFC Flexi Cap Fund \u{00e9}"));
+    }
+}

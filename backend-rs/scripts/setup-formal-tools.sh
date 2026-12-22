@@ -56,7 +56,14 @@ if [[ "${KANI_VERSION_OUTPUT}" != *"${KANI_VERSION}"* ]]; then
 fi
 
 LAKE_VERSION="$(cd "${REPO_ROOT}/backend-rs/formal/lean" && lake --version)"
-KANI_VERSION_OUTPUT="$(cargo kani --version)"
+KANI_VERSION_OUTPUT="$(cargo kani --version 2>/dev/null || true)"
+if [[ "${KANI_VERSION_OUTPUT}" != *"${KANI_VERSION}"* ]]; then
+  KANI_VERSION_OUTPUT="$(kani --version 2>/dev/null || true)"
+fi
+if [[ "${KANI_VERSION_OUTPUT}" != *"${KANI_VERSION}"* ]]; then
+  echo "❌ ERROR: expected Kani ${KANI_VERSION}, got: ${KANI_VERSION_OUTPUT:-<not found>}" >&2
+  exit 1
+fi
 echo ""
 echo "Formal verification tools ready:"
 echo "  Lean/Lake: ${LAKE_VERSION}"

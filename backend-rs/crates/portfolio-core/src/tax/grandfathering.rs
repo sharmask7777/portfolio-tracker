@@ -551,4 +551,134 @@ mod tests {
         assert!(status.contains("CII Indexed"));
         assert!(deemed_cost > Money::from_str("10000").unwrap());
     }
+
+    #[test]
+    fn legacy_deemed_cost_and_gain_fallback_branches() {
+        let date = |y, m, d| NaiveDate::from_ymd_opt(y, m, d).unwrap();
+        let units = Units::from_str("100").unwrap();
+        let actual_nav = Nav::from_str("100").unwrap();
+        let sell_nav = Nav::from_str("150").unwrap();
+        let fmv = Nav::from_str("120").unwrap();
+
+        let equity_gf = compute_deemed_cost_legacy(
+            date(2017, 1, 1),
+            date(2020, 1, 1),
+            units,
+            actual_nav,
+            sell_nav,
+            Some(fmv),
+            true,
+            false,
+        );
+        assert!(equity_gf.1);
+
+        let equity_gf_no_fmv = compute_deemed_cost_legacy(
+            date(2017, 1, 1),
+            date(2020, 1, 1),
+            units,
+            actual_nav,
+            sell_nav,
+            None,
+            true,
+            false,
+        );
+        assert!(equity_gf_no_fmv.1);
+
+        let debt_indexed = compute_deemed_cost_legacy(
+            date(2020, 1, 1),
+            date(2024, 1, 1),
+            units,
+            actual_nav,
+            sell_nav,
+            None,
+            false,
+            false,
+        );
+        assert!(debt_indexed.2.contains("CII Indexed"));
+
+        let debt_pre_50aa_post_budget = compute_deemed_cost_legacy(
+            date(2020, 1, 1),
+            date(2024, 8, 1),
+            units,
+            actual_nav,
+            sell_nav,
+            None,
+            false,
+            false,
+        );
+        assert!(debt_pre_50aa_post_budget.2.contains("Pre-50AA"));
+
+        let debt_post_50aa = compute_deemed_cost_legacy(
+            date(2023, 5, 1),
+            date(2024, 8, 1),
+            units,
+            actual_nav,
+            sell_nav,
+            None,
+            false,
+            false,
+        );
+        assert!(!debt_post_50aa.1);
+
+        let lot = BuyLot::new(
+            date(2020, 1, 1),
+            units,
+            actual_nav,
+            Money::from_str("10000").unwrap(),
+        );
+        let equity_gain = calculate_gain_with_expenses_legacy(
+            "HDFC Equity Fund",
+            AssetType::MutualFund,
+            &lot,
+            units,
+            sell_nav,
+            date(2024, 8, 1),
+            Decimal::from_str("0.30").unwrap(),
+            Some(fmv),
+            Money::from_str("10").unwrap(),
+        );
+        assert_eq!(equity_gain.asset_class, "Equity");
+        assert!(equity_gain.gain.is_positive());
+
+        let fd_lot = BuyLot::new(
+            date(2023, 1, 1),
+            units,
+            actual_nav,
+            Money::from_str("10000").unwrap(),
+        );
+        let fd_gain = calculate_gain_with_expenses_legacy(
+            "Fixed Deposit",
+            AssetType::FixedDeposit,
+            &fd_lot,
+            units,
+            Nav::from_str("90").unwrap(),
+            date(2023, 6, 1),
+            Decimal::from_str("0.30").unwrap(),
+            None,
+            Money::ZERO,
+        );
+        assert_eq!(fd_gain.asset_class, "Fixed Deposit");
+        assert!(fd_gain.gain.is_negative());
+
+        let debt_lot = BuyLot::new(
+            date(2023, 5, 1),
+            units,
+            actual_nav,
+            Money::from_str("10000").unwrap(),
+        );
+        let bonus_lot = debt_lot.with_bonus(true);
+        let debt_gain = calculate_gain_with_expenses_legacy(
+            "Debt Fund",
+            AssetType::MutualFund,
+            &bonus_lot,
+            units,
+            sell_nav,
+            date(2024, 8, 1),
+            Decimal::from_str("0.30").unwrap(),
+            None,
+            Money::ZERO,
+        );
+        assert_eq!(debt_gain.asset_class, "Debt");
+        assert_eq!(debt_gain.buy_nav, Nav::ZERO);
+    }
 }

@@ -67,3 +67,50 @@ fn normalize_cas_tx_type_legacy(raw: &str) -> &'static str {
     }
     "OTHER"
 }
+
+#[cfg(test)]
+mod legacy_coverage_tests {
+    use super::*;
+
+    #[test]
+    fn legacy_tx_type_normalization_covers_all_branches() {
+        let cases = [
+            ("REVERSAL", "REVERSAL"),
+            ("REVERSED", "REVERSAL"),
+            ("STAMP DUTY", "STAMP_DUTY"),
+            ("STT", "STAMP_DUTY"),
+            ("SWP", "SWP"),
+            ("SYSTEMATIC WITHDRAWAL", "SWP"),
+            ("STP IN", "STP_IN"),
+            ("STP-IN", "STP_IN"),
+            ("STP_IN", "STP_IN"),
+            ("STP OUT", "STP_OUT"),
+            ("STP-OUT", "STP_OUT"),
+            ("STP_OUT", "STP_OUT"),
+            ("SWITCH IN", "SWITCH_IN"),
+            ("SWITCH-IN", "SWITCH_IN"),
+            ("SWITCH_IN", "SWITCH_IN"),
+            ("SWITCH OUT", "SWITCH_OUT"),
+            ("SWITCH-OUT", "SWITCH_OUT"),
+            ("SWITCH_OUT", "SWITCH_OUT"),
+            ("REINVEST", "DIVIDEND_REINVEST"),
+            ("DIVIDEND", "DIVIDEND_PAYOUT"),
+            ("IDCW", "DIVIDEND_PAYOUT"),
+            ("BONUS", "BONUS"),
+            ("SIP", "SIP"),
+            ("SYSTEMATIC INVESTMENT", "SIP"),
+            ("REDEMPTION", "REDEMPTION"),
+            ("REDEEM", "REDEMPTION"),
+            ("SELL", "REDEMPTION"),
+            ("PURCHASE", "PURCHASE"),
+            ("BUY", "PURCHASE"),
+            ("NFO", "PURCHASE"),
+            ("ALLOTMENT", "PURCHASE"),
+            ("MYSTERY", "OTHER"),
+        ];
+        for (raw, expected) in cases {
+            assert_eq!(normalize_cas_tx_type_legacy(raw), expected, "{raw}");
+        }
+        assert_eq!(normalize_cas_tx_type("PURCHASE \u{00e9}"), "PURCHASE");
+    }
+}

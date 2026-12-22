@@ -562,4 +562,58 @@ mod tests {
         ]);
         assert!(multi_exp.estimated_annual_fee > Money::ZERO);
     }
+
+    #[test]
+    fn legacy_basis_points_and_hierarchy_edge_branches() {
+        assert_eq!(distribute_basis_points(&[], 10_000), Vec::<i64>::new());
+        let high_scale = [Decimal::from_str("0.123456789").unwrap()];
+        assert_eq!(distribute_basis_points(&high_scale, 100), vec![100]);
+        let legacy = distribute_basis_points_legacy(
+            &[Decimal::from(1), Decimal::from(1), Decimal::from(1)],
+            100,
+        );
+        assert_eq!(legacy.iter().sum::<i64>(), 100);
+        assert_eq!(
+            distribute_basis_points_legacy(&[Decimal::from(0)], 100),
+            vec![0]
+        );
+        assert_eq!(distribute_basis_points_legacy(&[], 100), Vec::<i64>::new());
+
+        let empty_expense = compute_expense_analysis(&[]);
+        assert_eq!(empty_expense.weighted_avg_ter_pct, 0.0);
+
+        let holding = |name: &str, sector: Option<&str>, weight: &str| CatalogHolding {
+            name: name.to_string(),
+            sector: sector.map(str::to_string),
+            weight_pct: Decimal::from_str(weight).unwrap(),
+        };
+        let scheme = HierarchySchemeInput {
+            scheme_name: "Equity Scheme".to_string(),
+            asset_class: "Equity".to_string(),
+            is_arbitrage: false,
+            current_value: Money::from_str("10000").unwrap(),
+            holdings: vec![
+                holding("HDFC Bank Ltd.", None, "10"),
+                holding("***", None, "10"),
+                holding("Zero Weight", Some("Other"), "0"),
+            ],
+        };
+        let zero_scheme = HierarchySchemeInput {
+            scheme_name: "Zero".to_string(),
+            asset_class: "Cash".to_string(),
+            is_arbitrage: false,
+            current_value: Money::ZERO,
+            holdings: vec![holding("HDFC Bank Ltd.", Some("Financials"), "100")],
+        };
+        assert_eq!(
+            compute_portfolio_exposures(std::slice::from_ref(&zero_scheme)).len(),
+            0
+        );
+        let exposures = compute_portfolio_exposures(&[scheme.clone(), zero_scheme.clone()]);
+        assert_eq!(exposures.len(), 2);
+        assert!(exposures[0].portfolio_weight_pct > 0.0);
+        assert_eq!(build_portfolio_hierarchy(&[zero_scheme], false).len(), 0);
+        let hierarchy = build_portfolio_hierarchy(&[scheme], false);
+        assert_ne!(hierarchy.len(), 0);
+    }
 }

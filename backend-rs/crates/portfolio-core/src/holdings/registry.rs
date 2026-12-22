@@ -674,4 +674,143 @@ mod tests {
         assert!(dtos[0].is_active);
         assert!(dtos[0].day_change.is_some());
     }
+
+    #[test]
+    fn legacy_registry_branches_and_edge_cases() {
+        let mut registry = FamilyRegistry::new();
+        assert!(matches!(
+            registry.delete_managed_profile("u", "missing"),
+            Err(PortfolioError::ProfileNotFound(_))
+        ));
+
+        let tx = |id: &str,
+                  day: u32,
+                  tx_type: TransactionType,
+                  amount: &str,
+                  tx_units: &str,
+                  tx_nav: &str,
+                  balance: &str| {
+            Transaction::new(
+                id,
+                date(2025, 1, day),
+                tx_type,
+                Money::from_str(amount).unwrap(),
+                Units::from_str(tx_units).unwrap(),
+                Nav::from_str(tx_nav).unwrap(),
+                Units::from_str(balance).unwrap(),
+            )
+        };
+
+        let no_balance = vec![
+            tx("b1", 1, TransactionType::Purchase, "1000", "10", "100", "0"),
+            tx("b2", 2, TransactionType::Purchase, "500", "5", "100", "0"),
+        ];
+        assert_eq!(
+            get_latest_units_decimal(&no_balance),
+            Units::from_str("15").unwrap()
+        );
+        let dust = vec![tx(
+            "dust",
+            1,
+            TransactionType::Purchase,
+            "1",
+            "0.0005",
+            "100",
+            "0",
+        )];
+        assert_eq!(get_latest_units_decimal(&dust), Units::ZERO);
+
+        let explicit = vec![
+            tx(
+                "e0",
+                1,
+                TransactionType::Purchase,
+                "1000",
+                "100",
+                "100",
+                "100",
+            ),
+            tx("e1", 2, TransactionType::StampDuty, "0", "0", "0", "0"),
+            tx("e2", 3, TransactionType::Purchase, "0", "0", "0", "0"),
+            tx("e3", 4, TransactionType::Purchase, "500", "5", "100", "0"),
+            tx("e4", 5, TransactionType::Purchase, "1000", "10", "100", "0"),
+        ];
+        assert_eq!(
+            get_latest_units_decimal(&explicit),
+            Units::from_str("115").unwrap()
+        );
+        let explicit_zero = vec![
+            tx(
+                "z0",
+                1,
+                TransactionType::Purchase,
+                "1000",
+                "100",
+                "100",
+                "100",
+            ),
+            tx(
+                "z1",
+                2,
+                TransactionType::Redemption,
+                "1000",
+                "100",
+                "100",
+                "0",
+            ),
+        ];
+        assert_eq!(get_latest_units_decimal(&explicit_zero), Units::ZERO);
+
+        let folio_none_isin = Folio {
+            id: "f-none".to_string(),
+            folio_number: crate::FolioNumber::new("N1").unwrap(),
+            isin: None,
+            asset_name: "No ISIN Fund".to_string(),
+            asset_type: crate::AssetType::MutualFund,
+            pan: None,
+            transactions: vec![tx(
+                "t1",
+                1,
+                TransactionType::Purchase,
+                "10000",
+                "100",
+                "100",
+                "100",
+            )],
+        };
+        let consolidated = consolidate_by_scheme(
+            std::slice::from_ref(&folio_none_isin),
+            Nav::from_str("100").unwrap(),
+        );
+        assert_eq!(consolidated.len(), 1);
+        assert_eq!(consolidated[0].asset_name, "No ISIN Fund");
+
+        let folio_second = Folio {
+            id: "f-second".to_string(),
+            folio_number: crate::FolioNumber::new("N2").unwrap(),
+            isin: None,
+            asset_name: "Alpha Fund".to_string(),
+            asset_type: crate::AssetType::MutualFund,
+            pan: None,
+            transactions: vec![tx(
+                "t2",
+                1,
+                TransactionType::Purchase,
+                "10000",
+                "100",
+                "100",
+                "100",
+            )],
+        };
+        let dtos = consolidate_schemes_with_metrics(
+            &[folio_none_isin, folio_second],
+            Nav::from_str("100").unwrap(),
+            None,
+            date(2025, 6, 1),
+            rust_decimal::Decimal::from_str("0.30").unwrap(),
+        );
+        assert_eq!(dtos.len(), 2);
+        assert_eq!(dtos[0].asset_name, "Alpha Fund");
+        assert!(dtos[0].day_change.is_none());
+    }
 }
