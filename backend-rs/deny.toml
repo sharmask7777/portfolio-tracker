@@ -78,3 +78,13 @@ license-files = []
 crate = "portfolio-parity"
 expression = "ISC"
 license-files = []
+
+[[licenses.clarify]]
+crate = "portfolio-exact"
+expression = "ISC"
+license-files = []
+
+[[licenses.clarify]]
+crate = "portfolio-formal"
+expression = "ISC"
+license-files = []

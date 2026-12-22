@@ -1506,6 +1506,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "portfolio-exact"
+version = "0.1.0"
+
+[[package]]
+name = "portfolio-formal"
+version = "0.1.0"
+dependencies = [
+ "portfolio-exact",
+]
+
+[[package]]
 name = "portfolio-parity"
 version = "0.1.0"
 dependencies = [

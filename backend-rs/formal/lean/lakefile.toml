@@ -1,0 +1,7 @@
+# Package name capitalizes to `PortfolioSpec` under Lean's `leanchecker`
+# default-module convention, matching the library name below.
+name = "portfolioSpec"
+defaultTargets = ["PortfolioSpec"]
+
+[[lean_lib]]
+name = "PortfolioSpec"
