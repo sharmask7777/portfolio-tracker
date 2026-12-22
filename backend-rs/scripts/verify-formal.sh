@@ -166,7 +166,7 @@ PY
   echo ""
   echo "▶ Refinement Staleness Gate"
   TMP_RESULTS="$(mktemp)"
-  (cd backend-rs && cargo test -p portfolio-exact --test refinement_runner -- --ignored --nocapture) | grep '^REFINE|' | sort > "${TMP_RESULTS}"
+  (cd backend-rs && cargo test -p portfolio-exact --test refinement_runner -- --ignored --nocapture --test-threads=1) | grep -oE 'REFINE\|[a-z]+\.[0-9]{4}\|[-0-9,]+' | sort > "${TMP_RESULTS}"
   python3 scripts/formal/generate_refinement_lean.py --check --rust-results "${TMP_RESULTS}"
   rm -f "${TMP_RESULTS}"
 
