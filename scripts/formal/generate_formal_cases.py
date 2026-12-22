@@ -106,6 +106,23 @@ def configure_paths(root: Path) -> None:
 
 
 CATALOG_TIERS = {"large", "mid", "small", "other"}
+
+# Kani loop-unwinding depths. Each is a named constant so a capacity change
+# forces a conscious update instead of silently stale magic numbers.
+# Mirrors the buffers in `portfolio-formal/src/scenarios/cross_domain.rs`.
+MAX_TRANSACTIONS = 16
+MAX_DEPLETIONS = 32
+# Replay loops over transactions plus the lot/depletion scans.
+HOLDINGS_UNWIND = 2 * MAX_TRANSACTIONS + 8
+# Table F quarter/bucket matrix loops.
+ADVANCE_TAX_UNWIND = 40
+# Single-kernel X-Ray, timeline and catalog harnesses.
+SINGLE_KERNEL_UNWIND = 8
+# Deemed-cost branch harness (no loops beyond date helpers).
+GRANDFATHERING_UNWIND = 4
+# Decision-kernel adapters (catalog/cas/profile loops) and plain cross-domain cases.
+DECISION_UNWIND = 64
+CROSS_DOMAIN_UNWIND = 12
 STATUTORY_RATE_KEYS = {
     "equity_stcg_pre_budget": "RATE_EQUITY_STCG_PRE_BUDGET",
     "equity_stcg_post_budget": "RATE_EQUITY_STCG_POST_BUDGET",
@@ -356,7 +373,7 @@ def render_grandfathering_rust(case: dict) -> str:
     if case.get("kind") == "deemed_cost":
         return f"""#[rustfmt::skip]
 #[kani::proof]
-#[kani::unwind(4)]
+#[kani::unwind({GRANDFATHERING_UNWIND})]
 fn scenario_{case['symbol']}() {{
     portfolio_formal::scenarios::tax::check_deemed_cost_case(
         {rust_date(case['buy_date'])},
@@ -1137,7 +1154,7 @@ fn scenario_{case['symbol']}() {{
     elif kind == "cii_table":
         harness = f"""#[rustfmt::skip]
 #[kani::proof]
-#[kani::unwind(40)]
+#[kani::unwind({ADVANCE_TAX_UNWIND})]
 fn scenario_{case['symbol']}() {{
     portfolio_formal::scenarios::tax_rules::check_rules_case(
         RulesFormalCase::CiiTable(CiiTableCase {{
@@ -1302,7 +1319,7 @@ def render_holdings_rust(case: dict) -> str:
     calls = "\n".join(render_holdings_rust_call(item) for item in cases)
     return f"""#[rustfmt::skip]
 #[kani::proof]
-#[kani::unwind(24)]
+#[kani::unwind({HOLDINGS_UNWIND})]
 fn scenario_{case['symbol']}() {{
 {calls}
 }}
@@ -2244,7 +2261,7 @@ def render_security_rust(symbol: str, case: dict) -> str:
         )
     return f"""#[rustfmt::skip]
 #[kani::proof]
-#[kani::unwind(8)]
+#[kani::unwind({SINGLE_KERNEL_UNWIND})]
 fn scenario_{symbol}() {{
 {body}}}
 """
@@ -2460,7 +2477,7 @@ def render_xray_overlap_rust(symbol: str, case: dict) -> str:
         )
     return f"""#[rustfmt::skip]
 #[kani::proof]
-#[kani::unwind(8)]
+#[kani::unwind({SINGLE_KERNEL_UNWIND})]
 fn scenario_{symbol}() {{
     let entries_a = [
 {rows(case['entries_a'], 'weight')}
@@ -2538,7 +2555,7 @@ def render_xray_allocation_suite_rust(symbol: str, case: dict) -> str:
     )
     return f"""#[rustfmt::skip]
 #[kani::proof]
-#[kani::unwind(8)]
+#[kani::unwind({SINGLE_KERNEL_UNWIND})]
 fn scenario_{symbol}() {{
 {chr(10).join(calls)}
 }}
@@ -2573,7 +2590,7 @@ def render_xray_basis_points_rust(symbol: str, case: dict) -> str:
         )
     return f"""#[rustfmt::skip]
 #[kani::proof]
-#[kani::unwind(8)]
+#[kani::unwind({SINGLE_KERNEL_UNWIND})]
 fn scenario_{symbol}() {{
 {chr(10).join(calls)}
 }}
@@ -2586,7 +2603,7 @@ def render_xray_hierarchy_rust(symbol: str, case: dict) -> str:
 
     return f"""#[rustfmt::skip]
 #[kani::proof]
-#[kani::unwind(8)]
+#[kani::unwind({SINGLE_KERNEL_UNWIND})]
 fn scenario_{symbol}() {{
     portfolio_formal::scenarios::xray::check_hierarchy_case(
         &{ints(case['active_scheme_weights'])},
@@ -4395,7 +4412,10 @@ def render_cross_domain_case(symbol: str, checks: list[dict]) -> tuple[str, str]
         "elss",
         "profile_deletion",
     }
-    unwind = 64 if any(check["kind"] in decision_kinds for check in checks) else 12
+    unwind = (
+        DECISION_UNWIND if any(check["kind"] in decision_kinds for check in checks)
+        else CROSS_DOMAIN_UNWIND
+    )
     rust = f"""#[rustfmt::skip]
 #[kani::proof]
 #[kani::unwind({unwind})]
@@ -4438,7 +4458,7 @@ def render_timeline_case(symbol: str, checks: list[dict]) -> tuple[str, str]:
         )
     rust = f"""#[rustfmt::skip]
 #[kani::proof]
-#[kani::unwind(8)]
+#[kani::unwind({SINGLE_KERNEL_UNWIND})]
 fn scenario_{symbol}() {{
 {chr(10).join(calls)}
 }}

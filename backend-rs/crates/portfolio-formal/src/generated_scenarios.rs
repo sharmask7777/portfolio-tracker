@@ -1764,7 +1764,7 @@ fn scenario_exhaustive_tax_setoff_and_fy_helpers() {
 
 #[rustfmt::skip]
 #[kani::proof]
-#[kani::unwind(24)]
+#[kani::unwind(40)]
 fn scenario_defensive_get_latest_units_fractional_dust_does_not_resurrect_earlier_balance() {
     {
         let transactions = [
@@ -1801,7 +1801,7 @@ fn scenario_defensive_get_latest_units_fractional_dust_does_not_resurrect_earlie
 
 #[rustfmt::skip]
 #[kani::proof]
-#[kani::unwind(24)]
+#[kani::unwind(40)]
 fn scenario_defensive_get_latest_units_falls_back_to_fifo_when_balances_are_zero() {
     {
         let transactions = [
@@ -1838,7 +1838,7 @@ fn scenario_defensive_get_latest_units_falls_back_to_fifo_when_balances_are_zero
 
 #[rustfmt::skip]
 #[kani::proof]
-#[kani::unwind(24)]
+#[kani::unwind(40)]
 fn scenario_defensive_get_latest_units_with_zeroed_intermediate_balances() {
     {
         let transactions = [
@@ -1883,7 +1883,7 @@ fn scenario_defensive_get_latest_units_with_zeroed_intermediate_balances() {
 
 #[rustfmt::skip]
 #[kani::proof]
-#[kani::unwind(24)]
+#[kani::unwind(40)]
 fn scenario_defensive_reversal_lots_purchase_and_redemption() {
     {
         let transactions = [
