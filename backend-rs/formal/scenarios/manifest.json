@@ -67,6 +67,38 @@
       "prefix": "timeline"
     }
   ],
+  "excluded_sources": [
+    { "path": "backend-rs/crates/portfolio-api/tests/contract_tests.rs", "reason": "io_integration", "native_tests": 0 },
+    { "path": "backend-rs/crates/portfolio-api/tests/export_bindings.rs", "reason": "contract_export", "native_tests": 1 },
+    { "path": "backend-rs/crates/portfolio-api/tests/goals_contract_test.rs", "reason": "io_integration", "native_tests": 0 },
+    { "path": "backend-rs/crates/portfolio-api/tests/nav_resolution_test.rs", "reason": "io_integration", "native_tests": 9 },
+    { "path": "backend-rs/crates/portfolio-api/tests/nav_sync_test.rs", "reason": "io_integration", "native_tests": 0 },
+    { "path": "backend-rs/crates/portfolio-api/tests/pairing_test.rs", "reason": "io_integration", "native_tests": 0 },
+    { "path": "backend-rs/crates/portfolio-cli/tests/cli_tests.rs", "reason": "io_integration", "native_tests": 8 },
+    { "path": "backend-rs/crates/portfolio-core/tests/architecture_invariants_test.rs", "reason": "architecture_guard", "native_tests": 4 },
+    { "path": "backend-rs/crates/portfolio-core/tests/classification_test.rs", "reason": "display_labels", "native_tests": 2 },
+    { "path": "backend-rs/crates/portfolio-core/tests/proptests.rs", "reason": "property_suite", "native_tests": 9 },
+    { "path": "backend-rs/crates/portfolio-core/tests/tax_oracle_test.rs", "reason": "oracle", "native_tests": 5 },
+    { "path": "backend-rs/crates/portfolio-core/tests/types_test.rs", "reason": "primitive_types", "native_tests": 20 },
+    { "path": "backend-rs/crates/portfolio-core/tests/xray_invariants_test.rs", "reason": "wrapper_invariants", "native_tests": 5 },
+    { "path": "backend-rs/crates/portfolio-db/tests/live_db_ingest_test.rs", "reason": "io_integration", "native_tests": 0 },
+    { "path": "backend-rs/crates/portfolio-db/tests/market_data_test.rs", "reason": "io_integration", "native_tests": 5 },
+    { "path": "backend-rs/crates/portfolio-db/tests/persistence_tests.rs", "reason": "io_integration", "native_tests": 3 },
+    { "path": "backend-rs/crates/portfolio-db/tests/schema_test.rs", "reason": "io_integration", "native_tests": 3 },
+    { "path": "backend-rs/crates/portfolio-db/tests/stock_metadata_test.rs", "reason": "io_integration", "native_tests": 0 },
+    { "path": "backend-rs/crates/portfolio-exact/tests/arithmetic_test.rs", "reason": "kernel_unit_tests", "native_tests": 6 },
+    { "path": "backend-rs/crates/portfolio-exact/tests/date_tax_test.rs", "reason": "kernel_unit_tests", "native_tests": 12 },
+    { "path": "backend-rs/crates/portfolio-exact/tests/decision_test.rs", "reason": "kernel_unit_tests", "native_tests": 3 },
+    { "path": "backend-rs/crates/portfolio-exact/tests/fifo_test.rs", "reason": "kernel_unit_tests", "native_tests": 7 },
+    { "path": "backend-rs/crates/portfolio-exact/tests/performance_test.rs", "reason": "kernel_unit_tests", "native_tests": 8 },
+    { "path": "backend-rs/crates/portfolio-exact/tests/tax_kernels_test.rs", "reason": "kernel_unit_tests", "native_tests": 9 },
+    { "path": "backend-rs/crates/portfolio-exact/tests/timeline_test.rs", "reason": "kernel_unit_tests", "native_tests": 3 },
+    { "path": "backend-rs/crates/portfolio-exact/tests/xray_test.rs", "reason": "kernel_unit_tests", "native_tests": 8 },
+    { "path": "backend-rs/crates/portfolio-parity/tests/differential_test.rs", "reason": "parity_harness", "native_tests": 1 },
+    { "path": "backend-rs/crates/portfolio-worker/tests/granular_timeline_test.rs", "reason": "io_integration", "native_tests": 0 },
+    { "path": "backend-rs/crates/portfolio-worker/tests/timeline_proptest.rs", "reason": "property_suite", "native_tests": 4 },
+    { "path": "backend-rs/crates/portfolio-worker/tests/worker_tests.rs", "reason": "io_integration", "native_tests": 5 }
+  ],
   "scenarios": [
     {
       "id": "golden.gf_01_sale_gt_fmv_gt_cost",

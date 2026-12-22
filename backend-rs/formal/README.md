@@ -46,6 +46,10 @@ The formal layer never verifies the legacy `rust_decimal` wrappers directly: a s
 | `backend-rs/crates/portfolio-worker/src/jobs/timeline_policy.rs` | 1 | `timeline.` |
 | **Total** | **102** | |
 
+## Source Coverage Policy
+
+Every Rust integration-test file under `backend-rs/crates/*/tests/*.rs` MUST be either registered in `inventory` or listed in the manifest's `excluded_sources` with a `reason` from the closed vocabulary (`property_suite`, `oracle`, `display_labels`, `primitive_types`, `architecture_guard`, `io_integration`, `contract_export`, `kernel_unit_tests`, `parity_harness`, `wrapper_invariants`) and its current `native_tests` count. The registry gate fails when a file is unclassified, when an exclusion's count changed (a suite grew and must be re-classified), or when an excluded path no longer exists. Registering a suite without formal cases is therefore impossible to do silently.
+
 ## Obligation Classes
 
 Each manifest entry declares one obligation class (currently 79 `exact_value`, 4 `invariant`, 19 `guardrail`):

@@ -37,6 +37,20 @@ RUST_TEST_RE = re.compile(
     re.MULTILINE,
 )
 
+TEST_SOURCE_GLOB = "backend-rs/crates/*/tests/*.rs"
+EXCLUSION_REASONS = {
+    "property_suite",
+    "oracle",
+    "display_labels",
+    "primitive_types",
+    "architecture_guard",
+    "io_integration",
+    "contract_export",
+    "kernel_unit_tests",
+    "parity_harness",
+    "wrapper_invariants",
+}
+
 
 def sanitize(identifier: str) -> str:
     """Return the deterministic formal symbol suffix for a registry id."""
@@ -179,6 +193,61 @@ def add_expected(
         expected_source_to_id[source_key] = expected_id
 
 
+def enumerate_test_sources() -> list[str]:
+    """Return every workspace integration-test file, repo-relative."""
+    return sorted(
+        path.relative_to(REPO_ROOT).as_posix() for path in REPO_ROOT.glob(TEST_SOURCE_GLOB)
+    )
+
+
+def validate_excluded_sources(manifest: dict) -> list[str]:
+    """Require every test source to be registered or excluded with a reason and pinned count."""
+    errors: list[str] = []
+    excluded = manifest.get("excluded_sources")
+    if not isinstance(excluded, list):
+        return ["Manifest excluded_sources must be a list"]
+    registered = {
+        entry.get("path")
+        for entry in manifest.get("inventory", [])
+        if isinstance(entry, dict) and entry.get("kind") == "rust_tests"
+    }
+    excluded_paths: set[str] = set()
+    for entry in excluded:
+        if not isinstance(entry, dict):
+            errors.append(f"Excluded source entry must be an object: {entry!r}")
+            continue
+        path_text = entry.get("path")
+        reason = entry.get("reason")
+        recorded = entry.get("native_tests")
+        if not isinstance(path_text, str) or not isinstance(recorded, int):
+            errors.append(f"Invalid excluded source entry: {entry!r}")
+            continue
+        if reason not in EXCLUSION_REASONS:
+            errors.append(f"Invalid exclusion reason for {path_text}: {reason!r}")
+        if path_text in excluded_paths:
+            errors.append(f"Duplicate excluded source: {path_text}")
+        excluded_paths.add(path_text)
+        if path_text in registered:
+            errors.append(f"Source is both registered and excluded: {path_text}")
+        path = resolve_repo_path(path_text)
+        if not path.exists():
+            errors.append(f"Excluded source does not exist: {path_text}")
+            continue
+        actual = len(parse_rust_tests(path))
+        if actual != recorded:
+            errors.append(
+                f"Excluded source count changed: {path_text} has {actual} native tests, "
+                f"manifest records {recorded}"
+            )
+    for path_text in enumerate_test_sources():
+        if path_text not in excluded_paths and path_text not in registered:
+            errors.append(
+                f"Unclassified test source: {path_text} "
+                "(register it in inventory or add it to excluded_sources)"
+            )
+    return errors
+
+
 def validate_manifest(manifest_path: Path, verify_generated: bool = True) -> tuple[list[str], dict]:
     errors: list[str] = []
     try:
@@ -199,6 +268,7 @@ def validate_manifest(manifest_path: Path, verify_generated: bool = True) -> tup
 
     expected_by_id, expected_source_to_id, inventory_errors = parse_inventory(inventory)
     errors.extend(inventory_errors)
+    errors.extend(validate_excluded_sources(manifest))
 
     manifest_ids: set[str] = set()
     manifest_sources: set[tuple] = set()
@@ -365,13 +435,74 @@ def run_self_test() -> int:
                 "self-test misspelled-exclude mutation did not fail as expected"
             )
 
+        unclassified = json.loads(json.dumps(base_manifest))
+        unclassified["excluded_sources"] = unclassified["excluded_sources"][1:]
+        unclassified_path = tmp_root / "unclassified_source.json"
+        unclassified_path.write_text(json.dumps(unclassified), encoding="utf-8")
+        unclassified_result = subprocess.run(
+            [sys.executable, __file__, "--manifest", str(unclassified_path)],
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+        if (
+            unclassified_result.returncode == 0
+            or "Unclassified test source:" not in unclassified_result.stderr
+        ):
+            failures.append(
+                "self-test unclassified-source mutation did not fail as expected"
+            )
+
+        stale_count = json.loads(json.dumps(base_manifest))
+        stale_count["excluded_sources"][0]["native_tests"] += 1
+        stale_count_path = tmp_root / "stale_exclusion_count.json"
+        stale_count_path.write_text(json.dumps(stale_count), encoding="utf-8")
+        stale_count_result = subprocess.run(
+            [sys.executable, __file__, "--manifest", str(stale_count_path)],
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+        if (
+            stale_count_result.returncode == 0
+            or "Excluded source count changed:" not in stale_count_result.stderr
+        ):
+            failures.append(
+                "self-test stale-exclusion-count mutation did not fail as expected"
+            )
+
+        phantom_exclusion = json.loads(json.dumps(base_manifest))
+        phantom_exclusion["excluded_sources"].append(
+            {
+                "path": "backend-rs/crates/portfolio-core/tests/phantom_test.rs",
+                "reason": "io_integration",
+                "native_tests": 0,
+            }
+        )
+        phantom_path = tmp_root / "phantom_exclusion.json"
+        phantom_path.write_text(json.dumps(phantom_exclusion), encoding="utf-8")
+        phantom_result = subprocess.run(
+            [sys.executable, __file__, "--manifest", str(phantom_path)],
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+        if (
+            phantom_result.returncode == 0
+            or "Excluded source does not exist:" not in phantom_result.stderr
+        ):
+            failures.append(
+                "self-test phantom-exclusion mutation did not fail as expected"
+            )
+
     if failures:
         for failure in failures:
             print(f"self-test FAILED: {failure}", file=sys.stderr)
         return 1
     print(
         "formal scenario registry self-test passed "
-        "(missing, duplicate source, duplicate id, unknown selector)"
+        "(missing, duplicate source, duplicate id, unknown selector, "
+        "unclassified source, stale exclusion count, phantom exclusion)"
     )
     return 0
 
