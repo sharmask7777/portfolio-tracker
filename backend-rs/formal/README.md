@@ -1,6 +1,6 @@
 # Formal Scenario Verification (`backend-rs/formal`)
 
-This directory holds the Lean 4 specifications/proofs and the shared scenario manifest for the backend's formal verification layer. Every one of the **102** named domain scenarios in `backend-rs` (and its parity fixture) has a Lean 4 certificate and a Kani bounded-verification harness backed by the production `portfolio-exact` kernels.
+This directory holds the Lean 4 specifications/proofs and the shared scenario manifest for the backend's formal verification layer. Every one of the **112** named domain scenarios in `backend-rs` (and its parity fixture) has a Lean 4 certificate and a Kani bounded-verification harness backed by the production `portfolio-exact` kernels.
 
 - **Lean toolchain (pinned):** `leanprover/lean4:v4.37.1` (`backend-rs/formal/lean/lean-toolchain`)
 - **Kani toolchain (pinned):** `0.68.0` (CBMC bundled via `cargo kani setup`)
@@ -31,20 +31,21 @@ The formal layer never verifies the legacy `rust_decimal` wrappers directly: a s
   - `backend-rs/crates/portfolio-core/src/xray/generated_catalog.rs`
 - **`scripts/formal/check_formal_scenario_registry.py`** — completeness gate: enumerates native scenarios from every inventory source, rejects missing/duplicate/orphan IDs and source mismatches, verifies deterministic symbol names, and has a `--self-test` mutation suite.
 
-## Scenario Coverage Matrix (102/102)
+## Scenario Coverage Matrix (112/112)
 
 | Inventory source | Scenarios | Registry prefix |
 | :--- | ---: | :--- |
 | `backend-rs/crates/portfolio-core/tests/mock_portfolios.rs` | 10 | `mock.` |
 | `backend-rs/crates/portfolio-core/tests/fixtures/golden_tax_vectors.json` | 33 | `golden.` |
 | `tests/fixtures/synthetic/portfolio_scenarios.json` | 10 | `parity.` |
-| `backend-rs/crates/portfolio-core/tests/tax_compliance_test.rs` | 21 | `compliance.` |
+| `backend-rs/crates/portfolio-core/tests/tax_compliance_test.rs` | 26 | `compliance.` |
 | `backend-rs/crates/portfolio-core/tests/auditor_defensive_test.rs` | 16 | `defensive.` |
 | `backend-rs/crates/portfolio-core/tests/xirr_safeguards_test.rs` | 3 | `xirr.` |
 | `backend-rs/crates/portfolio-core/tests/security_master_test.rs` | 6 | `security.` |
 | `backend-rs/crates/portfolio-core/tests/exhaustive_coverage_test.rs` | 2 | `exhaustive.` |
 | `backend-rs/crates/portfolio-worker/src/jobs/timeline_policy.rs` | 1 | `timeline.` |
-| **Total** | **102** | |
+| `backend-rs/crates/portfolio-core/tests/xray_invariants_test.rs` | 5 | `wrapper.` |
+| **Total** | **112** | |
 
 ## Source Coverage Policy
 
@@ -52,7 +53,7 @@ Every Rust integration-test file under `backend-rs/crates/*/tests/*.rs` MUST be 
 
 ## Obligation Classes
 
-Each manifest entry declares one obligation class (currently 79 `exact_value`, 4 `invariant`, 19 `guardrail`):
+Each manifest entry declares one obligation class (currently 85 `exact_value`, 8 `invariant`, 19 `guardrail`). `invariant` and `guardrail` entries also carry `evidence` with an explicit `strength`: `universal` requires a parameterised Lean theorem and a harness containing `kani::any()`; `concrete` must cite the scenario's own generated certificate pair. The registry gate validates every citation against the Lean and Kani sources.
 
 - **`exact_value`** — Lean proves the scenario result matches the model; Kani asserts the production kernel returns the expected fixture value.
 - **`invariant`** — Lean proves a universal property for the scenario family; Kani checks a bounded symbolic property plus the scenario's concrete invariant.

@@ -125,6 +125,8 @@ python3 scripts/check-view-layer-boundaries.py
 (cd backend-rs && ./scripts/verify-formal.sh lean)
 (cd backend-rs && ./scripts/verify-formal.sh kani)
 # Or run both formal stages via root scripts: pnpm run verify:formal (all), pnpm run verify:formal:lean, pnpm run verify:formal:kani
+# The formal stages also run the generator drift check + self-test, registry self-test,
+# source-coverage policy and obligation-evidence gate
 # Install pinned Lean 4.37.1 / Kani 0.68.0 tools: bash backend-rs/scripts/setup-formal-tools.sh
 # CI main job skips these two stages: (cd backend-rs && ./scripts/verify.sh --skip-formal)
 

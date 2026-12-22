@@ -7,6 +7,7 @@ publish = false
 [lints]
 workspace = true
 
+# Used only for pure catalog/decision data under `cfg(kani)`.
 [dependencies]
 portfolio-core = { path = "../portfolio-core" }
 portfolio-exact = { path = "../portfolio-exact" }
