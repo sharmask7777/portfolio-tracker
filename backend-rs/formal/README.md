@@ -23,6 +23,7 @@ The formal layer never verifies the legacy `rust_decimal` wrappers directly: a s
   - generated scenario harnesses in `src/generated_scenarios.rs` (`102` `scenario_<symbol>` harnesses);
   - domain properties and shared adapters in `src/arithmetic_harness.rs` and `src/scenarios/{holdings,tax,tax_rules,performance,timeline,xray,cross_domain}.rs` (16 additional harnesses, **118 total**);
   - harnesses invoke `portfolio-exact` kernels (or pure decision/catalog adapters that never execute decimal arithmetic).
+- **`backend-rs/formal/refinement/`** – the refinement corpus: shared vectors executed by both the Rust kernels and the Lean models, with `Generated/Refinement.lean` proving `model(input) = rustObservation` per case by `decide`. `rust_results.txt` is generated and staleness-gated; see `refinement/README.md`.
 - **`backend-rs/formal/scenarios/manifest.json`** — canonical registry of all 102 scenarios with `id`, `domain`, `obligation`, and `source`. Supporting fixtures live beside it (and inline scenario data is canonicalized into JSON under `backend-rs/formal/scenarios/`), while `backend-rs/formal/data/sebi_top_equities.json` is the canonical security-master catalog input.
 - **`scripts/formal/generate_formal_cases.py`** — renders generated artifacts from the manifest and fixtures. `--check` fails on any drift:
   - `backend-rs/formal/lean/PortfolioSpec/Generated/Scenarios.lean`
@@ -49,7 +50,7 @@ The formal layer never verifies the legacy `rust_decimal` wrappers directly: a s
 
 ## Source Coverage Policy
 
-Every Rust integration-test file under `backend-rs/crates/*/tests/*.rs` MUST be either registered in `inventory` or listed in the manifest's `excluded_sources` with a `reason` from the closed vocabulary (`property_suite`, `oracle`, `display_labels`, `primitive_types`, `architecture_guard`, `io_integration`, `contract_export`, `kernel_unit_tests`, `parity_harness`, `wrapper_invariants`) and its current `native_tests` count. The registry gate fails when a file is unclassified, when an exclusion's count changed (a suite grew and must be re-classified), or when an excluded path no longer exists. Registering a suite without formal cases is therefore impossible to do silently.
+Every Rust integration-test file under `backend-rs/crates/*/tests/*.rs` MUST be either registered in `inventory` or listed in the manifest's `excluded_sources` with a `reason` from the closed vocabulary (`property_suite`, `oracle`, `display_labels`, `primitive_types`, `architecture_guard`, `io_integration`, `contract_export`, `kernel_unit_tests`, `parity_harness`, `wrapper_invariants`, `refinement_harness`) and its current `native_tests` count. The registry gate fails when a file is unclassified, when an exclusion's count changed (a suite grew and must be re-classified), or when an excluded path no longer exists. Registering a suite without formal cases is therefore impossible to do silently.
 
 ## Obligation Classes
 

@@ -53,6 +53,7 @@ EXCLUSION_REASONS = {
     "kernel_unit_tests",
     "parity_harness",
     "wrapper_invariants",
+    "refinement_harness",
 }
 
 
