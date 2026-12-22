@@ -56,6 +56,10 @@ log "Installing dependencies..."
 log "Setting up Rust backend (backend-rs)..."
 (cd backend-rs && cargo build)
 
+# Formal Verification Tools (Lean 4 + Kani)
+log "Setting up formal verification tools (Lean 4 + Kani)..."
+bash backend-rs/scripts/setup-formal-tools.sh
+
 # Frontend Dependencies
 log "Setting up frontend..."
 (cd frontend && npm install)
