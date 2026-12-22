@@ -7,8 +7,8 @@
 
 use portfolio_exact::arithmetic::{Nav4, Paise, Rate, Units4, apply_rate, nav_times_units};
 use portfolio_exact::date::{
-    AdvanceTaxQuarter, CivilDate, advance_tax_quarter, cost_inflation_index, days_between,
-    days_in_month, elss_lock_in_expiry,
+    AdvanceTaxQuarter, CivilDate, add_months, advance_tax_quarter, cost_inflation_index,
+    days_between, days_in_month, elss_lock_in_expiry,
 };
 use portfolio_exact::tax::advance::{
     GainPoint, QUARTER_COUNT, SectionPoint, aggregate_section_totals, annual_aggregate,
@@ -751,4 +751,109 @@ fn property_itr_table_f_symmetry() {
         quarterly_gain += quarter.total_gain;
     }
     assert!(quarterly_gain == i128::from(gain0) + i128::from(gain1) + i128::from(gain2));
+}
+
+/// Day before a valid civil date.
+fn previous_day(date: CivilDate) -> Option<CivilDate> {
+    if date.day > 1 {
+        return Some(CivilDate::new(date.year, date.month, date.day - 1));
+    }
+    if date.month > 1 {
+        let month = date.month - 1;
+        return days_in_month(date.year, month)
+            .map(|day| CivilDate::new(date.year, month, day));
+    }
+    Some(CivilDate::new(date.year.checked_sub(1)?, 12, 31))
+}
+
+/// Bounded property mirroring the Lean `addMonths` theorems: adding months to a
+/// valid date always yields a valid date, and leap-day anniversaries clamp.
+#[kani::proof]
+fn property_dates_add_months_clamp() {
+    let year: i16 = kani::any();
+    let month: u8 = kani::any();
+    let day: u8 = kani::any();
+    let offset: i8 = kani::any();
+    kani::assume(year >= 2000 && year <= 2030);
+    kani::assume(month >= 1 && month <= 12);
+    let dim = match days_in_month(i32::from(year), month) {
+        Some(value) => value,
+        None => {
+            assert!(false);
+            return;
+        }
+    };
+    kani::assume(day >= 1 && day <= dim);
+    kani::assume(offset >= -24 && offset <= 24);
+    let shifted = match add_months(CivilDate::new(i32::from(year), month, day), i32::from(offset)) {
+        Ok(value) => value,
+        Err(_) => {
+            assert!(false);
+            return;
+        }
+    };
+    assert!(shifted.month >= 1 && shifted.month <= 12);
+    let shifted_dim = match days_in_month(shifted.year, shifted.month) {
+        Some(value) => value,
+        None => {
+            assert!(false);
+            return;
+        }
+    };
+    assert!(shifted.day >= 1 && shifted.day <= shifted_dim);
+
+    assert!(add_months(CivilDate::new(2020, 2, 29), 12) == Ok(CivilDate::new(2021, 2, 28)));
+    assert!(add_months(CivilDate::new(2020, 2, 29), 48) == Ok(CivilDate::new(2024, 2, 29)));
+    assert!(add_months(CivilDate::new(2024, 1, 31), 1) == Ok(CivilDate::new(2024, 2, 29)));
+}
+
+/// Bounded property mirroring the Lean ELSS theorems: the lot is locked strictly
+/// before the 3-year expiry and unlocked on it, for every valid purchase date.
+#[kani::proof]
+fn property_elss_lock_in_boundary() {
+    let year: i16 = kani::any();
+    let month: u8 = kani::any();
+    let day: u8 = kani::any();
+    kani::assume(year >= 2015 && year <= 2030);
+    kani::assume(month >= 1 && month <= 12);
+    let dim = match days_in_month(i32::from(year), month) {
+        Some(value) => value,
+        None => {
+            assert!(false);
+            return;
+        }
+    };
+    kani::assume(day >= 1 && day <= dim);
+    let purchase = CivilDate::new(i32::from(year), month, day);
+    let expiry = match elss_lock_in_expiry(purchase) {
+        Ok(value) => value,
+        Err(_) => {
+            assert!(false);
+            return;
+        }
+    };
+    let before = match previous_day(expiry) {
+        Some(value) => value,
+        None => {
+            assert!(false);
+            return;
+        }
+    };
+    let locked_before = match is_lot_locked(purchase, before) {
+        Ok(value) => value,
+        Err(_) => {
+            assert!(false);
+            return;
+        }
+    };
+    let locked_on_expiry = match is_lot_locked(purchase, expiry) {
+        Ok(value) => value,
+        Err(_) => {
+            assert!(false);
+            return;
+        }
+    };
+    assert!(locked_before);
+    assert!(!locked_on_expiry);
+    assert!(days_between(purchase, expiry).unwrap_or(0) >= 1095);
 }
