@@ -1,5 +1,6 @@
 import PortfolioSpec.Arithmetic
 import PortfolioSpec.Dates
+import PortfolioSpec.Generated.Statutory
 
 namespace PortfolioSpec.Tax.Classification
 
@@ -39,14 +40,29 @@ structure TaxClass where
   rate : Rate
   holdingDays : Int
 
-/-- Reduced statutory rates mirroring `portfolio_exact::tax`. -/
-def rateEquityStcgPreBudget : Rate := ⟨3, 20⟩
-def rateEquityStcgPostBudget : Rate := ⟨1, 5⟩
-def rateEquityLtcgPreBudget : Rate := ⟨1, 10⟩
-def rateEquityLtcgPostBudget : Rate := ⟨1, 8⟩
-def rateDebtLtcgPreBudget : Rate := ⟨1, 5⟩
-def rateDebtLtcgPostBudget : Rate := ⟨1, 8⟩
-def defaultTaxSlab : Rate := ⟨3, 10⟩
+/-- Reduced statutory rates mirroring `portfolio_exact::tax`, sourced from
+`backend-rs/formal/data/statutory_constants.json`. -/
+def rateEquityStcgPreBudget : Rate :=
+  let (n, d) := PortfolioSpec.Generated.Statutory.rateEquityStcgPreBudget
+  ⟨n, d⟩
+def rateEquityStcgPostBudget : Rate :=
+  let (n, d) := PortfolioSpec.Generated.Statutory.rateEquityStcgPostBudget
+  ⟨n, d⟩
+def rateEquityLtcgPreBudget : Rate :=
+  let (n, d) := PortfolioSpec.Generated.Statutory.rateEquityLtcgPreBudget
+  ⟨n, d⟩
+def rateEquityLtcgPostBudget : Rate :=
+  let (n, d) := PortfolioSpec.Generated.Statutory.rateEquityLtcgPostBudget
+  ⟨n, d⟩
+def rateDebtLtcgPreBudget : Rate :=
+  let (n, d) := PortfolioSpec.Generated.Statutory.rateDebtLtcgPreBudget
+  ⟨n, d⟩
+def rateDebtLtcgPostBudget : Rate :=
+  let (n, d) := PortfolioSpec.Generated.Statutory.rateDebtLtcgPostBudget
+  ⟨n, d⟩
+def defaultTaxSlab : Rate :=
+  let (n, d) := PortfolioSpec.Generated.Statutory.rateDefaultSlab
+  ⟨n, d⟩
 
 /-- Bool equality on exact rational rates. -/
 def rateEquals (a b : Rate) : Bool :=

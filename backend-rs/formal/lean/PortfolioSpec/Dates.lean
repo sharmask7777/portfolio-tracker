@@ -1,4 +1,5 @@
 import PortfolioSpec.Arithmetic
+import PortfolioSpec.Generated.Statutory
 
 namespace PortfolioSpec.Dates
 
@@ -60,35 +61,10 @@ def daysBetween (start finish : CivilDate) : Int :=
 def financialYearStartYear (date : CivilDate) : Int :=
   if date.month ≥ 4 then date.year else date.year - 1
 
-/-- Published CBDT Cost Inflation Index table by Financial Year start year. -/
+/-- Published CBDT Cost Inflation Index table by Financial Year start year.
+Sourced from `backend-rs/formal/data/statutory_constants.json`. -/
 def costInflationIndex (fyStartYear : Int) : Option Int :=
-  match fyStartYear with
-  | 2001 => some 100
-  | 2002 => some 105
-  | 2003 => some 109
-  | 2004 => some 113
-  | 2005 => some 117
-  | 2006 => some 122
-  | 2007 => some 129
-  | 2008 => some 137
-  | 2009 => some 148
-  | 2010 => some 167
-  | 2011 => some 184
-  | 2012 => some 200
-  | 2013 => some 220
-  | 2014 => some 240
-  | 2015 => some 254
-  | 2016 => some 264
-  | 2017 => some 272
-  | 2018 => some 280
-  | 2019 => some 289
-  | 2020 => some 301
-  | 2021 => some 317
-  | 2022 => some 331
-  | 2023 => some 348
-  | 2024 => some 363
-  | 2025 => some 376
-  | _ => none
+  PortfolioSpec.Generated.Statutory.costInflationIndex fyStartYear
 
 /-- Statutory advance-tax quarter, splitting Q2 on the 23-Jul-2024 Budget
 cutoff into Q2A (pre-Budget) and Q2B (post-Budget). -/
@@ -115,13 +91,22 @@ def advanceTaxQuarter (date : CivilDate) : AdvanceTaxQuarter :=
   else AdvanceTaxQuarter.Q5
 
 /-- Statutory Section 55(2)(ac) grandfathering cutoff date. -/
-def grandfatherDate : CivilDate := { year := 2018, month := 1, day := 31 }
+def grandfatherDate : CivilDate :=
+  { year := PortfolioSpec.Generated.Statutory.grandfatherYear,
+    month := PortfolioSpec.Generated.Statutory.grandfatherMonth,
+    day := PortfolioSpec.Generated.Statutory.grandfatherDay }
 
 /-- Budget 2024 statutory rate cutoff date. -/
-def budget2024Date : CivilDate := { year := 2024, month := 7, day := 23 }
+def budget2024Date : CivilDate :=
+  { year := PortfolioSpec.Generated.Statutory.budget2024Year,
+    month := PortfolioSpec.Generated.Statutory.budget2024Month,
+    day := PortfolioSpec.Generated.Statutory.budget2024Day }
 
 /-- Finance Act 2023 Section 50AA debt-regime purchase cutoff. -/
-def debtNewRegimeDate : CivilDate := { year := 2023, month := 4, day := 1 }
+def debtNewRegimeDate : CivilDate :=
+  { year := PortfolioSpec.Generated.Statutory.debtNewRegimeYear,
+    month := PortfolioSpec.Generated.Statutory.debtNewRegimeMonth,
+    day := PortfolioSpec.Generated.Statutory.debtNewRegimeDay }
 
 theorem leapYear_2016 : isLeapYear 2016 = true := by decide
 theorem nonLeapYear_2017 : isLeapYear 2017 = false := by decide

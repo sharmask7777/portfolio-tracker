@@ -1,5 +1,6 @@
 import PortfolioSpec.Arithmetic
 import PortfolioSpec.Dates
+import PortfolioSpec.Generated.Statutory
 import PortfolioSpec.Tax.Classification
 import PortfolioSpec.Tax.Grandfathering
 import PortfolioSpec.Tax.LossSetOff
@@ -440,7 +441,10 @@ structure ItrInvariantCheck where
 
 /-- Section 112A annual exemption limit in paise. -/
 def exemptionLimit (financialYearStart : Int) : Int :=
-  if financialYearStart ≥ 2024 then 12_500_000 else 10_000_000
+  if financialYearStart ≥ 2024 then
+    PortfolioSpec.Generated.Statutory.exemptionLimitBudget2024
+  else
+    PortfolioSpec.Generated.Statutory.exemptionLimitPreBudget2024
 
 def checkItrTaxable (c : ItrInvariantCheck) : Option ItrViolation :=
   if c.taxableStcg < 0 then

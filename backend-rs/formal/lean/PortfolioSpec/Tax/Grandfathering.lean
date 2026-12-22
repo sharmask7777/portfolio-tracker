@@ -1,5 +1,6 @@
 import PortfolioSpec.Arithmetic
 import PortfolioSpec.Dates
+import PortfolioSpec.Generated.Statutory
 import PortfolioSpec.Tax.Classification
 
 namespace PortfolioSpec.Tax.Grandfathering
@@ -29,7 +30,9 @@ structure GainResult where
   isGrandfathered : Bool
 
 /-- Statutory 4% health and education cess rate, reduced to 1/25. -/
-def cessRate : Rate := ⟨1, 25⟩
+def cessRate : Rate :=
+  ⟨PortfolioSpec.Generated.Statutory.cessNumerator,
+    PortfolioSpec.Generated.Statutory.cessDenominator⟩
 
 /-- Tax on positive gains before cess; non-positive gains are untaxed. -/
 def taxOnGain (gain : Int) (rate : Rate) (hden : 0 < rate.den) : Int :=
