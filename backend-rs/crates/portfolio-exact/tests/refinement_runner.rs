@@ -7,8 +7,12 @@
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
 use portfolio_exact::arithmetic::Rate;
-use portfolio_exact::date::CivilDate;
-use portfolio_exact::tax::{HoldingKind, TaxKind, TaxSectionKind, classify};
+use portfolio_exact::date::{AdvanceTaxQuarter, CivilDate, advance_tax_quarter};
+use portfolio_exact::performance::{XirrGuardDecision, xirr_guard};
+use portfolio_exact::tax::loss_setoff::apply_capital_loss_set_off_with_slab;
+use portfolio_exact::tax::{
+    HoldingKind, TaxKind, TaxSectionKind, classify, compute_deemed_cost,
+};
 
 include!("refinement_vectors.rs");
 
@@ -87,5 +91,94 @@ fn emit_classification_observations() {
             result.rate.denominator,
             result.holding_days
         );
+    }
+}
+
+#[test]
+#[ignore = "run by verify-formal.sh"]
+fn emit_grandfathering_observations() {
+    for (
+        id,
+        (
+            is_equity,
+            (buy_year, buy_month, buy_day),
+            (sell_year, sell_month, sell_day),
+            units,
+            actual_nav,
+            sell_nav,
+            grandfather_nav,
+            is_anchor,
+        ),
+    ) in GRANDFATHERING_IDS.iter().zip(GRANDFATHERING_CASES.iter())
+    {
+        let result = compute_deemed_cost(
+            CivilDate::new(*buy_year, *buy_month, *buy_day),
+            CivilDate::new(*sell_year, *sell_month, *sell_day),
+            *units,
+            *actual_nav,
+            *sell_nav,
+            *grandfather_nav,
+            *is_equity,
+            *is_anchor,
+        )
+        .expect("refinement vectors must be in the deemed-cost kernel domain");
+        println!(
+            "REFINE|{id}|{},{},{},{}",
+            result.deemed_cost,
+            u8::from(result.is_grandfathered),
+            result.fmv_nav,
+            result.total_fmv
+        );
+    }
+}
+
+#[test]
+#[ignore = "run by verify-formal.sh"]
+fn emit_loss_set_off_observations() {
+    for (id, (stcg, ltcg, slab)) in LOSS_SET_OFF_IDS.iter().zip(LOSS_SET_OFF_CASES.iter()) {
+        let (out_stcg, out_ltcg, out_slab) =
+            apply_capital_loss_set_off_with_slab(*stcg, *ltcg, *slab)
+                .expect("refinement vectors must be in the set-off kernel domain");
+        println!("REFINE|{id}|{out_stcg},{out_ltcg},{out_slab}");
+    }
+}
+
+fn advance_quarter_ordinal(quarter: AdvanceTaxQuarter) -> i128 {
+    match quarter {
+        AdvanceTaxQuarter::Q1 => 1,
+        AdvanceTaxQuarter::Q2A => 2,
+        AdvanceTaxQuarter::Q2B => 3,
+        AdvanceTaxQuarter::Q3 => 4,
+        AdvanceTaxQuarter::Q4 => 5,
+        AdvanceTaxQuarter::Q5 => 6,
+    }
+}
+
+#[test]
+#[ignore = "run by verify-formal.sh"]
+fn emit_advance_tax_observations() {
+    for (id, (year, month, day)) in ADVANCE_TAX_IDS.iter().zip(ADVANCE_TAX_CASES.iter()) {
+        let quarter = advance_tax_quarter(CivilDate::new(*year, *month, *day));
+        println!("REFINE|{id}|{}", advance_quarter_ordinal(quarter));
+    }
+}
+
+fn xirr_guard_ordinal(decision: XirrGuardDecision) -> i128 {
+    match decision {
+        XirrGuardDecision::InvalidFlowDirections => 1,
+        XirrGuardDecision::AbsoluteReturn => 2,
+        XirrGuardDecision::Annualized => 3,
+    }
+}
+
+#[test]
+#[ignore = "run by verify-formal.sh"]
+fn emit_performance_guard_observations() {
+    for (id, (days, invested, redeemed)) in PERFORMANCE_GUARD_IDS
+        .iter()
+        .zip(PERFORMANCE_GUARD_CASES.iter())
+    {
+        let decision = xirr_guard(*days, *invested, *redeemed);
+        println!("REFINE|{id}|{}", xirr_guard_ordinal(decision));
     }
 }

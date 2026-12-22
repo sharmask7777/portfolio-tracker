@@ -70,6 +70,32 @@ def render(results: dict[str, list[int]]) -> dict[Path, str]:
         f'{lean_int_list(_expected(results, case["id"]))})'
         for case in vectors["dates"]
     )
+    grandfathering_rows = ",\n  ".join(
+        f'{{ buy := ({{ year := {case["buy"][0]}, month := {case["buy"][1]}, day := {case["buy"][2]} }} : CivilDate), '
+        f'sell := ({{ year := {case["sell"][0]}, month := {case["sell"][1]}, day := {case["sell"][2]} }} : CivilDate), '
+        f'units := {case["units"]}, actualNav := {case["actual_nav"]}, '
+        f'sellNav := {case["sell_nav"]}, '
+        f'grandfatherNav := {("some " + str(case["grandfather_nav"])) if case["grandfather_nav"] is not None else "none"}, '
+        f'isEquity := {str(case["is_equity"]).lower()}, '
+        f'isAnchor := {str(case["is_anchor"]).lower()}, '
+        f'expected := {lean_int_list(_expected(results, case["id"]))} }}'
+        for case in vectors["grandfathering"]
+    )
+    loss_set_off_rows = ",\n  ".join(
+        f'({case["stcg"]}, {case["ltcg"]}, {case["slab"]}, '
+        f'{lean_int_list(_expected(results, case["id"]))})'
+        for case in vectors["loss_set_off"]
+    )
+    advance_tax_rows = ",\n  ".join(
+        f'(({{ year := {case["year"]}, month := {case["month"]}, day := {case["day"]} }} : CivilDate), '
+        f'{lean_int_list(_expected(results, case["id"]))})'
+        for case in vectors["advance_tax"]
+    )
+    performance_guard_rows = ",\n  ".join(
+        f'({case["days"]}, {case["invested"]}, {case["redeemed"]}, '
+        f'{lean_int_list(_expected(results, case["id"]))})'
+        for case in vectors["performance_guard"]
+    )
     classification_rows = ",\n  ".join(
         f'({str(case["is_equity"]).lower()}, '
         f'({{ year := {case["buy"][0]}, month := {case["buy"][1]}, day := {case["buy"][2]} }} : CivilDate), '
@@ -80,10 +106,12 @@ def render(results: dict[str, list[int]]) -> dict[Path, str]:
     )
     vectors_text = f"""{BANNER}
 import PortfolioSpec.Dates
+import PortfolioSpec.RefinementSupport
 
 namespace PortfolioSpec.Generated.Refinement
 
 open PortfolioSpec.Dates
+open PortfolioSpec.RefinementSupport
 
 /-- `(numerator, denominator, Rust observation)` triples for arithmetic refinement. -/
 def arithmeticCases : List (Int × Int × Int) := [
@@ -98,6 +126,26 @@ def dateCases : List (Int × Int × Int × Int × List Int) := [
 /-- `(is_equity, buy, sell, slab, Rust observations)` for classification refinement. -/
 def classificationCases : List (Bool × CivilDate × CivilDate × Int × Int × List Int) := [
   {classification_rows},
+]
+
+/-- Deemed-cost vectors with the Rust observations to prove. -/
+def grandfatheringCases : List GrandfatheringVector := [
+  {grandfathering_rows},
+]
+
+/-- `(stcg, ltcg, slab, Rust observations)` for set-off refinement. -/
+def lossSetOffCases : List (Int × Int × Int × List Int) := [
+  {loss_set_off_rows},
+]
+
+/-- `(date, Rust observations)` for advance-tax quarter refinement. -/
+def advanceTaxCases : List (CivilDate × List Int) := [
+  {advance_tax_rows},
+]
+
+/-- `(days, invested, redeemed, Rust observations)` for XIRR guard refinement. -/
+def performanceGuardCases : List (Int × Int × Int × List Int) := [
+  {performance_guard_rows},
 ]
 
 end PortfolioSpec.Generated.Refinement
@@ -128,6 +176,27 @@ theorem refine_dates :
 theorem refine_classification :
     (classificationCases.map fun (isEquity, buy, sell, slabNum, slabDen, expected) =>
       (encodeClassify isEquity buy sell ⟨slabNum, slabDen⟩ == expected)).all id = true := by decide
+
+/-- Every deemed-cost vector agrees with the Rust `compute_deemed_cost` kernel. -/
+theorem refine_grandfathering :
+    (grandfatheringCases.map fun c =>
+      (encodeDeemedCost c.buy c.sell c.units c.actualNav c.sellNav c.grandfatherNav c.isEquity
+        c.isAnchor == c.expected)).all id = true := by decide
+
+/-- Every set-off vector agrees with the Rust `apply_capital_loss_set_off_with_slab` kernel. -/
+theorem refine_loss_set_off :
+    (lossSetOffCases.map fun (stcg, ltcg, slab, expected) =>
+      (encodeSetOff stcg ltcg slab == expected)).all id = true := by decide
+
+/-- Every advance-tax vector agrees with the Rust `advance_tax_quarter` kernel. -/
+theorem refine_advance_tax :
+    (advanceTaxCases.map fun (date, expected) =>
+      (encodeAdvanceQuarter date == expected)).all id = true := by decide
+
+/-- Every performance vector agrees with the Rust `xirr_guard` kernel. -/
+theorem refine_performance_guard :
+    (performanceGuardCases.map fun (days, invested, redeemed, expected) =>
+      (encodeXirrGuard days invested redeemed == expected)).all id = true := by decide
 
 end PortfolioSpec.Generated.Refinement
 """

@@ -25,6 +25,11 @@ ARITHMETIC_COUNT = 200
 DATE_COUNT = 100
 CLASSIFICATION_COUNT = 100
 SLAB_OPTIONS = [(3, 10), (1, 5), (1, 4)]
+GRANDFATHERING_COUNT = 100
+LOSS_SET_OFF_COUNT = 50
+ADVANCE_TAX_COUNT = 50
+PERFORMANCE_GUARD_COUNT = 50
+PAISE_BOUND = 1_000_000
 INT32_MIN = -(2**31)
 INT32_MAX = 2**31 - 1
 
@@ -151,6 +156,117 @@ def classification_cases() -> list[dict]:
     ]
 
 
+def grandfathering_cases() -> list[dict]:
+    """Deemed-cost inputs across equity/debt, anchor, bonus and FMV presence."""
+    rng = random.Random(SEED + 3)
+    rows = [
+        (True, (2015, 1, 1), (2024, 8, 1), 10000, 10000, 20000, 15000, False),
+        (True, (2015, 1, 1), (2024, 8, 1), 10000, 10000, 20000, None, True),
+        (False, (2015, 6, 1), (2023, 6, 1), 10000, 10000, 20000, None, False),
+        (False, (2015, 6, 1), (2024, 8, 1), 10000, 10000, 20000, None, False),
+        (False, (2022, 6, 1), (2023, 1, 1), 10000, 10000, 20000, None, False),
+        (True, (2015, 1, 1), (2024, 8, 1), 10000, 10000, 20000, 15000, True),
+    ]
+    while len(rows) < GRANDFATHERING_COUNT:
+        buy = _random_valid_date(rng)
+        sell = _random_valid_date(rng)
+        if sell < buy:
+            buy, sell = sell, buy
+        fmv = None if rng.random() < 0.4 else rng.randint(1, 100000)
+        rows.append(
+            (
+                rng.random() < 0.5,
+                buy,
+                sell,
+                rng.randint(1, 10000),
+                rng.randint(1, 100000),
+                rng.randint(1, 100000),
+                fmv,
+                rng.random() < 0.2,
+            )
+        )
+    return [
+        {
+            "id": f"gf.{index:04d}",
+            "is_equity": is_equity,
+            "buy": list(buy),
+            "sell": list(sell),
+            "units": units,
+            "actual_nav": actual_nav,
+            "sell_nav": sell_nav,
+            "grandfather_nav": fmv,
+            "is_anchor": is_anchor,
+        }
+        for index, (is_equity, buy, sell, units, actual_nav, sell_nav, fmv, is_anchor) in enumerate(rows)
+    ]
+
+
+def loss_set_off_cases() -> list[dict]:
+    """Set-off inputs across gains and losses; averages keep Kani-style bounds."""
+    rng = random.Random(SEED + 4)
+    rows = [(1000, 500, -200), (-1000, 500, 200), (1000, -500, -200), (-1000, -500, -200)]
+    while len(rows) < LOSS_SET_OFF_COUNT:
+        rows.append(
+            tuple(rng.randint(-PAISE_BOUND, PAISE_BOUND) for _ in range(3))
+        )
+    return [
+        {"id": f"setoff.{index:04d}", "stcg": stcg, "ltcg": ltcg, "slab": slab}
+        for index, (stcg, ltcg, slab) in enumerate(rows)
+    ]
+
+
+def advance_tax_cases() -> list[dict]:
+    """Valid dates spanning every advance-tax quarter boundary."""
+    rng = random.Random(SEED + 5)
+    rows = [
+        (2024, 6, 15),
+        (2024, 6, 16),
+        (2024, 7, 22),
+        (2024, 7, 23),
+        (2024, 9, 15),
+        (2024, 9, 16),
+        (2024, 12, 15),
+        (2024, 12, 16),
+        (2024, 3, 15),
+        (2024, 3, 16),
+    ]
+    while len(rows) < ADVANCE_TAX_COUNT:
+        rows.append(_random_valid_date(rng))
+    unique = list(dict.fromkeys(rows))
+    while len(unique) < ADVANCE_TAX_COUNT:
+        unique.append(_random_valid_date(rng))
+    return [
+        {"id": f"quarter.{index:04d}", "year": year, "month": month, "day": day}
+        for index, (year, month, day) in enumerate(unique[:ADVANCE_TAX_COUNT])
+    ]
+
+
+def performance_guard_cases() -> list[dict]:
+    """XIRR guard inputs around the 30-day branch and invalid flow totals."""
+    rng = random.Random(SEED + 6)
+    rows = [
+        (0, 1000, 1000),
+        (29, 1000, 1000),
+        (30, 1000, 1000),
+        (31, 1000, 1000),
+        (40, 0, 1000),
+        (40, 1000, 0),
+        (40, 1000, 5000),
+    ]
+    while len(rows) < PERFORMANCE_GUARD_COUNT:
+        rows.append(
+            (
+                rng.randint(-10, 100),
+                rng.randint(0, PAISE_BOUND),
+                rng.randint(0, PAISE_BOUND),
+            )
+        )
+    return [
+        {"id": f"guard.{index:04d}", "days": days, "invested": invested, "redeemed": redeemed}
+        for index, (days, invested, redeemed) in enumerate(rows)
+    ]
+
+
 def _ints(values: list[int]) -> str:
     return ", ".join(str(value) for value in values)
 
@@ -160,6 +276,10 @@ def render() -> dict[Path, str]:
     arithmetic = arithmetic_cases()
     dates = date_cases()
     classification = classification_cases()
+    grandfathering = grandfathering_cases()
+    loss_set_off = loss_set_off_cases()
+    advance_tax = advance_tax_cases()
+    performance_guard = performance_guard_cases()
     data = {
         "version": 1,
         "seed": SEED,
@@ -170,6 +290,10 @@ def render() -> dict[Path, str]:
         "arithmetic": arithmetic,
         "dates": dates,
         "classification": classification,
+        "grandfathering": grandfathering,
+        "loss_set_off": loss_set_off,
+        "advance_tax": advance_tax,
+        "performance_guard": performance_guard,
     }
     vectors_text = json.dumps(data, indent=2) + "\n"
 
@@ -186,6 +310,27 @@ def render() -> dict[Path, str]:
         f'({str(case["is_equity"]).lower()}, ({_ints(case["buy"])}), '
         f'({_ints(case["sell"])}), ({_ints(case["slab"])}))'
         for case in classification
+    )
+    grandfathering_ids = ", ".join(f'"{case["id"]}"' for case in grandfathering)
+    grandfathering_rows = ",\n    ".join(
+        f'({str(case["is_equity"]).lower()}, ({_ints(case["buy"])}), ({_ints(case["sell"])}), '
+        f'{case["units"]}_i128, {case["actual_nav"]}_i128, {case["sell_nav"]}_i128, '
+        f'{("Some(" + str(case["grandfather_nav"]) + ")") if case["grandfather_nav"] is not None else "None"}, '
+        f'{str(case["is_anchor"]).lower()})'
+        for case in grandfathering
+    )
+    loss_set_off_ids = ", ".join(f'"{case["id"]}"' for case in loss_set_off)
+    loss_set_off_rows = ",\n    ".join(
+        f'({case["stcg"]}_i128, {case["ltcg"]}_i128, {case["slab"]}_i128)' for case in loss_set_off
+    )
+    advance_tax_ids = ", ".join(f'"{case["id"]}"' for case in advance_tax)
+    advance_tax_rows = ",\n    ".join(
+        f'({case["year"]}, {case["month"]}, {case["day"]})' for case in advance_tax
+    )
+    performance_guard_ids = ", ".join(f'"{case["id"]}"' for case in performance_guard)
+    performance_guard_rows = ",\n    ".join(
+        f'({case["days"]}_i64, {case["invested"]}_i128, {case["redeemed"]}_i128)'
+        for case in performance_guard
     )
     rust_text = f"""// @generated
 // GENERATED FILE - DO NOT EDIT
@@ -219,6 +364,47 @@ pub static CLASSIFICATION_IDS: &[&str] = &[
 /// `(is_equity, buy, sell, slab)` inputs for `classify`.
 pub static CLASSIFICATION_CASES: &[(bool, (i32, u8, u8), (i32, u8, u8), (i128, i128))] = &[
     {classification_rows},
+];
+
+/// Case ids, aligned with [`GRANDFATHERING_CASES`].
+pub static GRANDFATHERING_IDS: &[&str] = &[
+    {grandfathering_ids},
+];
+
+/// `(is_equity, buy, sell, units, actual_nav, sell_nav, fmv, is_anchor)` inputs
+/// for `compute_deemed_cost`.
+pub static GRANDFATHERING_CASES: &[(bool, (i32, u8, u8), (i32, u8, u8), i128, i128, i128, Option<i128>, bool)] = &[
+    {grandfathering_rows},
+];
+
+/// Case ids, aligned with [`LOSS_SET_OFF_CASES`].
+pub static LOSS_SET_OFF_IDS: &[&str] = &[
+    {loss_set_off_ids},
+];
+
+/// `(stcg, ltcg, slab)` inputs for `apply_capital_loss_set_off_with_slab`.
+pub static LOSS_SET_OFF_CASES: &[(i128, i128, i128)] = &[
+    {loss_set_off_rows},
+];
+
+/// Case ids, aligned with [`ADVANCE_TAX_CASES`].
+pub static ADVANCE_TAX_IDS: &[&str] = &[
+    {advance_tax_ids},
+];
+
+/// `(year, month, day)` inputs for `advance_tax_quarter`.
+pub static ADVANCE_TAX_CASES: &[(i32, u8, u8)] = &[
+    {advance_tax_rows},
+];
+
+/// Case ids, aligned with [`PERFORMANCE_GUARD_CASES`].
+pub static PERFORMANCE_GUARD_IDS: &[&str] = &[
+    {performance_guard_ids},
+];
+
+/// `(holding_days, total_invested, total_redeemed)` inputs for `xirr_guard`.
+pub static PERFORMANCE_GUARD_CASES: &[(i64, i128, i128)] = &[
+    {performance_guard_rows},
 ];
 """
     return {VECTORS_OUTPUT: vectors_text, RUST_VECTORS_OUTPUT: rust_text}

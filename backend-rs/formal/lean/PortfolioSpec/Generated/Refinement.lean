@@ -28,4 +28,25 @@ theorem refine_classification :
     (classificationCases.map fun (isEquity, buy, sell, slabNum, slabDen, expected) =>
       (encodeClassify isEquity buy sell ⟨slabNum, slabDen⟩ == expected)).all id = true := by decide
 
+/-- Every deemed-cost vector agrees with the Rust `compute_deemed_cost` kernel. -/
+theorem refine_grandfathering :
+    (grandfatheringCases.map fun c =>
+      (encodeDeemedCost c.buy c.sell c.units c.actualNav c.sellNav c.grandfatherNav c.isEquity
+        c.isAnchor == c.expected)).all id = true := by decide
+
+/-- Every set-off vector agrees with the Rust `apply_capital_loss_set_off_with_slab` kernel. -/
+theorem refine_loss_set_off :
+    (lossSetOffCases.map fun (stcg, ltcg, slab, expected) =>
+      (encodeSetOff stcg ltcg slab == expected)).all id = true := by decide
+
+/-- Every advance-tax vector agrees with the Rust `advance_tax_quarter` kernel. -/
+theorem refine_advance_tax :
+    (advanceTaxCases.map fun (date, expected) =>
+      (encodeAdvanceQuarter date == expected)).all id = true := by decide
+
+/-- Every performance vector agrees with the Rust `xirr_guard` kernel. -/
+theorem refine_performance_guard :
+    (performanceGuardCases.map fun (days, invested, redeemed, expected) =>
+      (encodeXirrGuard days invested redeemed == expected)).all id = true := by decide
+
 end PortfolioSpec.Generated.Refinement
