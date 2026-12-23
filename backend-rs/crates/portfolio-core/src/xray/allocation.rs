@@ -625,3 +625,47 @@ mod conformance_proptests {
         }
     }
 }
+
+#[cfg(test)]
+mod conformance_proptests_normalize {
+    use super::*;
+    use proptest::prelude::*;
+
+    fn money(value: i64) -> Decimal {
+        Decimal::from_i128_with_scale(i128::from(value), 2)
+    }
+
+    const TOTALS: &[i64] = &[10, 20, 25, 40, 50, 80, 100, 125, 200, 250, 500, 1_000];
+
+    proptest! {
+        #![proptest_config(ProptestConfig { cases: 256, ..ProptestConfig::default() })]
+
+        /// Exact four-way normalization agrees with the legacy market-cap path.
+        /// Totals come from a table whose `100 / total` is an exact decimal, so
+        /// the exact path is always in domain.
+        #[test]
+        fn proptest_conformance_normalize_four(
+            total_index in 0_usize..TOTALS.len(),
+            large in 0_i64..1_000,
+            mid in 0_i64..1_000,
+        ) {
+            let total = TOTALS[total_index];
+            let large = large % (total + 1);
+            let mid = mid % (total - large + 1);
+            let small = total - large - mid;
+            let breakdown = MarketCapBreakdown::new(money(large), money(mid), money(small));
+            let exact = try_normalize_four_exact([
+                breakdown.large_cap,
+                breakdown.mid_cap,
+                breakdown.small_cap,
+                Decimal::ZERO,
+            ]);
+            prop_assume!(exact.is_some());
+            let legacy = breakdown.normalize_legacy();
+            prop_assert_eq!(
+                exact.unwrap(),
+                [legacy.large_cap, legacy.mid_cap, legacy.small_cap, Decimal::ZERO]
+            );
+        }
+    }
+}

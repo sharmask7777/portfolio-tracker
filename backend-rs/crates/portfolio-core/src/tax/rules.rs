@@ -939,3 +939,23 @@ mod conformance_proptests {
         }
     }
 }
+
+#[cfg(test)]
+mod conformance_proptests_elss {
+    use super::*;
+    use chrono::Duration;
+    use proptest::prelude::*;
+
+    proptest! {
+        #![proptest_config(ProptestConfig { cases: 256, ..ProptestConfig::default() })]
+
+        /// The exact ELSS expiry agrees with the legacy chrono path for every
+        /// purchase date, including leap days.
+        #[test]
+        fn proptest_conformance_elss_expiry(days in 0_i64..11_000) {
+            let base = NaiveDate::from_ymd_opt(2001, 1, 1).unwrap();
+            let purchase = base + Duration::days(days);
+            prop_assert_eq!(elss_lock_in_expiry(purchase), elss_lock_in_expiry_legacy(purchase));
+        }
+    }
+}

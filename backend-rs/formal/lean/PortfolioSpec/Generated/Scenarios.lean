@@ -2093,4 +2093,19 @@ theorem scenario_compliance_deemed_cost_equity_grandfathering_missing_fmv :
         expectedFmvNav := 0,
         expectedTotalFmv := 0 } = true := by decide
 
+theorem scenario_compliance_deemed_cost_debt_missing_cii_year_falls_back_to_cost :
+    certifyDeemedCostCase
+      { buyDate := { year := 2000, month := 6, day := 1 },
+        sellDate := { year := 2023, month := 6, day := 1 },
+        units := 1000000,
+        actualNav := 1000000,
+        sellNav := 2000000,
+        grandfatherNav := none,
+        isEquityAsset := false,
+        isAnchor := false,
+        expectedIsGrandfathered := true,
+        expectedDeemedCost := 1000000,
+        expectedFmvNav := 0,
+        expectedTotalFmv := 0 } = true := by decide
+
 end PortfolioSpec.Generated.Scenarios

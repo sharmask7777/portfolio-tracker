@@ -1139,3 +1139,15 @@ fn test_deemed_cost_equity_grandfathering_missing_fmv() {
     assert_eq!(fmv_nav, nav("0"));
     assert_eq!(total_fmv, money("0"));
 }
+
+#[test]
+fn test_deemed_cost_debt_missing_cii_year_falls_back_to_cost() {
+    // Buy FY 2000-01 is outside the CII table (which starts at 2001): the kernel
+    // keeps the actual cost and still reports the pre-50AA grandfathering flag.
+    let (deemed_cost, is_grandfathered, fmv_nav, total_fmv) =
+        run_deemed_cost_case("debt_missing_cii_year_falls_back_to_cost");
+    assert_eq!(deemed_cost, money("10000.00"));
+    assert!(is_grandfathered);
+    assert_eq!(fmv_nav, nav("0"));
+    assert_eq!(total_fmv, money("0"));
+}

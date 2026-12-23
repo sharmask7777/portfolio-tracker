@@ -3096,3 +3096,40 @@ mod conformance_proptests_totals {
         }
     }
 }
+
+#[cfg(test)]
+mod conformance_proptests_setoff {
+    use super::*;
+    use proptest::prelude::*;
+
+    fn money_from(value: i64) -> Money {
+        Money::new(Decimal::from_i128_with_scale(i128::from(value), 2))
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig { cases: 256, ..ProptestConfig::default() })]
+
+        /// Exact loss set-off agrees with the legacy path whenever in domain.
+        #[test]
+        fn proptest_conformance_loss_set_off(
+            stcg in -1_000_000_i64..1_000_000,
+            ltcg in -1_000_000_i64..1_000_000,
+            slab in -1_000_000_i64..1_000_000,
+        ) {
+            let exact = apply_capital_loss_set_off_with_slab_exact(
+                money_from(stcg),
+                money_from(ltcg),
+                money_from(slab),
+            );
+            prop_assume!(exact.is_some());
+            prop_assert_eq!(
+                exact.unwrap(),
+                apply_capital_loss_set_off_with_slab_legacy(
+                    money_from(stcg),
+                    money_from(ltcg),
+                    money_from(slab),
+                )
+            );
+        }
+    }
+}

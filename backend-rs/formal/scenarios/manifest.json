@@ -1674,6 +1674,22 @@
         }
       },
       "projection": "exact deemed cost, grandfathering flag, FMV and total FMV for one Section 55(2)(ac)/112 branch; Money rounding and status strings remain in tax_compliance_test.rs"
+    },
+    {
+      "id": "compliance.deemed_cost_debt_missing_cii_year_falls_back_to_cost",
+      "domain": "tax.grandfathering",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/tax_compliance_test.rs",
+        "id": "deemed_cost_debt_missing_cii_year_falls_back_to_cost",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/tax_compliance/vectors.json",
+          "collection": "deemed_cost_cases",
+          "id": "debt_missing_cii_year_falls_back_to_cost"
+        }
+      },
+      "projection": "exact deemed cost, grandfathering flag, FMV and total FMV for the missing-CII fallback; Money rounding and status strings remain in tax_compliance_test.rs"
     }
   ]
 }
