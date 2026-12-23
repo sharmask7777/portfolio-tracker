@@ -21,7 +21,8 @@ use portfolio_exact::tax::rules::{
     harvestable_gain, is_lot_locked, simulate_sell_numeric,
 };
 use portfolio_exact::tax::{
-    HoldingKind, TaxClass, TaxKind, TaxSectionKind, calculate_gain_with_expenses, classify,
+    HoldingKind, RATE_EQUITY_LTCG_POST_BUDGET, RATE_EQUITY_LTCG_PRE_BUDGET, TaxClass, TaxKind,
+    TaxSectionKind, calculate_gain_with_expenses, classify,
 };
 
 /// Checks one Section 70 loss set-off scenario against the exact kernel.
@@ -500,14 +501,19 @@ fn property_loss_set_off_bounds() {
             assert!(out_ltcg <= pos_ltcg);
             assert!(out_slab <= pos_slab);
             // LTCL can only touch LTCG: changing it never moves STCG or slab.
-            if let Ok((other_stcg, _, other_slab)) = apply_capital_loss_set_off_with_slab(
+            let (other_stcg, _, other_slab) = match apply_capital_loss_set_off_with_slab(
                 i128::from(stcg),
                 i128::from(other_ltcl),
                 i128::from(slab),
             ) {
-                assert!(other_stcg == out_stcg);
-                assert!(other_slab == out_slab);
-            }
+                Ok(value) => value,
+                Err(_) => {
+                    assert!(false);
+                    return;
+                }
+            };
+            assert!(other_stcg == out_stcg);
+            assert!(other_slab == out_slab);
         }
         Err(_) => assert!(false),
     }
@@ -631,6 +637,8 @@ fn property_classification_cutoffs() {
     };
     assert!(pre_budget.section_kind == TaxSectionKind::Sec112A10);
     assert!(post_budget.section_kind == TaxSectionKind::Sec112A12_5);
+    assert!(pre_budget.rate == RATE_EQUITY_LTCG_PRE_BUDGET);
+    assert!(post_budget.rate == RATE_EQUITY_LTCG_POST_BUDGET);
 
     let Some(pre_50aa) = classify_checked(
         false,
@@ -667,6 +675,11 @@ fn property_classification_cutoffs() {
     };
     assert!(day_before.holding_kind == HoldingKind::ShortTerm);
     assert!(anniversary.holding_kind == HoldingKind::LongTerm);
+    assert!(
+        anniversary.holding_days
+            == days_between(CivilDate::new(2023, 3, 1), CivilDate::new(2024, 3, 1))
+                .expect("valid holding period")
+    );
 }
 
 fn quarter_rank(quarter: AdvanceTaxQuarter) -> u8 {
@@ -775,6 +788,9 @@ fn property_itr_table_f_symmetry() {
             return;
         }
     };
+    for point in &points {
+        assert!(totals[quarter_index(point.quarter)].total_gain == point.gain);
+    }
     let mut quarterly_gain = 0;
     for quarter in totals {
         quarterly_gain += quarter.total_gain;

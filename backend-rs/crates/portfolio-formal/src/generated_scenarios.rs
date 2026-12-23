@@ -4049,3 +4049,31 @@ fn scenario_compliance_deemed_cost_equity_grandfathering_missing_fmv() {
         0,
     );
 }
+
+#[rustfmt::skip]
+#[kani::proof]
+#[kani::unwind(4)]
+fn scenario_compliance_deemed_cost_debt_missing_cii_year_falls_back_to_cost() {
+    portfolio_formal::scenarios::tax::check_deemed_cost_case(
+        CivilDate {
+            year: 2000,
+            month: 6,
+            day: 1,
+        },
+        CivilDate {
+            year: 2023,
+            month: 6,
+            day: 1,
+        },
+        1000000,
+        1000000,
+        2000000,
+        None,
+        false,
+        false,
+        true,
+        1000000,
+        0,
+        0,
+    );
+}

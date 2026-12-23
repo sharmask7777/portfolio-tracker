@@ -681,6 +681,22 @@
       "expected_total_fmv": "0.00"
     },
     {
+      "id": "debt_missing_cii_year_falls_back_to_cost",
+      "certificate": "deemed_cost",
+      "buy_date": "2000-06-01",
+      "sell_date": "2023-06-01",
+      "units": "100.0000",
+      "buy_nav": "100.0000",
+      "sell_nav": "200.0000",
+      "fmv_nav": null,
+      "is_equity": false,
+      "is_anchor": false,
+      "expected_is_grandfathered": true,
+      "expected_deemed_cost": "10000.00",
+      "expected_fmv_nav": "0.0000",
+      "expected_total_fmv": "0.00"
+    },
+    {
       "id": "equity_grandfathering_missing_fmv",
       "certificate": "deemed_cost",
       "buy_date": "2015-01-01",
