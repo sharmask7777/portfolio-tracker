@@ -1192,3 +1192,29 @@ mod tests {
         assert!(metrics.xirr.is_none());
     }
 }
+
+#[cfg(test)]
+mod conformance_proptests_return {
+    use super::*;
+    use proptest::prelude::*;
+
+    fn money(value: i64) -> Money {
+        Money::new(Decimal::from_i128_with_scale(i128::from(value), 2))
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig { cases: 256, ..ProptestConfig::default() })]
+
+        /// The exact absolute-return path agrees with the legacy decimal one.
+        #[test]
+        fn proptest_conformance_absolute_return(
+            invested in 1_i64..1_000_000,
+            current in 0_i64..1_000_000,
+        ) {
+            prop_assert_eq!(
+                calculate_absolute_return(money(invested), money(current)),
+                calculate_absolute_return_legacy(money(invested), money(current))
+            );
+        }
+    }
+}

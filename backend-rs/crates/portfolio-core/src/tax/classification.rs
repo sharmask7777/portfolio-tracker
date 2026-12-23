@@ -254,3 +254,34 @@ mod legacy_coverage_tests {
         assert_eq!(debt_stcg_pre.tax_rate, slab);
     }
 }
+
+#[cfg(test)]
+mod conformance_proptests {
+    use super::*;
+    use chrono::Duration;
+    use proptest::prelude::*;
+
+    proptest! {
+        #![proptest_config(ProptestConfig { cases: 256, ..ProptestConfig::default() })]
+
+        /// Exact classification agrees with the legacy path whenever in domain.
+        #[test]
+        fn proptest_conformance_classification(
+            buy_days in 0_i64..8_000,
+            sell_days in 0_i64..8_000,
+            is_equity in any::<bool>(),
+            slab in 1_i32..50,
+        ) {
+            let base = NaiveDate::from_ymd_opt(2015, 1, 1).unwrap();
+            let buy = base + Duration::days(buy_days);
+            let sell = base + Duration::days(sell_days);
+            let slab = Decimal::from(slab) / Decimal::from(100);
+            let exact = TaxClassification::classify_with_exact_kernel(is_equity, buy, sell, slab);
+            prop_assume!(exact.is_some());
+            prop_assert_eq!(
+                exact.unwrap(),
+                TaxClassification::classify_legacy(is_equity, buy, sell, slab)
+            );
+        }
+    }
+}

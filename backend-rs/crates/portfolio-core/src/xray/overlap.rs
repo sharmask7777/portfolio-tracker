@@ -449,3 +449,53 @@ mod tests {
         assert_eq!(legacy.overlap_percentage, dec("5"));
     }
 }
+
+#[cfg(test)]
+mod conformance_proptests_overlap {
+    use super::*;
+    use proptest::prelude::*;
+
+    const NAMES: &[&str] = &[
+        "HDFC Bank Ltd.",
+        "HDFC Bank Limited",
+        "Infosys Ltd",
+        "Reliance Industries Ltd",
+        "V-Guard Industries Ltd.",
+    ];
+
+    fn money(value: i64) -> Decimal {
+        Decimal::from_i128_with_scale(i128::from(value), 2)
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig { cases: 64, ..ProptestConfig::default() })]
+
+        /// Exact overlap agrees with the legacy decimal path whenever in domain.
+        #[test]
+        fn proptest_conformance_fund_overlap(
+            a0 in 0_i64..10_000,
+            a1 in 0_i64..10_000,
+            b0 in 0_i64..10_000,
+            b1 in 0_i64..10_000,
+            name_a0 in 0_u8..5,
+            name_a1 in 0_u8..5,
+            name_b0 in 0_u8..5,
+            name_b1 in 0_u8..5,
+        ) {
+            let holdings_a = vec![
+                FundHolding::new(NAMES[usize::from(name_a0)], money(a0)),
+                FundHolding::new(NAMES[usize::from(name_a1)], money(a1)),
+            ];
+            let holdings_b = vec![
+                FundHolding::new(NAMES[usize::from(name_b0)], money(b0)),
+                FundHolding::new(NAMES[usize::from(name_b1)], money(b1)),
+            ];
+            let exact = try_calculate_fund_overlap_exact("Fund A", &holdings_a, "Fund B", &holdings_b);
+            prop_assume!(exact.is_some());
+            prop_assert_eq!(
+                exact.unwrap(),
+                calculate_fund_overlap_legacy("Fund A", &holdings_a, "Fund B", &holdings_b)
+            );
+        }
+    }
+}
