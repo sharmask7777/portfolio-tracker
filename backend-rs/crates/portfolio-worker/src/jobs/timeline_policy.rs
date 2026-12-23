@@ -222,3 +222,35 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+mod conformance_proptests {
+    use super::*;
+    use proptest::prelude::*;
+
+    fn date_from_days(days: i64) -> NaiveDate {
+        NaiveDate::from_ymd_opt(2020, 1, 1).unwrap() + chrono::Duration::days(days)
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig { cases: 256, ..ProptestConfig::default() })]
+
+        /// The exact timeline predicates agree with the legacy chrono-based ones
+        /// on every date in a four-year window.
+        #[test]
+        fn proptest_conformance_timeline_predicates(
+            date_days in 0_i64..4_000,
+            today_days in 0_i64..4_000,
+            has_transaction in any::<bool>(),
+        ) {
+            let date = date_from_days(date_days);
+            let today = date_from_days(today_days);
+            prop_assert_eq!(
+                is_checkpoint_date(date, today, has_transaction),
+                is_checkpoint_date_legacy(date, today, has_transaction)
+            );
+            prop_assert_eq!(is_first_day_of_month(date), is_first_day_of_month_legacy(date));
+            prop_assert_eq!(is_last_day_of_month(date), is_last_day_of_month_legacy(date));
+        }
+    }
+}

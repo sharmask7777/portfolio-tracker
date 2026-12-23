@@ -64,8 +64,46 @@
     {
       "kind": "rust_tests",
       "path": "backend-rs/crates/portfolio-worker/src/jobs/timeline_policy.rs",
-      "prefix": "timeline"
+      "prefix": "timeline",
+      "exclude": ["proptest_conformance_timeline_predicates"]
+    },
+    {
+      "kind": "rust_tests",
+      "path": "backend-rs/crates/portfolio-core/tests/xray_invariants_test.rs",
+      "prefix": "wrapper"
     }
+  ],
+  "excluded_sources": [
+    { "path": "backend-rs/crates/portfolio-api/tests/contract_tests.rs", "reason": "io_integration", "native_tests": 0 },
+    { "path": "backend-rs/crates/portfolio-api/tests/export_bindings.rs", "reason": "contract_export", "native_tests": 1 },
+    { "path": "backend-rs/crates/portfolio-api/tests/goals_contract_test.rs", "reason": "io_integration", "native_tests": 0 },
+    { "path": "backend-rs/crates/portfolio-api/tests/nav_resolution_test.rs", "reason": "io_integration", "native_tests": 9 },
+    { "path": "backend-rs/crates/portfolio-api/tests/nav_sync_test.rs", "reason": "io_integration", "native_tests": 0 },
+    { "path": "backend-rs/crates/portfolio-api/tests/pairing_test.rs", "reason": "io_integration", "native_tests": 0 },
+    { "path": "backend-rs/crates/portfolio-cli/tests/cli_tests.rs", "reason": "io_integration", "native_tests": 8 },
+    { "path": "backend-rs/crates/portfolio-core/tests/architecture_invariants_test.rs", "reason": "architecture_guard", "native_tests": 5 },
+    { "path": "backend-rs/crates/portfolio-core/tests/classification_test.rs", "reason": "display_labels", "native_tests": 2 },
+    { "path": "backend-rs/crates/portfolio-core/tests/proptests.rs", "reason": "property_suite", "native_tests": 9 },
+    { "path": "backend-rs/crates/portfolio-core/tests/tax_oracle_test.rs", "reason": "oracle", "native_tests": 5 },
+    { "path": "backend-rs/crates/portfolio-core/tests/types_test.rs", "reason": "primitive_types", "native_tests": 20 },
+    { "path": "backend-rs/crates/portfolio-db/tests/live_db_ingest_test.rs", "reason": "io_integration", "native_tests": 0 },
+    { "path": "backend-rs/crates/portfolio-db/tests/market_data_test.rs", "reason": "io_integration", "native_tests": 5 },
+    { "path": "backend-rs/crates/portfolio-db/tests/persistence_tests.rs", "reason": "io_integration", "native_tests": 3 },
+    { "path": "backend-rs/crates/portfolio-db/tests/schema_test.rs", "reason": "io_integration", "native_tests": 3 },
+    { "path": "backend-rs/crates/portfolio-db/tests/stock_metadata_test.rs", "reason": "io_integration", "native_tests": 0 },
+    { "path": "backend-rs/crates/portfolio-exact/tests/arithmetic_test.rs", "reason": "kernel_unit_tests", "native_tests": 6 },
+    { "path": "backend-rs/crates/portfolio-exact/tests/refinement_runner.rs", "reason": "refinement_harness", "native_tests": 7 },
+    { "path": "backend-rs/crates/portfolio-exact/tests/date_tax_test.rs", "reason": "kernel_unit_tests", "native_tests": 12 },
+    { "path": "backend-rs/crates/portfolio-exact/tests/decision_test.rs", "reason": "kernel_unit_tests", "native_tests": 3 },
+    { "path": "backend-rs/crates/portfolio-exact/tests/fifo_test.rs", "reason": "kernel_unit_tests", "native_tests": 7 },
+    { "path": "backend-rs/crates/portfolio-exact/tests/performance_test.rs", "reason": "kernel_unit_tests", "native_tests": 8 },
+    { "path": "backend-rs/crates/portfolio-exact/tests/tax_kernels_test.rs", "reason": "kernel_unit_tests", "native_tests": 9 },
+    { "path": "backend-rs/crates/portfolio-exact/tests/timeline_test.rs", "reason": "kernel_unit_tests", "native_tests": 3 },
+    { "path": "backend-rs/crates/portfolio-exact/tests/xray_test.rs", "reason": "kernel_unit_tests", "native_tests": 8 },
+    { "path": "backend-rs/crates/portfolio-parity/tests/differential_test.rs", "reason": "parity_harness", "native_tests": 1 },
+    { "path": "backend-rs/crates/portfolio-worker/tests/granular_timeline_test.rs", "reason": "io_integration", "native_tests": 0 },
+    { "path": "backend-rs/crates/portfolio-worker/tests/timeline_proptest.rs", "reason": "property_suite", "native_tests": 4 },
+    { "path": "backend-rs/crates/portfolio-worker/tests/worker_tests.rs", "reason": "io_integration", "native_tests": 5 }
   ],
   "scenarios": [
     {
@@ -525,7 +563,7 @@
       "id": "compliance.exit_load_calculation_and_metadata_parsing",
       "domain": "tax.rules",
       "obligation": "guardrail",
-      "source": {
+      "evidence": {"strength": "universal", "lean": ["exitLoadAmount_nonnegative"], "kani": ["property_exit_load_nonnegative"]},      "source": {
         "kind": "rust_tests",
         "path": "backend-rs/crates/portfolio-core/tests/tax_compliance_test.rs",
         "id": "exit_load_calculation_and_metadata_parsing",
@@ -646,7 +684,7 @@
       "id": "compliance.section_112a_harvest_ticket_compliance",
       "domain": "tax.rules",
       "obligation": "guardrail",
-      "source": {
+      "evidence": {"strength": "universal", "lean": ["harvestableGain_le_remaining"], "kani": ["property_harvest_cap_bounds"]},      "source": {
         "kind": "rust_tests",
         "path": "backend-rs/crates/portfolio-core/tests/tax_compliance_test.rs",
         "id": "section_112a_harvest_ticket_compliance",
@@ -662,7 +700,7 @@
       "id": "compliance.fy_scoped_tax_report_and_schedule_cg_csv_generation",
       "domain": "tax.itr",
       "obligation": "guardrail",
-      "source": {
+      "evidence": {"strength": "concrete", "lean": ["scenario_compliance_fy_scoped_tax_report_and_schedule_cg_csv_generation"], "kani": ["scenario_compliance_fy_scoped_tax_report_and_schedule_cg_csv_generation"]},      "source": {
         "kind": "rust_tests",
         "path": "backend-rs/crates/portfolio-core/tests/tax_compliance_test.rs",
         "id": "fy_scoped_tax_report_and_schedule_cg_csv_generation",
@@ -708,7 +746,7 @@
       "id": "compliance.table_f_and_section_totals_serialize_money_as_json_numbers",
       "domain": "tax.itr",
       "obligation": "guardrail",
-      "source": {
+      "evidence": {"strength": "universal", "lean": ["tableF_sum_equals_annual_gain"], "kani": ["property_itr_table_f_symmetry"]},      "source": {
         "kind": "rust_tests",
         "path": "backend-rs/crates/portfolio-core/tests/tax_compliance_test.rs",
         "id": "table_f_and_section_totals_serialize_money_as_json_numbers",
@@ -799,7 +837,7 @@
       "id": "xirr.xirr_short_duration_under_30_days_falls_back_to_absolute_return",
       "domain": "performance",
       "obligation": "guardrail",
-      "source": {
+      "evidence": {"strength": "universal", "lean": ["xirrGuard_short_duration"], "kani": ["property_xirr_duration_guard"], "kernel": "xirr_guard"},      "source": {
         "kind": "rust_tests",
         "path": "backend-rs/crates/portfolio-core/tests/xirr_safeguards_test.rs",
         "id": "xirr_short_duration_under_30_days_falls_back_to_absolute_return",
@@ -815,7 +853,7 @@
       "id": "xirr.xirr_clamping_to_max_1000_percent",
       "domain": "performance",
       "obligation": "guardrail",
-      "source": {
+      "evidence": {"strength": "universal", "lean": ["clampXirrRate_bounds"], "kani": ["property_xirr_clamp"]},      "source": {
         "kind": "rust_tests",
         "path": "backend-rs/crates/portfolio-core/tests/xirr_safeguards_test.rs",
         "id": "xirr_clamping_to_max_1000_percent",
@@ -831,7 +869,7 @@
       "id": "xirr.invesco_arbitrage_scenario_with_proper_as_of_date",
       "domain": "performance",
       "obligation": "guardrail",
-      "source": {
+      "evidence": {"strength": "concrete", "lean": ["scenario_xirr_invesco_arbitrage_scenario_with_proper_as_of_date"], "kani": ["scenario_xirr_invesco_arbitrage_scenario_with_proper_as_of_date"]},      "source": {
         "kind": "rust_tests",
         "path": "backend-rs/crates/portfolio-core/tests/xirr_safeguards_test.rs",
         "id": "invesco_arbitrage_scenario_with_proper_as_of_date",
@@ -847,7 +885,7 @@
       "id": "compliance.performance_metrics_post_tax_parity",
       "domain": "performance",
       "obligation": "guardrail",
-      "source": {
+      "evidence": {"strength": "universal", "lean": ["postTaxValue_le_current"], "kani": ["property_performance_post_tax_value"]},      "source": {
         "kind": "rust_tests",
         "path": "backend-rs/crates/portfolio-core/tests/tax_compliance_test.rs",
         "id": "performance_metrics_post_tax_parity",
@@ -863,7 +901,7 @@
       "id": "compliance.closed_position_calculates_realized_xirr",
       "domain": "performance",
       "obligation": "guardrail",
-      "source": {
+      "evidence": {"strength": "universal", "lean": ["xirrGuard_branch_iff_days_lt_30"], "kani": ["property_xirr_duration_guard"], "kernel": "xirr_guard"},      "source": {
         "kind": "rust_tests",
         "path": "backend-rs/crates/portfolio-core/tests/tax_compliance_test.rs",
         "id": "closed_position_calculates_realized_xirr",
@@ -879,7 +917,7 @@
       "id": "exhaustive.xirr_degenerate_and_fallback_cases",
       "domain": "performance",
       "obligation": "guardrail",
-      "source": {
+      "evidence": {"strength": "universal", "lean": ["xirrGuard_invalid_invested"], "kani": ["property_xirr_duration_guard"], "kernel": "xirr_guard"},      "source": {
         "kind": "rust_tests",
         "path": "backend-rs/crates/portfolio-core/tests/exhaustive_coverage_test.rs",
         "id": "xirr_degenerate_and_fallback_cases",
@@ -895,7 +933,7 @@
       "id": "defensive.get_metrics_as_of_date_evaluation_for_active_holding",
       "domain": "performance",
       "obligation": "guardrail",
-      "source": {
+      "evidence": {"strength": "concrete", "lean": ["scenario_defensive_get_metrics_as_of_date_evaluation_for_active_holding"], "kani": ["scenario_defensive_get_metrics_as_of_date_evaluation_for_active_holding"]},      "source": {
         "kind": "rust_tests",
         "path": "backend-rs/crates/portfolio-core/tests/auditor_defensive_test.rs",
         "id": "get_metrics_as_of_date_evaluation_for_active_holding",
@@ -1007,7 +1045,7 @@
       "id": "security.sebi_top_equities_dataset_integrity",
       "domain": "security.master",
       "obligation": "invariant",
-      "source": {
+      "evidence": {"strength": "universal", "lean": ["catalogIntegrity_fields_nonempty", "catalog_isins_unique", "catalog_integrity"], "kani": ["property_catalog_integrity_bounded"]},      "source": {
         "kind": "rust_tests",
         "path": "backend-rs/crates/portfolio-core/tests/security_master_test.rs",
         "id": "sebi_top_equities_dataset_integrity",
@@ -1023,7 +1061,7 @@
       "id": "security.v_guard_does_not_match_visa",
       "domain": "security.master",
       "obligation": "invariant",
-      "source": {
+      "evidence": {"strength": "universal", "lean": ["resolveCatalogIndex_none"], "kani": ["property_catalog_resolution_precedence"]},      "source": {
         "kind": "rust_tests",
         "path": "backend-rs/crates/portfolio-core/tests/security_master_test.rs",
         "id": "v_guard_does_not_match_visa",
@@ -1039,7 +1077,7 @@
       "id": "defensive.fund_overlap_and_common_stock_serialize_numbers_as_floats",
       "domain": "xray.overlap",
       "obligation": "guardrail",
-      "source": {
+      "evidence": {"strength": "universal", "lean": ["weightedOverlap_symmetry"], "kani": ["property_xray_overlap_bounds_symmetry_self"]},      "source": {
         "kind": "rust_tests",
         "path": "backend-rs/crates/portfolio-core/tests/auditor_defensive_test.rs",
         "id": "fund_overlap_and_common_stock_serialize_numbers_as_floats",
@@ -1055,7 +1093,7 @@
       "id": "defensive.build_portfolio_hierarchy_and_expense_analysis",
       "domain": "xray.allocation",
       "obligation": "invariant",
-      "source": {
+      "evidence": {"strength": "universal", "lean": ["normalizeAllocation_ratio_sum"], "kani": ["property_xray_basis_point_sum"]},      "source": {
         "kind": "rust_tests",
         "path": "backend-rs/crates/portfolio-core/tests/auditor_defensive_test.rs",
         "id": "build_portfolio_hierarchy_and_expense_analysis",
@@ -1071,7 +1109,7 @@
       "id": "mock.portfolio_1_scheme_consolidation",
       "domain": "mock.cross_domain",
       "obligation": "guardrail",
-      "source": {
+      "evidence": {"strength": "concrete", "lean": ["scenario_mock_portfolio_1_scheme_consolidation"], "kani": ["scenario_mock_portfolio_1_scheme_consolidation"]},      "source": {
         "kind": "rust_tests",
         "path": "backend-rs/crates/portfolio-core/tests/mock_portfolios.rs",
         "id": "portfolio_1_scheme_consolidation",
@@ -1166,8 +1204,9 @@
     {
       "id": "mock.portfolio_7_multi_member_cascading_deletion",
       "domain": "mock.cross_domain",
-      "obligation": "invariant",
-      "source": {
+      "obligation": "exact_value",
+      "reclassified_from": "invariant",
+"source": {
         "kind": "rust_tests",
         "path": "backend-rs/crates/portfolio-core/tests/mock_portfolios.rs",
         "id": "portfolio_7_multi_member_cascading_deletion",
@@ -1315,7 +1354,7 @@
       "id": "parity.scenario_08_multi_year_sip_xirr",
       "domain": "parity.cross_domain",
       "obligation": "guardrail",
-      "source": {
+      "evidence": {"strength": "universal", "lean": ["xirrGuard_thirty_days"], "kani": ["property_xirr_duration_guard"], "kernel": "xirr_guard"},      "source": {
         "kind": "fixture",
         "path": "tests/fixtures/synthetic/portfolio_scenarios.json",
         "collection": "scenarios",
@@ -1339,7 +1378,7 @@
       "id": "parity.scenario_10_post_tax_xirr_and_unrealized_tax",
       "domain": "parity.cross_domain",
       "obligation": "guardrail",
-      "source": {
+      "evidence": {"strength": "universal", "lean": ["postTaxValue_antitone_tax"], "kani": ["property_performance_post_tax_value"]},      "source": {
         "kind": "fixture",
         "path": "tests/fixtures/synthetic/portfolio_scenarios.json",
         "collection": "scenarios",
@@ -1383,7 +1422,7 @@
       "id": "defensive.gold_silver_and_international_funds_are_not_equity",
       "domain": "defensive.cross_domain",
       "obligation": "guardrail",
-      "source": {
+      "evidence": {"strength": "concrete", "lean": ["scenario_defensive_gold_silver_and_international_funds_are_not_equity"], "kani": ["scenario_defensive_gold_silver_and_international_funds_are_not_equity"]},      "source": {
         "kind": "rust_tests",
         "path": "backend-rs/crates/portfolio-core/tests/auditor_defensive_test.rs",
         "id": "gold_silver_and_international_funds_are_not_equity",
@@ -1431,7 +1470,7 @@
       "id": "defensive.normalize_cas_tx_type_ordering",
       "domain": "defensive.cross_domain",
       "obligation": "guardrail",
-      "source": {
+      "evidence": {"strength": "concrete", "lean": ["scenario_defensive_normalize_cas_tx_type_ordering"], "kani": ["scenario_defensive_normalize_cas_tx_type_ordering"]},      "source": {
         "kind": "rust_tests",
         "path": "backend-rs/crates/portfolio-core/tests/auditor_defensive_test.rs",
         "id": "normalize_cas_tx_type_ordering",
@@ -1447,7 +1486,7 @@
       "id": "defensive.classification_and_parser_and_insights_coverage",
       "domain": "defensive.cross_domain",
       "obligation": "guardrail",
-      "source": {
+      "evidence": {"strength": "concrete", "lean": ["scenario_defensive_classification_and_parser_and_insights_coverage"], "kani": ["scenario_defensive_classification_and_parser_and_insights_coverage"]},      "source": {
         "kind": "rust_tests",
         "path": "backend-rs/crates/portfolio-core/tests/auditor_defensive_test.rs",
         "id": "classification_and_parser_and_insights_coverage",
@@ -1463,7 +1502,7 @@
       "id": "defensive.tax_rules_exit_load_and_simulation_defensive_coverage",
       "domain": "defensive.cross_domain",
       "obligation": "guardrail",
-      "source": {
+      "evidence": {"strength": "universal", "lean": ["exitLoadAmount_nonnegative"], "kani": ["property_exit_load_nonnegative"]},      "source": {
         "kind": "rust_tests",
         "path": "backend-rs/crates/portfolio-core/tests/auditor_defensive_test.rs",
         "id": "tax_rules_exit_load_and_simulation_defensive_coverage",
@@ -1474,6 +1513,167 @@
         }
       },
       "projection": "exact ELSS scheme decision, lot lock-in, allocation normalization, and exit-load tier projections; metadata string parsing, fund-name category resolution, and sell-simulation error branches remain in auditor_defensive_test.rs"
+    },
+    {
+      "id": "wrapper.generated_security_catalog_integrity_and_unique_identifiers",
+      "domain": "security.master",
+      "obligation": "invariant",
+      "evidence": {"strength": "universal", "lean": ["catalogIntegrity_fields_nonempty", "catalog_isins_unique", "catalog_integrity"], "kani": ["property_catalog_integrity_bounded"]},      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/xray_invariants_test.rs",
+        "id": "generated_security_catalog_integrity_and_unique_identifiers",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/xray_wrapper.json",
+          "collection": "catalog_cases",
+          "id": "generated_security_catalog_integrity_and_unique_identifiers"
+        }
+      },
+      "projection": "generated-catalog size, non-empty fields and unique ISIN/symbol/name; HashSet iteration order and the wrapper's error strings remain in xray_invariants_test.rs"
+    },
+    {
+      "id": "wrapper.resolver_precedence_and_guard_cases",
+      "domain": "security.master",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/xray_invariants_test.rs",
+        "id": "resolver_precedence_and_guard_cases",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/xray_wrapper.json",
+          "collection": "catalog_cases",
+          "id": "resolver_precedence_and_guard_cases"
+        }
+      },
+      "projection": "resolver precedence over precomputed candidate indices; string normalization and catalog lookup remain in xray_invariants_test.rs"
+    },
+    {
+      "id": "wrapper.overlap_wrapper_symmetry_duplicates_and_self_sum",
+      "domain": "xray.overlap",
+      "obligation": "invariant",
+      "evidence": {"strength": "universal", "lean": ["weightedOverlap_symmetry", "weightedOverlap_self"], "kani": ["property_xray_overlap_bounds_symmetry_self"]},      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/xray_invariants_test.rs",
+        "id": "overlap_wrapper_symmetry_duplicates_and_self_sum",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/xray_wrapper.json",
+          "collection": "overlap_cases",
+          "id": "overlap_wrapper_symmetry_duplicates_and_self_sum"
+        }
+      },
+      "projection": "exact weighted overlap with duplicate-id aggregation, symmetry and self-overlap; display-name normalization remains in xray_invariants_test.rs"
+    },
+    {
+      "id": "wrapper.allocation_normalization_and_weighted_aggregation",
+      "domain": "xray.allocation",
+      "obligation": "exact_value",
+      "reclassified_from": "invariant",
+"source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/xray_invariants_test.rs",
+        "id": "allocation_normalization_and_weighted_aggregation",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/xray_wrapper.json",
+          "collection": "allocation_cases",
+          "id": "allocation_normalization_and_weighted_aggregation"
+        }
+      },
+      "projection": "exact four-way normalization and value-weighted aggregation; Decimal construction and wrapper rounding remain in xray_invariants_test.rs"
+    },
+    {
+      "id": "wrapper.basis_point_distribution_sum_and_tie_break",
+      "domain": "xray.allocation",
+      "obligation": "invariant",
+      "evidence": {"strength": "universal", "lean": ["distributeBasisPoints_sum"], "kani": ["property_xray_basis_point_sum"]},      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/xray_invariants_test.rs",
+        "id": "basis_point_distribution_sum_and_tie_break",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/xray_wrapper.json",
+          "collection": "basis_points_cases",
+          "id": "basis_point_distribution_sum_and_tie_break"
+        }
+      },
+      "projection": "exact largest-remainder basis-point distribution including zero and empty weights; Decimal conversion remains in xray_invariants_test.rs"
+    },
+    {
+      "id": "compliance.deemed_cost_debt_ltcg_cii_indexed_gain_pre_budget",
+      "domain": "tax.grandfathering",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/tax_compliance_test.rs",
+        "id": "deemed_cost_debt_ltcg_cii_indexed_gain_pre_budget",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/tax_compliance/vectors.json",
+          "collection": "deemed_cost_cases",
+          "id": "debt_ltcg_cii_indexed_gain_pre_budget"
+        }
+      },
+      "projection": "exact deemed cost, grandfathering flag, FMV and total FMV for one Section 55(2)(ac)/112 branch; Money rounding and status strings remain in tax_compliance_test.rs"
+    },
+    {
+      "id": "compliance.deemed_cost_debt_ltcg_post_budget_no_indexation",
+      "domain": "tax.grandfathering",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/tax_compliance_test.rs",
+        "id": "deemed_cost_debt_ltcg_post_budget_no_indexation",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/tax_compliance/vectors.json",
+          "collection": "deemed_cost_cases",
+          "id": "debt_ltcg_post_budget_no_indexation"
+        }
+      },
+      "projection": "exact deemed cost, grandfathering flag, FMV and total FMV for one Section 55(2)(ac)/112 branch; Money rounding and status strings remain in tax_compliance_test.rs"
+    },
+    {
+      "id": "compliance.deemed_cost_debt_short_term_skips_grandfathering",
+      "domain": "tax.grandfathering",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/tax_compliance_test.rs",
+        "id": "deemed_cost_debt_short_term_skips_grandfathering",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/tax_compliance/vectors.json",
+          "collection": "deemed_cost_cases",
+          "id": "debt_short_term_skips_grandfathering"
+        }
+      },
+      "projection": "exact deemed cost, grandfathering flag, FMV and total FMV for one Section 55(2)(ac)/112 branch; Money rounding and status strings remain in tax_compliance_test.rs"
+    },
+    {
+      "id": "compliance.deemed_cost_equity_grandfathering_anchor_bypass",
+      "domain": "tax.grandfathering",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/tax_compliance_test.rs",
+        "id": "deemed_cost_equity_grandfathering_anchor_bypass",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/tax_compliance/vectors.json",
+          "collection": "deemed_cost_cases",
+          "id": "equity_grandfathering_anchor_bypass"
+        }
+      },
+      "projection": "exact deemed cost, grandfathering flag, FMV and total FMV for one Section 55(2)(ac)/112 branch; Money rounding and status strings remain in tax_compliance_test.rs"
+    },
+    {
+      "id": "compliance.deemed_cost_equity_grandfathering_missing_fmv",
+      "domain": "tax.grandfathering",
+      "obligation": "exact_value",
+      "source": {
+        "kind": "rust_tests",
+        "path": "backend-rs/crates/portfolio-core/tests/tax_compliance_test.rs",
+        "id": "deemed_cost_equity_grandfathering_missing_fmv",
+        "fixture": {
+          "path": "backend-rs/formal/scenarios/tax_compliance/vectors.json",
+          "collection": "deemed_cost_cases",
+          "id": "equity_grandfathering_missing_fmv"
+        }
+      },
+      "projection": "exact deemed cost, grandfathering flag, FMV and total FMV for one Section 55(2)(ac)/112 branch; Money rounding and status strings remain in tax_compliance_test.rs"
     }
   ]
 }

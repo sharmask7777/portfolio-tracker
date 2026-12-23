@@ -653,6 +653,8 @@ structure OverlapCase where
   entriesB : List WeightEntry
   expectedOverlap : Int
   expectedCommon : List OverlapRow
+  /-- Expected self-overlap (fund against itself), when the fixture asserts it. -/
+  expectedSelf : Option Int := none
 deriving BEq, Repr
 
 /-- Expected common-stock row matches the weighted row sums of the two funds. -/
@@ -686,7 +688,10 @@ def certifyOverlapCase (case : OverlapCase) : Bool :=
     overlap ≤ weightTotal case.entriesB case.stockIds &&
     overlapRowsMatch case &&
     overlapRowsOrdered case.expectedCommon &&
-    overlapRowsTotal case.expectedCommon == case.expectedOverlap
+    overlapRowsTotal case.expectedCommon == case.expectedOverlap &&
+    (match case.expectedSelf with
+     | none => true
+     | some expected => weightedOverlap case.stockIds case.entriesA case.entriesA == expected)
 
 /-- Scenario input and expected output for hierarchy basis-point projection. -/
 structure HierarchyCase where
@@ -719,17 +724,91 @@ def certifyAllocationCase (case : AllocationCase) : Bool :=
     normalized.all (fun pair => pair.2 == case.expectedDenominator) &&
     sumInts case.expectedNumerators == 100 * case.expectedDenominator
 
+/-- One value-weighted allocation entry for aggregate certificates. -/
+structure WeightedFour where
+  value : Int
+  components : List Int
+deriving BEq, Repr
+
+/-- Non-negative portfolio value used by the weighted aggregation. -/
+def positiveValue (entry : WeightedFour) : Int :=
+  if entry.value > 0 then entry.value else 0
+
+/-- Sum of non-negative entry values. -/
+def weightedTotal (entries : List WeightedFour) : Int :=
+  sumInts (entries.map positiveValue)
+
+theorem weightedTotal_nonneg (entries : List WeightedFour) : 0 ≤ weightedTotal entries := by
+  unfold weightedTotal positiveValue
+  apply sumInts_nonneg
+  intro value member
+  obtain ⟨entry, _, rfl⟩ := List.mem_map.mp member
+  split <;> omega
+
+/-- Weighted numerator for one allocation component. -/
+def weightedComponentTotal (index : Nat) (entries : List WeightedFour) : Int :=
+  sumInts (entries.map fun entry =>
+    if entry.value > 0 then entry.value * (entry.components.getD index 0) else 0)
+
+/-- Cross-multiplied rational equality with a positive actual denominator. -/
+def rateMatches (actualNum actualDen expectedNum expectedDen : Int) : Bool :=
+  0 < actualDen && actualNum * expectedDen == expectedNum * actualDen
+
+/-- Certifies value-weighted four-way components against expected percentages
+   expressed as 2-decimal values over a denominator of 100. -/
+def certifyAggregateComponents (entries : List WeightedFour) (expected : List Int) : Bool :=
+  let total := weightedTotal entries
+  expected.length == 4 &&
+    (if total == 0 then
+       expected.all (fun value => value == 0)
+     else
+       (List.range 4).all fun index =>
+         rateMatches (weightedComponentTotal index entries) total (expected.getD index 0) 1)
+
+/-- Scenario input and expected output for weighted allocation aggregation. -/
+structure AggregateCase where
+  assetFunds : List WeightedFour
+  expectedAssetAllocation : List Int
+  marketCapFunds : List WeightedFour
+  expectedMarketCap : List Int
+deriving BEq, Repr
+
+/-- Kernel-checkable certificate for weighted aggregation. -/
+def certifyAggregateCase (case : AggregateCase) : Bool :=
+  certifyAggregateComponents case.assetFunds case.expectedAssetAllocation &&
+    certifyAggregateComponents case.marketCapFunds case.expectedMarketCap
+
+/-- One basis-point distribution expectation. -/
+structure BasisPointsCase where
+  weights : List Int
+  total : Int
+  expected : List Int
+deriving BEq, Repr
+
+/-- Kernel-checkable certificate for one basis-point distribution. -/
+def certifyBasisPointsCase (case : BasisPointsCase) : Bool :=
+  distributeBasisPoints case.weights case.total == case.expected &&
+    case.expected.length == case.weights.length &&
+    (sumInts case.weights == 0 → sumInts case.expected == 0) &&
+    (0 < sumInts case.weights → sumInts case.expected == case.total)
+
 /-- Scenario case union for X-Ray certificates. -/
 inductive XrayCase where
   | overlap (case : OverlapCase)
   | hierarchy (case : HierarchyCase)
   | allocation (case : AllocationCase)
+  | allocations (cases : List AllocationCase)
+  | aggregate (case : AggregateCase)
+  | basisPoints (cases : List BasisPointsCase)
 
 /-- Kernel-checkable certificate for one X-Ray scenario. -/
 def certifyXrayCase : XrayCase → Bool
   | .overlap case => certifyOverlapCase case
   | .hierarchy case => certifyHierarchyCase case
   | .allocation case => certifyAllocationCase case
+  | .allocations cases => cases.all certifyAllocationCase
+  | .aggregate case => certifyAggregateCase case
+  | .basisPoints cases => cases.all certifyBasisPointsCase
 
 -- Concrete kernel sanity checks.
 #guard weightedOverlap [0, 1] [⟨0, 100000⟩, ⟨1, 85000⟩] [⟨0, 60000⟩, ⟨1, 90000⟩] == 145000

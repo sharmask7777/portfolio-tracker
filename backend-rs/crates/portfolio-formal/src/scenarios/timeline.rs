@@ -5,7 +5,7 @@
 //! Calls only `portfolio_exact::timeline` and `portfolio_exact::date`; no
 //! decimal, chrono, serde, formatting, or allocating code is reachable.
 
-use portfolio_exact::date::CivilDate;
+use portfolio_exact::date::{CivilDate, days_in_month};
 use portfolio_exact::timeline::{is_checkpoint_date, is_first_day_of_month, is_last_day_of_month};
 
 /// Checks one timeline checkpoint-policy fixture case.
@@ -31,13 +31,20 @@ fn property_timeline_transaction_override() {
     let year: i16 = kani::any();
     let month: u8 = kani::any();
     let day: u8 = kani::any();
-    let today_year: i16 = kani::any();
     kani::assume(year >= 2000 && year <= 2030);
-    kani::assume(today_year >= 2000 && today_year <= 2030);
     kani::assume(month >= 1 && month <= 12);
-    kani::assume(day >= 1 && day <= 28);
+    let dim = match days_in_month(i32::from(year), month) {
+        Some(value) => value,
+        None => {
+            assert!(false);
+            return;
+        }
+    };
+    kani::assume(day >= 1 && day <= dim);
     let date = CivilDate::new(i32::from(year), month, day);
-    let today = CivilDate::new(i32::from(today_year), month, day);
+    // `today` shares the date's year so a leap day can never pair with a
+    // non-leap year (which would make `today` invalid and mask the override).
+    let today = date;
     assert!(is_checkpoint_date(date, today, true));
 }
 
@@ -72,16 +79,23 @@ fn property_timeline_month_boundaries() {
 /// The universal 90-day theorem is proved in Lean; Kani checks a bounded
 /// window with small unwind depth.
 #[kani::proof]
-#[kani::unwind(12)]
+#[kani::unwind(96)]
 fn property_timeline_recent_window() {
     let offset: i16 = kani::any();
-    kani::assume(offset >= 0 && offset <= 6);
+    kani::assume(offset >= 0 && offset <= 90);
     let year: i16 = kani::any();
     let month: u8 = kani::any();
     let day: u8 = kani::any();
     kani::assume(year >= 2024 && year <= 2030);
     kani::assume(month >= 1 && month <= 12);
-    kani::assume(day >= 1 && day <= 28);
+    let dim = match days_in_month(i32::from(year), month) {
+        Some(value) => value,
+        None => {
+            assert!(false);
+            return;
+        }
+    };
+    kani::assume(day >= 1 && day <= dim);
     let today = CivilDate::new(i32::from(year), month, day);
     let date = match subtract_days_bounded(today, i64::from(offset)) {
         Some(value) => value,

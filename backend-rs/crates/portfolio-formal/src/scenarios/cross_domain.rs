@@ -960,3 +960,51 @@ pub fn check_allocation_case(
     }
     assert!(sum_num == expected_total_numerator * sum_den);
 }
+
+/// Bounded property: a resolved deletion index is in bounds, owned, and the
+/// first such match; a `None` result means no index is owned.
+#[kani::proof]
+#[kani::unwind(8)]
+fn property_profile_deletion_cascade_bounded() {
+    let profile_ids: [&str; 4] = ["p0", "p1", "p0", "p2"];
+    let user_ids: [&str; 4] = ["u0", "u1", "u1", "u0"];
+    let target_profile: u8 = kani::any();
+    let target_user: u8 = kani::any();
+    kani::assume(target_profile < 4);
+    kani::assume(target_user < 2);
+    let target_profile_id = profile_ids[usize::from(target_profile)];
+    let target_user_id = if target_user == 0 { "u0" } else { "u1" };
+    match find_owned_profile_index(&profile_ids, &user_ids, target_profile_id, target_user_id) {
+        Some(index) => {
+            assert!(index < profile_ids.len());
+            assert!(profile_owned_by(
+                profile_ids[index],
+                user_ids[index],
+                target_profile_id,
+                target_user_id
+            ));
+            let mut earlier = 0;
+            while earlier < index {
+                assert!(!profile_owned_by(
+                    profile_ids[earlier],
+                    user_ids[earlier],
+                    target_profile_id,
+                    target_user_id
+                ));
+                earlier += 1;
+            }
+        }
+        None => {
+            let mut index = 0;
+            while index < profile_ids.len() {
+                assert!(!profile_owned_by(
+                    profile_ids[index],
+                    user_ids[index],
+                    target_profile_id,
+                    target_user_id
+                ));
+                index += 1;
+            }
+        }
+    }
+}

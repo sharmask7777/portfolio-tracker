@@ -1,0 +1,97 @@
+{
+  "version": "1",
+  "description": "Canonical integer projections of portfolio-core/tests/xray_invariants_test.rs. Percentages are scaled to the kernel's 4-decimal percent scale unless a case says otherwise; expected allocations are 2-decimal percentages with a denominator of 100.",
+  "catalog_cases": [
+    {
+      "id": "generated_security_catalog_integrity_and_unique_identifiers",
+      "kind": "integrity",
+      "min_count": 100
+    },
+    {
+      "id": "resolver_precedence_and_guard_cases",
+      "kind": "resolution",
+      "checks": [
+        {
+          "operation": "resolve",
+          "isin": "INE040A01034",
+          "symbol": "TCS",
+          "name": "Reliance Industries Limited",
+          "expected_sector": "Financial Services",
+          "expected_tier": "large"
+        },
+        {
+          "operation": "resolve",
+          "isin": null,
+          "symbol": "TCS",
+          "name": "Infosys Limited",
+          "expected_sector": "Technology",
+          "expected_tier": "large"
+        },
+        {
+          "operation": "resolve",
+          "isin": null,
+          "symbol": null,
+          "name": "V-Guard Industries Ltd.",
+          "expected_sector": null,
+          "expected_tier": "other"
+        }
+      ]
+    }
+  ],
+  "overlap_cases": [
+    {
+      "id": "overlap_wrapper_symmetry_duplicates_and_self_sum",
+      "kind": "overlap_wrapper",
+      "entries_a": [
+        { "stock_id": 0, "weight": "10.0" },
+        { "stock_id": 0, "weight": "2.5" }
+      ],
+      "entries_b": [{ "stock_id": 0, "weight": "6.0" }],
+      "expected_overlap": "6",
+      "expected_common": [
+        { "stock_id": 0, "weight_a": "12.5", "weight_b": "6.0" }
+      ],
+      "expected_self": "12.5"
+    }
+  ],
+  "allocation_cases": [
+    {
+      "id": "allocation_normalization_and_weighted_aggregation",
+      "kind": "allocation_suite",
+      "allocations": [
+        {
+          "components": ["35", "10", "5", "0"],
+          "expected": ["70", "20", "10", "0"]
+        },
+        {
+          "components": ["60", "30", "10", "0"],
+          "expected": ["60", "30", "10", "0"]
+        }
+      ],
+      "aggregate": {
+        "asset_funds": [
+          { "value": "100000", "components": ["100", "0", "0", "0"] },
+          { "value": "100000", "components": ["0", "80", "20", "0"] }
+        ],
+        "expected_asset_allocation": ["50", "40", "10", "0"],
+        "market_cap_funds": [
+          { "value": "100", "components": ["60", "30", "10", "0"] },
+          { "value": "100", "components": ["40", "30", "30", "0"] }
+        ],
+        "expected_market_cap": ["50", "30", "20", "0"]
+      }
+    }
+  ],
+  "basis_points_cases": [
+    {
+      "id": "basis_point_distribution_sum_and_tie_break",
+      "kind": "basis_points",
+      "cases": [
+        { "weights": ["1", "1", "1"], "total": 10000, "expected": [3334, 3333, 3333] },
+        { "weights": ["1", "2"], "total": 10000, "expected": [3333, 6667] },
+        { "weights": ["0", "0"], "total": 10000, "expected": [0, 0] },
+        { "weights": [], "total": 10000, "expected": [] }
+      ]
+    }
+  ]
+}

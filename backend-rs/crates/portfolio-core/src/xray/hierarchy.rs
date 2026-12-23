@@ -617,3 +617,31 @@ mod tests {
         assert_ne!(hierarchy.len(), 0);
     }
 }
+
+#[cfg(test)]
+mod conformance_proptests {
+    use super::*;
+    use proptest::prelude::*;
+
+    fn weight(value: i64) -> Decimal {
+        Decimal::from_i128_with_scale(i128::from(value), 2)
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig { cases: 256, ..ProptestConfig::default() })]
+
+        /// Exact basis-point distribution agrees with the legacy path.
+        #[test]
+        fn proptest_conformance_basis_points(
+            w0 in 0_i64..10_000,
+            w1 in 0_i64..10_000,
+            w2 in 0_i64..10_000,
+        ) {
+            let weights = [weight(w0), weight(w1), weight(w2)];
+            prop_assert_eq!(
+                distribute_basis_points(&weights, 10_000),
+                distribute_basis_points_legacy(&weights, 10_000)
+            );
+        }
+    }
+}

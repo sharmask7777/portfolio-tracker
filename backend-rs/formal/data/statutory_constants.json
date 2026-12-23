@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "dates": {
+    "grandfather": "2018-01-31",
+    "budget_2024": "2024-07-23",
+    "debt_new_regime": "2023-04-01"
+  },
+  "cost_inflation_index": {
+    "2001": 100,
+    "2002": 105,
+    "2003": 109,
+    "2004": 113,
+    "2005": 117,
+    "2006": 122,
+    "2007": 129,
+    "2008": 137,
+    "2009": 148,
+    "2010": 167,
+    "2011": 184,
+    "2012": 200,
+    "2013": 220,
+    "2014": 240,
+    "2015": 254,
+    "2016": 264,
+    "2017": 272,
+    "2018": 280,
+    "2019": 289,
+    "2020": 301,
+    "2021": 317,
+    "2022": 331,
+    "2023": 348,
+    "2024": 363,
+    "2025": 376
+  },
+  "tax_rates": {
+    "equity_stcg_pre_budget": [3, 20],
+    "equity_stcg_post_budget": [1, 5],
+    "equity_ltcg_pre_budget": [1, 10],
+    "equity_ltcg_post_budget": [1, 8],
+    "debt_ltcg_pre_budget": [1, 5],
+    "debt_ltcg_post_budget": [1, 8],
+    "default_slab": [3, 10]
+  },
+  "cess_rate": [1, 25],
+  "section_112a_exemption": {
+    "pre_budget_2024_paise": 10000000,
+    "budget_2024_paise": 12500000
+  }
+}

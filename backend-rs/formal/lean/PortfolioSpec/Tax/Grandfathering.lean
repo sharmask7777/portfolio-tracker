@@ -1,5 +1,6 @@
 import PortfolioSpec.Arithmetic
 import PortfolioSpec.Dates
+import PortfolioSpec.Generated.Statutory
 import PortfolioSpec.Tax.Classification
 
 namespace PortfolioSpec.Tax.Grandfathering
@@ -29,7 +30,9 @@ structure GainResult where
   isGrandfathered : Bool
 
 /-- Statutory 4% health and education cess rate, reduced to 1/25. -/
-def cessRate : Rate := ⟨1, 25⟩
+def cessRate : Rate :=
+  ⟨PortfolioSpec.Generated.Statutory.cessNumerator,
+    PortfolioSpec.Generated.Statutory.cessDenominator⟩
 
 /-- Tax on positive gains before cess; non-positive gains are untaxed. -/
 def taxOnGain (gain : Int) (rate : Rate) (hden : 0 < rate.den) : Int :=
@@ -136,6 +139,31 @@ def certifyGrandfatheringCase (c : GrandfatheringCase) : Bool :=
     result.taxClass.taxKind == c.expectedTaxKind &&
     result.taxClass.sectionKind == c.expectedSectionKind &&
     rateEquals result.taxRate c.expectedTaxRate
+
+/-- Golden branch input and expected deemed-cost projection for one scenario. -/
+structure DeemedCostCase where
+  buyDate : CivilDate
+  sellDate : CivilDate
+  units : Int
+  actualNav : Int
+  sellNav : Int
+  grandfatherNav : Option Int
+  isEquityAsset : Bool
+  isAnchor : Bool
+  expectedIsGrandfathered : Bool
+  expectedDeemedCost : Int
+  expectedFmvNav : Int
+  expectedTotalFmv : Int
+deriving BEq, Repr
+
+/-- Kernel-checkable certificate for one deemed-cost branch scenario. -/
+def certifyDeemedCostCase (c : DeemedCostCase) : Bool :=
+  let result := computeDeemedCost c.buyDate c.sellDate c.units c.actualNav c.sellNav
+    c.grandfatherNav c.isEquityAsset c.isAnchor
+  result.isGrandfathered == c.expectedIsGrandfathered &&
+    result.deemedCost == c.expectedDeemedCost &&
+    result.fmvNav == c.expectedFmvNav &&
+    result.totalFmv == c.expectedTotalFmv
 
 -- Rounding monotonicity and deemed-cost bounds.
 theorem roundDivEven_le_succ (num den : Int) (h : 0 < den) :

@@ -568,3 +568,60 @@ mod tests {
         assert_eq!(legacy_aa.equity, dec("60"));
     }
 }
+
+#[cfg(test)]
+mod conformance_proptests {
+    use super::*;
+    use proptest::prelude::*;
+
+    fn money(value: i64) -> Decimal {
+        Decimal::from_i128_with_scale(i128::from(value), 2)
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig { cases: 256, ..ProptestConfig::default() })]
+
+        /// Exact market-cap aggregation agrees with the legacy path in domain.
+        #[test]
+        fn proptest_conformance_market_cap(
+            base_value in 1_i64..100_000,
+            exponent in 1_u32..10,
+            large in 0_i64..10_000,
+            mid in 0_i64..10_000,
+            small in 0_i64..10_000,
+        ) {
+            // value_a + value_b is a power-of-two multiple of value_a, so both
+            // Decimal weights are exact and the exact path is in domain.
+            let value_a = base_value;
+            let value_b = base_value * ((1_i64 << exponent) - 1);
+            let funds = [
+                (money(value_a), MarketCapBreakdown::new(money(large), money(mid), money(small))),
+                (money(value_b), MarketCapBreakdown::new(money(small), money(large), money(mid))),
+            ];
+            let exact = try_aggregate_market_cap_exact(&funds);
+            prop_assume!(exact.is_some());
+            prop_assert_eq!(exact.unwrap(), aggregate_market_cap_legacy(&funds));
+        }
+
+        /// Exact asset-allocation aggregation agrees with the legacy path in domain.
+        #[test]
+        fn proptest_conformance_asset_allocation(
+            base_value in 1_i64..100_000,
+            exponent in 1_u32..10,
+            equity in 0_i64..10_000,
+            debt in 0_i64..10_000,
+            cash in 0_i64..10_000,
+            alternatives in 0_i64..10_000,
+        ) {
+            let value_a = base_value;
+            let value_b = base_value * ((1_i64 << exponent) - 1);
+            let funds = [
+                (money(value_a), AssetAllocationBreakdown::new(money(equity), money(debt), money(cash), money(alternatives))),
+                (money(value_b), AssetAllocationBreakdown::new(money(cash), money(equity), money(debt), money(alternatives))),
+            ];
+            let exact = try_aggregate_asset_allocation_exact(&funds);
+            prop_assume!(exact.is_some());
+            prop_assert_eq!(exact.unwrap(), aggregate_asset_allocation_legacy(&funds));
+        }
+    }
+}

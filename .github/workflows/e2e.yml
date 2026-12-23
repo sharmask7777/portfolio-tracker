@@ -172,8 +172,17 @@ jobs:
           fi
 
       - name: Run scenario registry and Kani verification
+        env:
+          # CI runners are slower than the reference machine (936s vs 693s);
+          # the 30-minute job timeout remains the runaway guard.
+          KANI_MAX_SECONDS: "1500"
         run: |
           python3 scripts/formal/generate_formal_cases.py --check
+          python3 scripts/formal/generate_formal_cases.py --self-test
           python3 scripts/formal/check_formal_scenario_registry.py --self-test
           python3 scripts/formal/check_formal_scenario_registry.py
+          python3 scripts/formal/generate_refinement_vectors.py --check
+          (cd backend-rs && cargo test -p portfolio-exact --test refinement_runner -- --ignored --nocapture --test-threads=1) \
+            | grep -oE 'REFINE\|[a-z]+\.[0-9]{4}\|[-0-9,]+' | sort > "${RUNNER_TEMP}/refinement.txt"
+          python3 scripts/formal/generate_refinement_lean.py --check --rust-results "${RUNNER_TEMP}/refinement.txt"
           bash backend-rs/scripts/verify-formal.sh kani

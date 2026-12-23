@@ -43,6 +43,14 @@ echo "▶ Generator Drift Check"
 python3 scripts/formal/generate_formal_cases.py --check
 
 echo ""
+echo "▶ Generator Self-Test"
+python3 scripts/formal/generate_formal_cases.py --self-test
+
+echo ""
+echo "▶ Refinement Vector Drift Check"
+python3 scripts/formal/generate_refinement_vectors.py --check
+
+echo ""
 echo "▶ Scenario Registry Gate Self-Test"
 python3 scripts/formal/check_formal_scenario_registry.py --self-test
 
@@ -160,6 +168,13 @@ print("Lean no-shortcut scan passed (0 forbidden tokens)")
 PY
 
   echo ""
+  echo "▶ Refinement Staleness Gate"
+  TMP_RESULTS="$(mktemp)"
+  (cd backend-rs && cargo test -p portfolio-exact --test refinement_runner -- --ignored --nocapture --test-threads=1) | grep -oE 'REFINE\|[a-z]+\.[0-9]{4}\|[-0-9,]+' | sort > "${TMP_RESULTS}"
+  python3 scripts/formal/generate_refinement_lean.py --check --rust-results "${TMP_RESULTS}"
+  rm -f "${TMP_RESULTS}"
+
+  echo ""
   echo "▶ Lean 4 Build (--wfail) and Kernel Check (leanchecker)"
   (cd backend-rs/formal/lean && lake build --wfail && lake env leanchecker)
 fi
@@ -184,7 +199,17 @@ if [ "${MODE}" = "all" ] || [ "${MODE}" = "kani" ]; then
 
   echo ""
   echo "▶ Kani Bounded Verification (portfolio-formal)"
+  SECONDS=0
   (cd backend-rs && cargo kani --package portfolio-formal --output-format terse --jobs 2)
+  KANI_ELAPSED="${SECONDS}"
+  KANI_MAX_SECONDS="${KANI_MAX_SECONDS:-900}"
+  echo "  Kani wall time: ${KANI_ELAPSED}s (budget ~360s, hard ceiling ${KANI_MAX_SECONDS}s)"
+  if [ "${KANI_ELAPSED}" -gt "${KANI_MAX_SECONDS}" ]; then
+    echo "❌ ERROR: Kani exceeded KANI_MAX_SECONDS (${KANI_ELAPSED}s > ${KANI_MAX_SECONDS}s)" >&2
+    exit 1
+  elif [ "${KANI_ELAPSED}" -gt 360 ]; then
+    echo "⚠️  WARNING: Kani took longer than the 6-minute budget" >&2
+  fi
 fi
 
 echo ""

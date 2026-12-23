@@ -293,3 +293,103 @@ fn test_archunit_portfolio_exact_zero_io_and_formal_gating() {
         );
     }
 }
+
+fn collect_rust_sources(root: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+    let Ok(entries) = std::fs::read_dir(root) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            collect_rust_sources(&path, out);
+        } else if path.extension().is_some_and(|ext| ext == "rs") {
+            out.push(path);
+        }
+    }
+}
+
+fn kani_proof_bodies(source: &str) -> Vec<(String, String)> {
+    let mut bodies = Vec::new();
+    let mut rest = source;
+    while let Some(start) = rest.find("#[kani::proof]") {
+        let after = &rest[start..];
+        let Some(fn_pos) = after.find("fn ") else {
+            break;
+        };
+        let signature = &after[fn_pos..];
+        let Some(name_end) = signature.find('(') else {
+            break;
+        };
+        let name = signature[3..name_end].trim().to_string();
+        let Some(body_start) = signature.find('{') else {
+            break;
+        };
+        let mut depth = 0usize;
+        let mut body_end = body_start;
+        for (index, ch) in signature[body_start..].char_indices() {
+            match ch {
+                '{' => depth += 1,
+                '}' => {
+                    depth -= 1;
+                    if depth == 0 {
+                        body_end = body_start + index;
+                        break;
+                    }
+                }
+                _ => {}
+            }
+        }
+        bodies.push((name, signature[body_start..=body_end].to_string()));
+        rest = &signature[body_end + 1..];
+    }
+    bodies
+}
+
+fn asserts_a_value(body: &str) -> bool {
+    if body.contains("assert_eq!") || body.contains("assert_ne!") {
+        return true;
+    }
+    let mut rest = body;
+    while let Some(position) = rest.find("assert!(") {
+        let after = &rest[position + "assert!(".len()..];
+        let window = &after[..after.len().min(300)];
+        let window = match window.find("assert") {
+            Some(end) => &window[..end],
+            None => window,
+        };
+        if ["==", "<=", ">=", "<", ">"]
+            .iter()
+            .any(|op| window.contains(op))
+        {
+            return true;
+        }
+        rest = &rest[position + 1..];
+    }
+    // Delegated value checks: `assert_*` / `check_*` helpers assert internally.
+    body.contains("assert_") || body.contains("check_")
+}
+
+#[test]
+fn test_archunit_kani_property_harnesses_assert_values() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../portfolio-formal/src");
+    let mut sources = Vec::new();
+    collect_rust_sources(&root, &mut sources);
+    assert!(
+        !sources.is_empty(),
+        "ArchUnit Violation: no portfolio-formal sources found under {}",
+        root.display()
+    );
+    let mut violations = Vec::new();
+    for path in sources {
+        let text = std::fs::read_to_string(&path).expect("read Kani harness source");
+        for (name, body) in kani_proof_bodies(&text) {
+            if body.contains("kani::any()") && !asserts_a_value(&body) {
+                violations.push(format!("{}::{name}", path.display()));
+            }
+        }
+    }
+    assert!(
+        violations.is_empty(),
+        "ArchUnit Violation: symbolic Kani harnesses without a value assertion: {violations:?}"
+    );
+}

@@ -7,8 +7,8 @@
 
 use portfolio_exact::arithmetic::{Nav4, Paise, Rate, Units4, apply_rate, nav_times_units};
 use portfolio_exact::date::{
-    AdvanceTaxQuarter, CivilDate, advance_tax_quarter, cost_inflation_index, days_between,
-    elss_lock_in_expiry,
+    AdvanceTaxQuarter, CivilDate, add_months, advance_tax_quarter, cost_inflation_index,
+    days_between, days_in_month, elss_lock_in_expiry,
 };
 use portfolio_exact::tax::advance::{
     GainPoint, QUARTER_COUNT, SectionPoint, aggregate_section_totals, annual_aggregate,
@@ -20,7 +20,9 @@ use portfolio_exact::tax::rules::{
     ExitLoadCategory, SellSimulationInput, exit_load_amount, exit_load_rate, harvest_cap,
     harvestable_gain, is_lot_locked, simulate_sell_numeric,
 };
-use portfolio_exact::tax::{TaxKind, TaxSectionKind, calculate_gain_with_expenses};
+use portfolio_exact::tax::{
+    HoldingKind, TaxClass, TaxKind, TaxSectionKind, calculate_gain_with_expenses, classify,
+};
 
 /// Checks one Section 70 loss set-off scenario against the exact kernel.
 pub fn check_loss_set_off_case(
@@ -482,6 +484,11 @@ fn property_loss_set_off_bounds() {
     let stcg: i32 = kani::any();
     let ltcg: i32 = kani::any();
     let slab: i32 = kani::any();
+    let other_ltcl: i32 = kani::any();
+    kani::assume(stcg >= -1_000_000 && stcg <= 1_000_000);
+    kani::assume(ltcg >= -1_000_000 && ltcg <= 1_000_000);
+    kani::assume(slab >= -1_000_000 && slab <= 1_000_000);
+    kani::assume(other_ltcl >= -1_000_000 && other_ltcl <= 1_000_000);
     match apply_capital_loss_set_off_with_slab(i128::from(stcg), i128::from(ltcg), i128::from(slab))
     {
         Ok((out_stcg, out_ltcg, out_slab)) => {
@@ -492,6 +499,15 @@ fn property_loss_set_off_bounds() {
             assert!(out_stcg <= pos_stcg);
             assert!(out_ltcg <= pos_ltcg);
             assert!(out_slab <= pos_slab);
+            // LTCL can only touch LTCG: changing it never moves STCG or slab.
+            if let Ok((other_stcg, _, other_slab)) = apply_capital_loss_set_off_with_slab(
+                i128::from(stcg),
+                i128::from(other_ltcl),
+                i128::from(slab),
+            ) {
+                assert!(other_stcg == out_stcg);
+                assert!(other_slab == out_slab);
+            }
         }
         Err(_) => assert!(false),
     }
@@ -501,7 +517,8 @@ fn property_loss_set_off_bounds() {
 fn property_harvest_cap_bounds() {
     let limit: i32 = kani::any();
     let realized: i32 = kani::any();
-    kani::assume(limit >= 0 && realized >= 0);
+    kani::assume(limit >= 0 && limit <= 1_000_000_000);
+    kani::assume(realized >= 0 && realized <= 1_000_000_000);
     let cap = match harvest_cap(i128::from(limit), i128::from(realized)) {
         Ok(value) => value,
         Err(_) => {
@@ -512,7 +529,7 @@ fn property_harvest_cap_bounds() {
     assert!(cap >= 0);
     assert!(cap <= i128::from(limit));
     let gain: i32 = kani::any();
-    kani::assume(gain >= 0);
+    kani::assume(gain >= 0 && gain <= 1_000_000_000);
     let harvestable = match harvestable_gain(i128::from(gain), cap) {
         Ok(value) => value,
         Err(_) => {
@@ -529,6 +546,10 @@ fn assert_exit_load_nonnegative(value: Paise, days: i64, category: ExitLoadCateg
     let rate = exit_load_rate(category, days);
     assert!(rate.denominator > 0);
     assert!(rate.numerator >= 0);
+    // Later redemptions never cost more than earlier ones (tier ordering).
+    let later = exit_load_rate(category, days + 365);
+    assert!(later.denominator > 0);
+    assert!(later.numerator * rate.denominator <= rate.numerator * later.denominator);
     match apply_rate(value, rate) {
         Ok(load) => assert!(load >= 0),
         Err(_) => assert!(false),
@@ -540,7 +561,7 @@ fn property_exit_load_nonnegative() {
     let value: i32 = kani::any();
     let days: i16 = kani::any();
     kani::assume(value >= 0 && value <= 1_000_000_000);
-    kani::assume(days >= 0 && days <= 2_000);
+    kani::assume(days >= 0 && days <= 10_000);
     let value = i128::from(value);
     let days = i64::from(days);
     assert_exit_load_nonnegative(value, days, ExitLoadCategory::Exempt);
@@ -550,4 +571,320 @@ fn property_exit_load_nonnegative() {
     assert_exit_load_nonnegative(value, days, ExitLoadCategory::ParagParikhFlexi);
     assert_exit_load_nonnegative(value, days, ExitLoadCategory::Equity);
     assert_exit_load_nonnegative(value, days, ExitLoadCategory::Debt);
+}
+
+fn classify_checked(is_equity: bool, buy: CivilDate, sell: CivilDate) -> Option<TaxClass> {
+    classify(
+        is_equity,
+        buy,
+        sell,
+        Rate {
+            numerator: 3,
+            denominator: 10,
+        },
+    )
+    .ok()
+}
+
+/// Bounded property mirroring the Lean classification cutoffs: valid calendar
+/// dates are never rejected, same-day sales are short-term, and the Budget
+/// 2024, Section 50AA and 12-month anniversary boundaries flip as statute says.
+#[kani::proof]
+fn property_classification_cutoffs() {
+    let year: i16 = kani::any();
+    let month: u8 = kani::any();
+    let day: u8 = kani::any();
+    kani::assume(year >= 2015 && year <= 2030);
+    kani::assume(month >= 1 && month <= 12);
+    let dim = match days_in_month(i32::from(year), month) {
+        Some(value) => value,
+        None => {
+            assert!(false);
+            return;
+        }
+    };
+    kani::assume(day >= 1 && day <= dim);
+    let is_equity: bool = kani::any();
+    let date = CivilDate::new(i32::from(year), month, day);
+    let Some(same_day) = classify_checked(is_equity, date, date) else {
+        assert!(false);
+        return;
+    };
+    assert!(same_day.holding_days == 0);
+    assert!(same_day.holding_kind == HoldingKind::ShortTerm);
+
+    let Some(pre_budget) = classify_checked(
+        true,
+        CivilDate::new(2022, 7, 23),
+        CivilDate::new(2024, 7, 22),
+    ) else {
+        assert!(false);
+        return;
+    };
+    let Some(post_budget) = classify_checked(
+        true,
+        CivilDate::new(2022, 7, 23),
+        CivilDate::new(2024, 7, 23),
+    ) else {
+        assert!(false);
+        return;
+    };
+    assert!(pre_budget.section_kind == TaxSectionKind::Sec112A10);
+    assert!(post_budget.section_kind == TaxSectionKind::Sec112A12_5);
+
+    let Some(pre_50aa) = classify_checked(
+        false,
+        CivilDate::new(2020, 1, 1),
+        CivilDate::new(2024, 6, 1),
+    ) else {
+        assert!(false);
+        return;
+    };
+    let Some(post_50aa) = classify_checked(
+        false,
+        CivilDate::new(2023, 4, 1),
+        CivilDate::new(2024, 6, 1),
+    ) else {
+        assert!(false);
+        return;
+    };
+    assert!(pre_50aa.section_kind == TaxSectionKind::Sec112Debt20);
+    assert!(post_50aa.section_kind == TaxSectionKind::Sec50AA);
+
+    let Some(day_before) = classify_checked(
+        true,
+        CivilDate::new(2023, 3, 1),
+        CivilDate::new(2024, 2, 29),
+    ) else {
+        assert!(false);
+        return;
+    };
+    let Some(anniversary) =
+        classify_checked(true, CivilDate::new(2023, 3, 1), CivilDate::new(2024, 3, 1))
+    else {
+        assert!(false);
+        return;
+    };
+    assert!(day_before.holding_kind == HoldingKind::ShortTerm);
+    assert!(anniversary.holding_kind == HoldingKind::LongTerm);
+}
+
+fn quarter_rank(quarter: AdvanceTaxQuarter) -> u8 {
+    match quarter {
+        AdvanceTaxQuarter::Q1 => 0,
+        AdvanceTaxQuarter::Q2A => 1,
+        AdvanceTaxQuarter::Q2B => 2,
+        AdvanceTaxQuarter::Q3 => 3,
+        AdvanceTaxQuarter::Q4 => 4,
+        AdvanceTaxQuarter::Q5 => 5,
+    }
+}
+
+/// Bounded property mirroring Lean `advanceTaxQuarter_partition`: every valid
+/// date maps to exactly one quarter, the documented boundary days flip, and the
+/// quarter rank is monotone inside a financial year.
+#[kani::proof]
+fn property_advance_tax_quarter_partition() {
+    let year: i16 = kani::any();
+    let month: u8 = kani::any();
+    let day: u8 = kani::any();
+    kani::assume(year >= 2020 && year <= 2030);
+    kani::assume(month >= 1 && month <= 12);
+    let dim = match days_in_month(i32::from(year), month) {
+        Some(value) => value,
+        None => {
+            assert!(false);
+            return;
+        }
+    };
+    kani::assume(day >= 1 && day <= dim);
+    let date = CivilDate::new(i32::from(year), month, day);
+
+    assert!(advance_tax_quarter(CivilDate::new(2024, 6, 15)) == AdvanceTaxQuarter::Q1);
+    assert!(advance_tax_quarter(CivilDate::new(2024, 6, 16)) == AdvanceTaxQuarter::Q2A);
+    assert!(advance_tax_quarter(CivilDate::new(2024, 7, 22)) == AdvanceTaxQuarter::Q2A);
+    assert!(advance_tax_quarter(CivilDate::new(2024, 7, 23)) == AdvanceTaxQuarter::Q2B);
+    assert!(advance_tax_quarter(CivilDate::new(2024, 9, 15)) == AdvanceTaxQuarter::Q2B);
+    assert!(advance_tax_quarter(CivilDate::new(2024, 9, 16)) == AdvanceTaxQuarter::Q3);
+    assert!(advance_tax_quarter(CivilDate::new(2024, 12, 15)) == AdvanceTaxQuarter::Q3);
+    assert!(advance_tax_quarter(CivilDate::new(2024, 12, 16)) == AdvanceTaxQuarter::Q4);
+    assert!(advance_tax_quarter(CivilDate::new(2024, 3, 15)) == AdvanceTaxQuarter::Q4);
+    assert!(advance_tax_quarter(CivilDate::new(2024, 3, 16)) == AdvanceTaxQuarter::Q5);
+
+    let later_year: i16 = kani::any();
+    let later_month: u8 = kani::any();
+    let later_day: u8 = kani::any();
+    kani::assume(later_year == 2024 || later_year == 2025);
+    kani::assume(later_month >= 1 && later_month <= 12);
+    let later_dim = match days_in_month(i32::from(later_year), later_month) {
+        Some(value) => value,
+        None => {
+            assert!(false);
+            return;
+        }
+    };
+    kani::assume(later_day >= 1 && later_day <= later_dim);
+    let later = CivilDate::new(i32::from(later_year), later_month, later_day);
+    // Rank is monotone only inside one financial year (Q5 is followed by Q1).
+    kani::assume(CivilDate::new(2024, 4, 1) <= date && date <= CivilDate::new(2025, 3, 31));
+    kani::assume(CivilDate::new(2024, 4, 1) <= later && later <= CivilDate::new(2025, 3, 31));
+    kani::assume(date >= later);
+    assert!(quarter_rank(advance_tax_quarter(date)) >= quarter_rank(advance_tax_quarter(later)));
+}
+
+fn gain_point(quarter: AdvanceTaxQuarter, section: TaxSectionKind, gain: i128) -> GainPoint {
+    GainPoint {
+        quarter,
+        section,
+        gain,
+        tax_before_cess: 0,
+        cess: 0,
+        estimated_tax: 0,
+    }
+}
+
+/// Bounded property mirroring Lean `tableF_sum_equals_annual_gain`: the Table F
+/// quarters aggregate exactly the input gains.
+#[kani::proof]
+#[kani::unwind(12)]
+fn property_itr_table_f_symmetry() {
+    let gain0: i32 = kani::any();
+    let gain1: i32 = kani::any();
+    let gain2: i32 = kani::any();
+    let points = [
+        gain_point(
+            AdvanceTaxQuarter::Q1,
+            TaxSectionKind::Sec112A12_5,
+            i128::from(gain0),
+        ),
+        gain_point(
+            AdvanceTaxQuarter::Q2A,
+            TaxSectionKind::Sec112Debt20,
+            i128::from(gain1),
+        ),
+        gain_point(
+            AdvanceTaxQuarter::Q2B,
+            TaxSectionKind::Sec50AA,
+            i128::from(gain2),
+        ),
+    ];
+    let totals = match table_f_quarter_totals(&points) {
+        Ok(value) => value,
+        Err(_) => {
+            assert!(false);
+            return;
+        }
+    };
+    let mut quarterly_gain = 0;
+    for quarter in totals {
+        quarterly_gain += quarter.total_gain;
+    }
+    assert!(quarterly_gain == i128::from(gain0) + i128::from(gain1) + i128::from(gain2));
+}
+
+/// Day before a valid civil date.
+fn previous_day(date: CivilDate) -> Option<CivilDate> {
+    if date.day > 1 {
+        return Some(CivilDate::new(date.year, date.month, date.day - 1));
+    }
+    if date.month > 1 {
+        let month = date.month - 1;
+        return days_in_month(date.year, month).map(|day| CivilDate::new(date.year, month, day));
+    }
+    Some(CivilDate::new(date.year.checked_sub(1)?, 12, 31))
+}
+
+/// Bounded property mirroring the Lean `addMonths` theorems: adding months to a
+/// valid date always yields a valid date, and leap-day anniversaries clamp.
+#[kani::proof]
+fn property_dates_add_months_clamp() {
+    let year: i16 = kani::any();
+    let month: u8 = kani::any();
+    let day: u8 = kani::any();
+    let offset: i8 = kani::any();
+    kani::assume(year >= 2000 && year <= 2030);
+    kani::assume(month >= 1 && month <= 12);
+    let dim = match days_in_month(i32::from(year), month) {
+        Some(value) => value,
+        None => {
+            assert!(false);
+            return;
+        }
+    };
+    kani::assume(day >= 1 && day <= dim);
+    kani::assume(offset >= -24 && offset <= 24);
+    let shifted = match add_months(
+        CivilDate::new(i32::from(year), month, day),
+        i32::from(offset),
+    ) {
+        Ok(value) => value,
+        Err(_) => {
+            assert!(false);
+            return;
+        }
+    };
+    assert!(shifted.month >= 1 && shifted.month <= 12);
+    let shifted_dim = match days_in_month(shifted.year, shifted.month) {
+        Some(value) => value,
+        None => {
+            assert!(false);
+            return;
+        }
+    };
+    assert!(shifted.day >= 1 && shifted.day <= shifted_dim);
+
+    assert!(add_months(CivilDate::new(2020, 2, 29), 12) == Ok(CivilDate::new(2021, 2, 28)));
+    assert!(add_months(CivilDate::new(2020, 2, 29), 48) == Ok(CivilDate::new(2024, 2, 29)));
+    assert!(add_months(CivilDate::new(2024, 1, 31), 1) == Ok(CivilDate::new(2024, 2, 29)));
+}
+
+/// Bounded property mirroring the Lean ELSS theorems: the lot is locked strictly
+/// before the 3-year expiry and unlocked on it, for every valid purchase date.
+#[kani::proof]
+fn property_elss_lock_in_boundary() {
+    let year: i16 = kani::any();
+    let month: u8 = kani::any();
+    let day: u8 = kani::any();
+    kani::assume(year >= 2015 && year <= 2030);
+    kani::assume(month >= 1 && month <= 12);
+    let dim = match days_in_month(i32::from(year), month) {
+        Some(value) => value,
+        None => {
+            assert!(false);
+            return;
+        }
+    };
+    kani::assume(day >= 1 && day <= dim);
+    let purchase = CivilDate::new(i32::from(year), month, day);
+    let expiry = match elss_lock_in_expiry(purchase) {
+        Ok(value) => value,
+        Err(_) => {
+            assert!(false);
+            return;
+        }
+    };
+    let before = match previous_day(expiry) {
+        Some(value) => value,
+        None => {
+            assert!(false);
+            return;
+        }
+    };
+    let locked_before = match is_lot_locked(purchase, before) {
+        Ok(value) => value,
+        Err(_) => {
+            assert!(false);
+            return;
+        }
+    };
+    let locked_on_expiry = match is_lot_locked(purchase, expiry) {
+        Ok(value) => value,
+        Err(_) => {
+            assert!(false);
+            return;
+        }
+    };
+    assert!(locked_before);
+    assert!(!locked_on_expiry);
+    assert!(days_between(purchase, expiry).unwrap_or(0) >= 1095);
 }

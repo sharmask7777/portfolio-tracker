@@ -682,3 +682,57 @@ mod tests {
         assert_eq!(debt_gain.buy_nav, Nav::ZERO);
     }
 }
+
+#[cfg(test)]
+mod conformance_proptests {
+    use super::*;
+    use chrono::Duration;
+    use proptest::prelude::*;
+
+    fn units_from(value: i64) -> Units {
+        Units::new(Decimal::from_i128_with_scale(i128::from(value), 4))
+    }
+
+    fn nav_from(value: i64) -> Nav {
+        Nav::new(Decimal::from_i128_with_scale(i128::from(value), 4))
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig { cases: 256, ..ProptestConfig::default() })]
+
+        /// The exact kernel and the legacy decimal path must agree whenever the
+        /// exact path is in domain.
+        #[test]
+        fn proptest_conformance_deemed_cost(
+            buy_days in 0_i64..9_000,
+            sell_days in 0_i64..9_000,
+            units in 1_i64..100_000,
+            actual_nav in 1_i64..100_000,
+            sell_nav in 1_i64..100_000,
+            fmv in proptest::option::of(1_i64..100_000),
+            is_equity in any::<bool>(),
+            is_anchor in any::<bool>(),
+        ) {
+            let base = NaiveDate::from_ymd_opt(2005, 1, 1).unwrap();
+            let buy_date = base + Duration::days(buy_days);
+            let sell_date = base + Duration::days(sell_days);
+            let units = units_from(units);
+            let actual_nav = nav_from(actual_nav);
+            let sell_nav = nav_from(sell_nav);
+            let fmv = fmv.map(nav_from);
+            let exact = compute_deemed_cost_exact(
+                buy_date, sell_date, units, actual_nav, sell_nav, fmv, is_equity, is_anchor,
+            );
+            prop_assume!(exact.is_some());
+            let exact = exact.unwrap();
+            let legacy = compute_deemed_cost_legacy(
+                buy_date, sell_date, units, actual_nav, sell_nav, fmv, is_equity, is_anchor,
+            );
+            prop_assert_eq!(exact.0, legacy.0, "deemed cost");
+            prop_assert_eq!(exact.1, legacy.1, "grandfathered flag");
+            prop_assert_eq!(exact.2, legacy.2, "status");
+            prop_assert_eq!(exact.3, legacy.3, "fmv");
+            prop_assert_eq!(exact.4, legacy.4, "total fmv");
+        }
+    }
+}

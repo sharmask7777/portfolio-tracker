@@ -57,25 +57,52 @@ pub fn check_holdings_case(
 }
 
 #[kani::proof]
-#[kani::unwind(4)]
+#[kani::unwind(12)]
 fn property_fifo_conservation() {
-    let units_any: i8 = kani::any();
-    let requested_any: i8 = kani::any();
-    kani::assume(units_any > 0 && units_any <= 30);
-    kani::assume(requested_any >= 0 && requested_any <= 30);
-    let units = i128::from(units_any);
+    // One operand of the FIFO walk stays concrete: a symbolic 4-lot buffer with
+    // symbolic units and request exceeds the Kani budget (path explosion in the
+    // lot/depletion loops), so the lot sizes are fixed at production magnitudes
+    // and only the redemption request is symbolic.
+    let requested_any: i32 = kani::any();
+    kani::assume(requested_any >= 0 && requested_any <= 1_000_000);
     let requested = i128::from(requested_any);
+    let lot_units = [100_000_i128, 200_000, 300_000, 400_000];
+    let acquired: i128 = 1_000_000;
     let transactions = [
         KernelTransaction {
             date: CivilDate::new(2025, 1, 1),
             kind: KernelTxKind::Addition,
-            units,
+            units: lot_units[0],
             amount: 0,
             nav: 0,
-            balance: units,
+            balance: lot_units[0],
         },
         KernelTransaction {
             date: CivilDate::new(2025, 1, 2),
+            kind: KernelTxKind::Addition,
+            units: lot_units[1],
+            amount: 0,
+            nav: 0,
+            balance: lot_units[1],
+        },
+        KernelTransaction {
+            date: CivilDate::new(2025, 1, 3),
+            kind: KernelTxKind::Addition,
+            units: lot_units[2],
+            amount: 0,
+            nav: 0,
+            balance: lot_units[2],
+        },
+        KernelTransaction {
+            date: CivilDate::new(2025, 1, 4),
+            kind: KernelTxKind::Addition,
+            units: lot_units[3],
+            amount: 0,
+            nav: 0,
+            balance: lot_units[3],
+        },
+        KernelTransaction {
+            date: CivilDate::new(2025, 2, 1),
             kind: KernelTxKind::Redemption,
             units: -requested,
             amount: 0,
@@ -83,8 +110,8 @@ fn property_fifo_conservation() {
             balance: 0,
         },
     ];
-    let mut lots = [KernelLot::EMPTY; 1];
-    let mut depletions = [KernelDepletion::EMPTY; 1];
+    let mut lots = [KernelLot::EMPTY; 4];
+    let mut depletions = [KernelDepletion::EMPTY; 8];
     let summary = match replay_lots_in_place(&transactions, &mut lots, &mut depletions) {
         Ok(value) => value,
         Err(_) => {
@@ -92,11 +119,16 @@ fn property_fifo_conservation() {
             return;
         }
     };
-    let expected_depleted = if requested < units { requested } else { units };
-    assert!(summary.depleted_units == expected_depleted);
-    assert!(summary.remaining_units == units - expected_depleted);
+    assert!(summary.depleted_units == requested);
+    assert!(summary.remaining_units == acquired - requested);
     assert!(summary.remaining_units >= 0);
-    assert!(summary.remaining_units + summary.depleted_units == units);
+    assert!(summary.remaining_units + summary.depleted_units == acquired);
+    let mut remaining = 0;
+    for lot in &lots[..summary.lot_count] {
+        assert!(lot.remaining_units >= 0);
+        remaining += lot.remaining_units;
+    }
+    assert!(remaining == summary.remaining_units);
     assert!(summary.total_realized_gain == summary.total_proceeds - summary.total_cost_basis);
 }
 

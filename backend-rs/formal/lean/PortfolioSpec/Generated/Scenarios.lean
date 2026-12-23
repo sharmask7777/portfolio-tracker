@@ -1087,7 +1087,8 @@ theorem scenario_defensive_fund_overlap_and_common_stock_serialize_numbers_as_fl
           entriesA := [{ stockId := 0, weight := 95000 }]
           entriesB := [{ stockId := 0, weight := 62500 }]
           expectedOverlap := 62500
-          expectedCommon := [{ stockId := 0, weightA := 95000, weightB := 62500 }] }) = true := by decide
+          expectedCommon := [{ stockId := 0, weightA := 95000, weightB := 62500 }]
+          expectedSelf := none }) = true := by decide
 
 theorem scenario_defensive_build_portfolio_hierarchy_and_expense_analysis :
     certifyXrayCase
@@ -1964,5 +1965,132 @@ theorem scenario_defensive_tax_rules_exit_load_and_simulation_defensive_coverage
           { category := ExitLoadCategory.Debt, buyDate := { year := 2023, month := 1, day := 1 }, sellDate := { year := 2023, month := 2, day := 15 }, value := 10000000, overrideRate := none, expectedLoad := 50000 },
           { category := ExitLoadCategory.Debt, buyDate := { year := 2023, month := 1, day := 1 }, sellDate := { year := 2023, month := 5, day := 1 }, value := 10000000, overrideRate := none, expectedLoad := 0 }
       ]) = true := by decide
+
+theorem scenario_wrapper_generated_security_catalog_integrity_and_unique_identifiers :
+    certifyCatalogCase sebiTopEquities
+      [CatalogCheck.integrity 100] = true := by decide
+
+theorem scenario_wrapper_resolver_precedence_and_guard_cases :
+    certifyCatalogCase sebiTopEquities
+      [CatalogCheck.resolve { isin := some 2, symbol := none, exactName := none, normalizedName := none, symbolWord := none, nameToken := none } (some "Financial Services") CatalogTier.large "large",
+      CatalogCheck.resolve { isin := none, symbol := some 1, exactName := none, normalizedName := none, symbolWord := none, nameToken := none } (some "Technology") CatalogTier.large "large",
+      CatalogCheck.resolve { isin := none, symbol := none, exactName := none, normalizedName := none, symbolWord := none, nameToken := none } none CatalogTier.other "other"] = true := by decide
+
+theorem scenario_wrapper_overlap_wrapper_symmetry_duplicates_and_self_sum :
+    certifyXrayCase
+      (XrayCase.overlap
+        { stockIds := [0]
+          entriesA := [{ stockId := 0, weight := 100000 }, { stockId := 0, weight := 25000 }]
+          entriesB := [{ stockId := 0, weight := 60000 }]
+          expectedOverlap := 60000
+          expectedCommon := [{ stockId := 0, weightA := 125000, weightB := 60000 }]
+          expectedSelf := some 125000 }) = true := by decide
+
+theorem scenario_wrapper_allocation_normalization_and_weighted_aggregation :
+    certifyXrayCase
+      (XrayCase.allocations
+        [{ components := [3500, 1000, 500, 0],
+            expectedNumerators := [350000, 100000, 50000, 0],
+            expectedDenominator := 5000 },
+          { components := [6000, 3000, 1000, 0],
+            expectedNumerators := [600000, 300000, 100000, 0],
+            expectedDenominator := 10000 }]) = true ∧
+    certifyXrayCase
+      (XrayCase.aggregate
+        { assetFunds := [{ value := 1000000000, components := [1000000, 0, 0, 0] }, { value := 1000000000, components := [0, 800000, 200000, 0] }],
+          expectedAssetAllocation := [500000, 400000, 100000, 0],
+          marketCapFunds := [{ value := 1000000, components := [600000, 300000, 100000, 0] }, { value := 1000000, components := [400000, 300000, 300000, 0] }],
+          expectedMarketCap := [500000, 300000, 200000, 0] }) = true := by decide
+
+theorem scenario_wrapper_basis_point_distribution_sum_and_tie_break :
+    certifyXrayCase
+      (XrayCase.basisPoints
+        [{ weights := [10000, 10000, 10000],
+            total := 10000,
+            expected := [3334, 3333, 3333] },
+          { weights := [10000, 20000],
+            total := 10000,
+            expected := [3333, 6667] },
+          { weights := [0, 0],
+            total := 10000,
+            expected := [0, 0] },
+          { weights := [],
+            total := 10000,
+            expected := [] }]) = true := by decide
+
+theorem scenario_compliance_deemed_cost_debt_ltcg_cii_indexed_gain_pre_budget :
+    certifyDeemedCostCase
+      { buyDate := { year := 2015, month := 6, day := 1 },
+        sellDate := { year := 2023, month := 6, day := 1 },
+        units := 1000000,
+        actualNav := 1000000,
+        sellNav := 2000000,
+        grandfatherNav := none,
+        isEquityAsset := false,
+        isAnchor := false,
+        expectedIsGrandfathered := true,
+        expectedDeemedCost := 1370079,
+        expectedFmvNav := 0,
+        expectedTotalFmv := 0 } = true := by decide
+
+theorem scenario_compliance_deemed_cost_debt_ltcg_post_budget_no_indexation :
+    certifyDeemedCostCase
+      { buyDate := { year := 2015, month := 6, day := 1 },
+        sellDate := { year := 2024, month := 8, day := 1 },
+        units := 1000000,
+        actualNav := 1000000,
+        sellNav := 2000000,
+        grandfatherNav := none,
+        isEquityAsset := false,
+        isAnchor := false,
+        expectedIsGrandfathered := true,
+        expectedDeemedCost := 1000000,
+        expectedFmvNav := 0,
+        expectedTotalFmv := 0 } = true := by decide
+
+theorem scenario_compliance_deemed_cost_debt_short_term_skips_grandfathering :
+    certifyDeemedCostCase
+      { buyDate := { year := 2022, month := 6, day := 1 },
+        sellDate := { year := 2023, month := 1, day := 1 },
+        units := 1000000,
+        actualNav := 1000000,
+        sellNav := 2000000,
+        grandfatherNav := none,
+        isEquityAsset := false,
+        isAnchor := false,
+        expectedIsGrandfathered := true,
+        expectedDeemedCost := 1000000,
+        expectedFmvNav := 0,
+        expectedTotalFmv := 0 } = true := by decide
+
+theorem scenario_compliance_deemed_cost_equity_grandfathering_anchor_bypass :
+    certifyDeemedCostCase
+      { buyDate := { year := 2015, month := 1, day := 1 },
+        sellDate := { year := 2024, month := 8, day := 1 },
+        units := 1000000,
+        actualNav := 1000000,
+        sellNav := 2000000,
+        grandfatherNav := some (1500000),
+        isEquityAsset := true,
+        isAnchor := true,
+        expectedIsGrandfathered := false,
+        expectedDeemedCost := 1000000,
+        expectedFmvNav := 0,
+        expectedTotalFmv := 0 } = true := by decide
+
+theorem scenario_compliance_deemed_cost_equity_grandfathering_missing_fmv :
+    certifyDeemedCostCase
+      { buyDate := { year := 2015, month := 1, day := 1 },
+        sellDate := { year := 2024, month := 8, day := 1 },
+        units := 1000000,
+        actualNav := 1000000,
+        sellNav := 2000000,
+        grandfatherNav := none,
+        isEquityAsset := true,
+        isAnchor := false,
+        expectedIsGrandfathered := true,
+        expectedDeemedCost := 1000000,
+        expectedFmvNav := 0,
+        expectedTotalFmv := 0 } = true := by decide
 
 end PortfolioSpec.Generated.Scenarios
