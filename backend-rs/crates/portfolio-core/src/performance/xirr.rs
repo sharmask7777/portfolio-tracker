@@ -501,6 +501,8 @@ pub fn calculate_xirr_with_terminal_value(
 #[allow(clippy::unwrap_used, clippy::panic)]
 mod tests {
     use super::*;
+    use chrono::Duration;
+    use proptest::prelude::*;
     use std::str::FromStr;
 
     fn date(year: i32, month: u32, day: u32) -> NaiveDate {
@@ -685,5 +687,93 @@ mod tests {
         ];
         assert!(calculate_xirr(&high_scale_short).is_ok());
         assert!(calculate_xirr_with_terminal_value(&[], Money::ZERO, date(2024, 1, 1)).is_err());
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig { cases: 256, ..ProptestConfig::default() })]
+
+        /// Exact XIRR short-duration guard and ratio match the legacy fallback and
+        /// `calculate_xirr` wrapper for positive in-domain cash flows.
+        #[test]
+        fn proptest_conformance_xirr_guard_and_short_duration(
+            diff_days in 1_i64..365,
+            invested_paise in 1_i64..100_000_000,
+            redeemed_paise in 1_i64..100_000_000,
+        ) {
+            let decision = exact_performance::xirr_guard(
+                diff_days,
+                i128::from(invested_paise),
+                i128::from(redeemed_paise),
+            );
+            let expected = if diff_days < exact_performance::XIRR_SHORT_DURATION_DAYS {
+                exact_performance::XirrGuardDecision::AbsoluteReturn
+            } else {
+                exact_performance::XirrGuardDecision::Annualized
+            };
+            prop_assert_eq!(decision, expected);
+
+            let invested = Decimal::from_i128_with_scale(i128::from(invested_paise), 2);
+            let redeemed = Decimal::from_i128_with_scale(i128::from(redeemed_paise), 2);
+            let legacy = legacy_short_duration_fallback(diff_days, invested, redeemed);
+            if decision == exact_performance::XirrGuardDecision::AbsoluteReturn {
+                let ratio = exact_performance::absolute_return_ratio(
+                    i128::from(invested_paise),
+                    i128::from(redeemed_paise),
+                )
+                .expect("positive in-domain ratio");
+                let exact = exact_ratio_to_decimal(ratio)
+                    .expect("valid decimal ratio")
+                    .round_dp(8)
+                    .normalize();
+                prop_assert_eq!(legacy, Some(exact));
+
+                let base = date(2023, 1, 1);
+                let flows = vec![
+                    CashFlow::new(base, -invested),
+                    CashFlow::new(base + Duration::days(diff_days), redeemed),
+                ];
+                prop_assert_eq!(calculate_xirr(&flows), Ok(exact));
+            } else {
+                prop_assert_eq!(legacy, None);
+            }
+        }
+
+        /// Non-positive flow totals are rejected by `xirr_guard`.
+        #[test]
+        fn proptest_conformance_xirr_guard_invalid_directions(
+            diff_days in 0_i64..365,
+            non_positive in -100_000_i64..=0,
+            other in -100_000_i64..100_000,
+        ) {
+            prop_assert_eq!(
+                exact_performance::xirr_guard(diff_days, i128::from(non_positive), i128::from(other)),
+                exact_performance::XirrGuardDecision::InvalidFlowDirections
+            );
+            prop_assert_eq!(
+                exact_performance::xirr_guard(diff_days, i128::from(other), i128::from(non_positive)),
+                exact_performance::XirrGuardDecision::InvalidFlowDirections
+            );
+        }
+
+        /// Exact XIRR rate clamping enforces `[XIRR_MIN_RATE, XIRR_MAX_RATE]` (`[-1.0, 10.0]`)
+        /// and rejects non-finite values.
+        #[test]
+        fn proptest_conformance_clamp_xirr_rate(rate in -100.0_f64..100.0_f64) {
+            let clamped = exact_performance::clamp_xirr_rate(rate).expect("finite rate");
+            prop_assert_eq!(
+                clamped,
+                rate.clamp(
+                    exact_performance::XIRR_MIN_RATE,
+                    exact_performance::XIRR_MAX_RATE,
+                )
+            );
+            prop_assert!(
+                (exact_performance::XIRR_MIN_RATE..=exact_performance::XIRR_MAX_RATE)
+                    .contains(&clamped)
+            );
+            prop_assert!(exact_performance::clamp_xirr_rate(f64::NAN).is_err());
+            prop_assert!(exact_performance::clamp_xirr_rate(f64::INFINITY).is_err());
+            prop_assert!(exact_performance::clamp_xirr_rate(f64::NEG_INFINITY).is_err());
+        }
     }
 }

@@ -451,6 +451,9 @@ pub fn process_fifo_lots(transactions: &[Transaction]) -> (Vec<TaxLot>, Vec<LotD
 #[allow(clippy::unwrap_used, clippy::panic)]
 mod tests {
     use super::*;
+    use chrono::Duration;
+    use proptest::prelude::*;
+    use rust_decimal::Decimal;
     use std::str::FromStr;
 
     fn date(y: i32, m: u32, d: u32) -> NaiveDate {
@@ -892,5 +895,61 @@ mod tests {
         let summary = process_fifo_lots_with_decimal_fallback(&sorted, true);
         assert!(summary.has_synthetic_anchors);
         assert_ne!(summary.depletions.len(), 0);
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig { cases: 256, ..ProptestConfig::default() })]
+
+        /// Exact FIFO replay agrees with the legacy decimal fallback and preserves
+        /// unit conservation and strictly positive active lots on in-domain sequences.
+        #[test]
+        fn proptest_conformance_fifo_replay(
+            entries in prop::collection::vec(
+                (0_i64..400, any::<bool>(), 1_i64..500_000, 1_000_i64..2_000_000),
+                1..16,
+            ),
+        ) {
+            let base = date(2020, 1, 1);
+            let txs: Vec<Transaction> = entries
+                .into_iter()
+                .enumerate()
+                .map(|(idx, (day_offset, is_purchase, units4, nav4))| {
+                    let tx_type = if is_purchase {
+                        TransactionType::Purchase
+                    } else {
+                        TransactionType::Redemption
+                    };
+                    let tx_units = Units::new(Decimal::from_i128_with_scale(i128::from(units4), 4));
+                    let tx_nav = Nav::new(Decimal::from_i128_with_scale(i128::from(nav4), 4));
+                    Transaction::new(
+                        format!("tx-{idx:02}"),
+                        base + Duration::days(day_offset),
+                        tx_type,
+                        tx_units * tx_nav,
+                        tx_units,
+                        tx_nav,
+                        Units::ZERO,
+                    )
+                })
+                .collect();
+            let sorted = sort_transactions(&txs);
+            let (exact_lots, exact_depletions) =
+                process_fifo_lots_with_kernel(&sorted).expect("in-domain exact FIFO replay");
+            let legacy = process_fifo_lots_with_decimal_fallback(&sorted, false);
+
+            prop_assert_eq!(&exact_lots, &legacy.active_lots);
+            prop_assert_eq!(&exact_depletions, &legacy.depletions);
+
+            let acquired: Units = sorted
+                .iter()
+                .filter(|tx| is_unit_addition(tx.tx_type))
+                .map(|tx| tx.units)
+                .sum();
+            let remaining: Units = exact_lots.iter().map(|lot| lot.remaining_units).sum();
+            let depleted: Units = exact_depletions.iter().map(|dep| dep.units).sum();
+
+            prop_assert!(exact_lots.iter().all(|lot| lot.remaining_units > Units::ZERO));
+            prop_assert_eq!(remaining + depleted, acquired);
+        }
     }
 }
