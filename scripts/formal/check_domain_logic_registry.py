@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -17,7 +18,6 @@ from typing import Any
 from check_formal_scenario_registry import (
     EVIDENCE_STRENGTHS,
     LEAN_BINDER_RE,
-    kani_harness_body,
     theorem_statement,
 )
 
@@ -28,6 +28,10 @@ KANI_REL_DIR = Path("backend-rs/crates/portfolio-formal/src")
 VECTORS_REL_PATH = Path("backend-rs/formal/refinement/vectors.json")
 REFINEMENT_RESULTS_REL = "backend-rs/formal/refinement/rust_results.txt"
 
+ALLOWED_EXCLUDED_GENERATED = {
+    "backend-rs/crates/portfolio-exact/src/statutory_generated.rs",
+    "backend-rs/crates/portfolio-core/src/xray/generated_catalog.rs",
+}
 VALID_CLASSES = {"verified", "adapter_delegates_to_exact", "non_math"}
 NON_MATH_REASONS = {
     "builder",
@@ -139,6 +143,76 @@ def find_lean_theorems(ctx: ValidationContext, name: str) -> list[tuple[str, str
     return matches
 
 
+def _skip_string_or_char(source: str, idx: int) -> int | None:
+    """If a string or char literal starts at `idx`, return the index after it."""
+    ch = source[idx]
+    if ch == '"':
+        pos = idx + 1
+        while pos < len(source):
+            if source[pos] == "\\":
+                pos += 2
+                continue
+            if source[pos] == '"':
+                return pos + 1
+            pos += 1
+        return len(source)
+    if ch == "'" and idx + 2 < len(source):
+        if source[idx + 1] == "\\" and idx + 3 < len(source) and source[idx + 3] == "'":
+            return idx + 4
+        if source[idx + 2] == "'":
+            return idx + 3
+    return None
+
+
+def _skip_rust_literal_or_comment(source: str, idx: int) -> int | None:
+    """If a comment or string/char literal starts at `idx`, return the index after it."""
+    if source.startswith("//", idx):
+        newline = source.find("\n", idx + 2)
+        return len(source) if newline == -1 else newline + 1
+    if source.startswith("/*", idx):
+        end = source.find("*/", idx + 2)
+        return len(source) if end == -1 else end + 2
+    return _skip_string_or_char(source, idx)
+
+
+def _extract_brace_body(source: str, open_brace: int) -> int | None:
+    """Return index of the matching `}` for `open_brace`, or `None` if unbalanced."""
+    depth = 0
+    idx = open_brace
+    while idx < len(source):
+        skipped = _skip_rust_literal_or_comment(source, idx)
+        if skipped is not None:
+            idx = skipped
+            continue
+        ch = source[idx]
+        if ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth == 0:
+                return idx
+        idx += 1
+    return None
+
+
+def strict_kani_harness_body(kani_source: str, name: str) -> str | None:
+    """Match a `#[kani::proof]` harness by adjacent attribute and brace-balanced body."""
+    pattern = re.compile(
+        rf"^[ \t]*#\[kani::proof\]\s*(?:#\[[^\]]*\]\s*)*fn\s+{re.escape(name)}\s*\(",
+        re.MULTILINE,
+    )
+    match = pattern.search(kani_source)
+    if match is None:
+        return None
+    open_brace = kani_source.find("{", match.end())
+    if open_brace == -1:
+        return None
+    close_brace = _extract_brace_body(kani_source, open_brace)
+    if close_brace is None:
+        return None
+    return kani_source[match.start() : close_brace + 1]
+
+
 def find_kani_harnesses(ctx: ValidationContext, name: str) -> list[tuple[str, str]]:
     """Find `(repo_rel_path, body)` pairs for Kani proof harness `name`."""
     if name in ctx.kani_cache:
@@ -147,7 +221,7 @@ def find_kani_harnesses(ctx: ValidationContext, name: str) -> list[tuple[str, st
     for rel_path, source in ctx.kani_sources:
         if name not in source:
             continue
-        body = kani_harness_body(source, name)
+        body = strict_kani_harness_body(source, name)
         if body is not None:
             matches.append((rel_path, body))
     ctx.kani_cache[name] = matches
@@ -171,12 +245,22 @@ def load_registry(path: Path) -> tuple[dict[str, Any] | None, list[str]]:
 
 
 def extract_excluded(registry: dict[str, Any]) -> tuple[list[str] | None, list[str]]:
-    """Return validated `excluded_generated` paths, or `None` when omitted."""
+    """Return allowlisted `excluded_generated` paths, or `None` when omitted."""
     if "excluded_generated" not in registry:
         return None, []
     raw = registry["excluded_generated"]
-    if not isinstance(raw, list) or not all(isinstance(item, str) and item for item in raw):
-        return None, ["Registry field 'excluded_generated' must be a list of non-empty strings"]
+    if (
+        not isinstance(raw, list)
+        or not raw
+        or not all(isinstance(item, str) and item for item in raw)
+    ):
+        return None, [
+            "Registry field 'excluded_generated' must be a non-empty list of non-empty strings"
+        ]
+    disallowed = sorted({item for item in raw if item not in ALLOWED_EXCLUDED_GENERATED})
+    if disallowed:
+        joined = ", ".join(disallowed)
+        return None, [f"Disallowed excluded_generated path(s): {joined}"]
     return raw, []
 
 
@@ -272,7 +356,7 @@ def validate_verified_evidence(
     if not isinstance(evidence, dict):
         return [f"Verified entry {key} missing object field 'evidence'"]
     strength = evidence.get("strength")
-    if strength not in EVIDENCE_STRENGTHS:
+    if not isinstance(strength, str) or strength not in EVIDENCE_STRENGTHS:
         return [f"Invalid evidence strength for {key}: {strength!r}"]
     errors: list[str] = []
     errors.extend(validate_lean_citations(key, strength, evidence.get("lean"), ctx))
@@ -312,14 +396,14 @@ def validate_entry(
     if not isinstance(entry, dict):
         return [f"Registry entry for {key} must be a JSON object"]
     entry_class = entry.get("class")
-    if entry_class not in VALID_CLASSES:
+    if not isinstance(entry_class, str) or entry_class not in VALID_CLASSES:
         return [f"Invalid class for {key}: {entry_class!r}"]
     if entry_class == "verified":
         return validate_verified_evidence(key, entry, ctx)
     if entry_class == "adapter_delegates_to_exact":
         return validate_adapter_entry(key, entry, functions)
     reason = entry.get("reason")
-    if reason not in NON_MATH_REASONS:
+    if not isinstance(reason, str) or reason not in NON_MATH_REASONS:
         return [f"Invalid non_math reason for {key}: {reason!r}"]
     return []
 
@@ -362,6 +446,19 @@ def validate_registry(
     return errors, registry, discovered, ctx
 
 
+def _refresh_entry_metadata(entry: dict[str, Any], item: dict[str, Any]) -> bool:
+    """Update `sha256` (and existing `branch_count`) in place; return True if changed."""
+    changed = False
+    new_hash = item["sha256"]
+    if entry.get("sha256") != new_hash:
+        entry["sha256"] = new_hash
+        changed = True
+    if "branch_count" in entry and entry.get("branch_count") != item["branch_count"]:
+        entry["branch_count"] = item["branch_count"]
+        changed = True
+    return changed
+
+
 def update_hashes(registry_path: Path, root: Path) -> int:
     """Refresh `sha256` ONLY on existing classified entries; refuse new items."""
     registry, errors = load_registry(registry_path)
@@ -390,16 +487,16 @@ def update_hashes(registry_path: Path, root: Path) -> int:
         refused += 1
     for key in sorted(set(functions) & set(discovered)):
         entry = functions[key]
-        if not isinstance(entry, dict) or entry.get("class") not in VALID_CLASSES:
+        entry_class = entry.get("class") if isinstance(entry, dict) else None
+        if not isinstance(entry_class, str) or entry_class not in VALID_CLASSES:
             print(f"Refusing to update unclassified entry: {key}", file=sys.stderr)
             refused += 1
             continue
-        new_hash = discovered[key]["sha256"]
-        if entry.get("sha256") != new_hash:
-            entry["sha256"] = new_hash
+        if _refresh_entry_metadata(entry, discovered[key]):
             updated += 1
 
-    registry_path.write_text(json.dumps(registry, indent=2) + "\n", encoding="utf-8")
+    if updated:
+        registry_path.write_text(json.dumps(registry, indent=2) + "\n", encoding="utf-8")
     print(f"Updated {updated} hash(es) in {registry_path}")
     return 1 if refused else 0
 
@@ -448,8 +545,12 @@ def emit_advisory_diff(
         )
         return
     try:
-        base_functions = json.loads(base_cmd.stdout).get("functions", {})
-    except (json.JSONDecodeError, AttributeError):
+        base_data = json.loads(base_cmd.stdout)
+    except json.JSONDecodeError:
+        print(f"Advisory diff skipped: invalid registry JSON at {git_ref}", file=sys.stderr)
+        return
+    base_functions = base_data.get("functions") if isinstance(base_data, dict) else None
+    if not isinstance(base_functions, dict):
         print(f"Advisory diff skipped: invalid registry JSON at {git_ref}", file=sys.stderr)
         return
     diff_cmd = subprocess.run(
@@ -507,6 +608,14 @@ def _write_fixture_tree(root: Path) -> tuple[Path, Path, str]:
         "    let a: i8 = kani::any();\n"
         "    let b: i8 = kani::any();\n"
         "    let _ = a.wrapping_add(b);\n"
+        "}\n\n"
+        "#[kani::proof]\n"
+        "#[kani::unwind(4)]\n"
+        "fn concrete_after_symbolic() {\n"
+        "    let _ = 1i8 + 1i8;\n"
+        "}\n\n"
+        "fn non_proof_helper() {\n"
+        "    let _ = 2i8 + 2i8;\n"
         "}\n",
         encoding="utf-8",
     )
@@ -639,6 +748,19 @@ def _mutate_evidence(reg_path: Path, lean_name: str) -> None:
     reg_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
 
+def _mutate_kani_evidence(reg_path: Path, kani_name: str) -> None:
+    data = json.loads(reg_path.read_text(encoding="utf-8"))
+    add_key = "backend-rs/crates/portfolio-exact/src/tax/sample.rs::add_amount"
+    data["functions"][add_key]["evidence"]["kani"] = [kani_name]
+    reg_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+
+
+def _mutate_excluded(reg_path: Path, paths: list[str]) -> None:
+    data = json.loads(reg_path.read_text(encoding="utf-8"))
+    data["excluded_generated"] = paths
+    reg_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+
+
 def run_self_test() -> int:
     """Execute isolated mutation checks proving every gate failure mode."""
     failures: list[str] = []
@@ -719,6 +841,32 @@ def run_self_test() -> int:
                 False,
                 ("no parameterized Lean theorem",),
             ),
+            (
+                "concrete-kani-after-symbolic",
+                lambda _r, g: _mutate_kani_evidence(g, "concrete_after_symbolic"),
+                False,
+                ("no symbolic Kani harness",),
+            ),
+            (
+                "non-proof-kani-helper",
+                lambda _r, g: _mutate_kani_evidence(g, "non_proof_helper"),
+                False,
+                ("Unknown Kani harness", "non_proof_helper"),
+            ),
+            (
+                "disallowed-excluded-generated",
+                lambda _r, g: _mutate_excluded(
+                    g, ["backend-rs/crates/portfolio-exact/src/tax/sample.rs"]
+                ),
+                False,
+                ("Disallowed excluded_generated", "sample.rs"),
+            ),
+            (
+                "empty-excluded-generated",
+                lambda _r, g: _mutate_excluded(g, []),
+                False,
+                ("excluded_generated", "non-empty list"),
+            ),
         ]
         for label, mutate, expect_ok, expected in cases:
             failure = _check_mutation(base, label, mutate, expect_ok, expected)
@@ -736,6 +884,7 @@ def run_self_test() -> int:
         "domain logic registry self-test passed "
         "(baseline, comments/whitespace, operator change, added branch, "
         "unregistered fn, stale entry, missing Lean theorem, non-universal theorem, "
+        "concrete Kani after symbolic, non-proof Kani helper, disallowed/empty excluded_generated, "
         "update-hashes refusal)"
     )
     return 0
