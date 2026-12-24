@@ -176,11 +176,20 @@ jobs:
           # CI runners are slower than the reference machine (936s vs 693s);
           # the 30-minute job timeout remains the runaway guard.
           KANI_MAX_SECONDS: "1500"
+          BASE_REF: ${{ github.base_ref }}
         run: |
           python3 scripts/formal/generate_formal_cases.py --check
           python3 scripts/formal/generate_formal_cases.py --self-test
           python3 scripts/formal/check_formal_scenario_registry.py --self-test
           python3 scripts/formal/check_formal_scenario_registry.py
+          (cd backend-rs && cargo build -q -p formal-logic-gate)
+          python3 scripts/formal/check_domain_logic_registry.py --self-test
+          if [ "${{ github.event_name }}" == "pull_request" ]; then
+            git fetch --no-tags --depth=1 origin "${BASE_REF}"
+            python3 scripts/formal/check_domain_logic_registry.py --check --advisory-diff "origin/${BASE_REF}"
+          else
+            python3 scripts/formal/check_domain_logic_registry.py --check
+          fi
           python3 scripts/formal/generate_refinement_vectors.py --check
           (cd backend-rs && cargo test -p portfolio-exact --test refinement_runner -- --ignored --nocapture --test-threads=1) \
             | grep -oE 'REFINE\|[a-z]+\.[0-9]{4}\|[-0-9,]+' | sort > "${RUNNER_TEMP}/refinement.txt"

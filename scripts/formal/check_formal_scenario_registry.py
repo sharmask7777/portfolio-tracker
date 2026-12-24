@@ -32,6 +32,14 @@ RUST_GENERATED = (
     / "generated_scenarios.rs"
 )
 
+RUST_COMMENT_OR_STRING_RE = re.compile(
+    r"//[^\n]*"
+    r"|/\*[\s\S]*?\*/"
+    r'|(?:[bc]?r)(#*)".*?"\1'
+    r'|"(?:\\.|[^"\\])*"'
+    r"|b?'(?:\\.|[^'\\])'",
+    re.DOTALL,
+)
 RUST_TEST_RE = re.compile(
     r"#\[test\]\s*\n\s*(?:#\[[^\]]*\]\s*\n\s*)*fn\s+([A-Za-z0-9_]+)",
     re.MULTILINE,
@@ -67,8 +75,16 @@ def resolve_repo_path(path_text: str) -> Path:
     return path if path.is_absolute() else REPO_ROOT / path
 
 
+def strip_rust_comments_and_strings(source: str) -> str:
+    """Blank out Rust comments and string/char literals so fixture text is not parsed as tests."""
+    return RUST_COMMENT_OR_STRING_RE.sub(
+        lambda match: re.sub(r"[^\n]", " ", match.group(0)),
+        source,
+    )
+
+
 def parse_rust_tests(path: Path) -> list[str]:
-    text = path.read_text(encoding="utf-8")
+    text = strip_rust_comments_and_strings(path.read_text(encoding="utf-8"))
     names = []
     for match in RUST_TEST_RE.finditer(text):
         name = match.group(1)

@@ -74,6 +74,7 @@
     }
   ],
   "excluded_sources": [
+    { "path": "backend-rs/crates/formal-logic-gate/tests/fingerprinter_test.rs", "reason": "architecture_guard", "native_tests": 13 },
     { "path": "backend-rs/crates/portfolio-api/tests/contract_tests.rs", "reason": "io_integration", "native_tests": 0 },
     { "path": "backend-rs/crates/portfolio-api/tests/export_bindings.rs", "reason": "contract_export", "native_tests": 1 },
     { "path": "backend-rs/crates/portfolio-api/tests/goals_contract_test.rs", "reason": "io_integration", "native_tests": 0 },

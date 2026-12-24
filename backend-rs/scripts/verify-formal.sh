@@ -58,6 +58,18 @@ echo ""
 echo "▶ Scenario Registry Completeness Gate"
 python3 scripts/formal/check_formal_scenario_registry.py
 
+echo ""
+echo "▶ Domain Logic Gate Build"
+(cd backend-rs && cargo build -q -p formal-logic-gate)
+
+echo ""
+echo "▶ Domain Logic Gate Self-Test"
+python3 scripts/formal/check_domain_logic_registry.py --self-test
+
+echo ""
+echo "▶ Domain Logic Registry Gate"
+python3 scripts/formal/check_domain_logic_registry.py --check
+
 if [ "${MODE}" = "all" ] || [ "${MODE}" = "lean" ]; then
   echo ""
   echo "▶ Lean 4 Toolchain Check"
