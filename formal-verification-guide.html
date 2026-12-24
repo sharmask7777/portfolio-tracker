@@ -1,0 +1,1643 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Formal Verification Guide — Portfolio Tracker (Lean 4 &amp; Kani)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --paper: #f5f5f5;
+      --paper-2: #ececec;
+      --node-bg: #ffffff;
+      --ink: #2d3142;
+      --ink-strong: #111111;
+      --muted: #4f5d75;
+      --soft: #5a6580;
+      --rule: rgba(45, 49, 66, 0.12);
+      --rule-solid: #bfc0c0;
+      --accent: #bf4520;
+      --accent-tint: rgba(191, 69, 32, 0.08);
+      --accent-border: rgba(191, 69, 32, 0.45);
+      --link: #2e5aa8;
+      --link-tint: rgba(46, 90, 168, 0.08);
+      --sage: #5c7050;
+      --sage-tint: rgba(92, 112, 80, 0.10);
+      --mustard: #8a6423;
+      --mustard-tint: rgba(184, 145, 90, 0.14);
+      --code-bg: #ececec;
+      --font-serif: 'Instrument Serif', Georgia, serif;
+      --font-sans: 'Geist', system-ui, -apple-system, sans-serif;
+      --font-mono: 'Geist Mono', ui-monospace, Menlo, monospace;
+    }
+
+    html[data-theme="dark"] {
+      --paper: #2d3142;
+      --paper-2: #393e53;
+      --node-bg: #32374a;
+      --ink: #f5f5f5;
+      --ink-strong: #ffffff;
+      --muted: #bfc0c0;
+      --soft: #949eb2;
+      --rule: rgba(245, 245, 245, 0.14);
+      --rule-solid: rgba(191, 192, 192, 0.28);
+      --accent: #f08a59;
+      --accent-tint: rgba(240, 138, 89, 0.12);
+      --accent-border: rgba(240, 138, 89, 0.55);
+      --link: #739fdf;
+      --link-tint: rgba(115, 159, 223, 0.12);
+      --sage: #9caf8f;
+      --sage-tint: rgba(156, 175, 143, 0.14);
+      --mustard: #d3ad7a;
+      --mustard-tint: rgba(211, 173, 122, 0.14);
+      --code-bg: #232735;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 15px;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Sticky Top Navigation */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: color-mix(in srgb, var(--paper) 92%, transparent);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--rule);
+    }
+    .topbar-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 10px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: nowrap;
+    }
+    .brand {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      text-decoration: none;
+      color: var(--ink);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .brand-eyebrow {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .brand-title {
+      font-family: var(--font-serif);
+      font-size: 20px;
+      line-height: 1;
+    }
+    .nav-links {
+      display: flex;
+      gap: 2px;
+      flex-wrap: nowrap;
+      align-items: center;
+      overflow-x: auto;
+    }
+    .nav-links a {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      letter-spacing: 0.03em;
+      color: var(--muted);
+      text-decoration: none;
+      padding: 4px 7px;
+      border-radius: 4px;
+      border: 1px solid transparent;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+    .nav-links a:hover,
+    .nav-links a.active {
+      color: var(--ink);
+      border-color: var(--rule-solid);
+      background: var(--node-bg);
+    }
+    .theme-btn {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      padding: 4px 10px;
+      border-radius: 4px;
+      border: 1px solid var(--rule-solid);
+      background: var(--node-bg);
+      color: var(--ink);
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .theme-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+    /* Main Container */
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 40px 24px 88px;
+    }
+
+    /* Editorial Header */
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 500;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 10px;
+    }
+    h1 {
+      font-family: var(--font-serif);
+      font-weight: 400;
+      font-size: clamp(2.2rem, 4.2vw, 3.4rem);
+      line-height: 1.08;
+      margin: 0 0 14px;
+      color: var(--ink);
+    }
+    .lead {
+      font-size: 16.5px;
+      color: var(--muted);
+      max-width: 72ch;
+      margin: 0 0 28px;
+    }
+    .meta-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 20px;
+      padding: 12px 0;
+      border-top: 1px solid var(--rule);
+      border-bottom: 1px solid var(--rule);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--soft);
+      margin-bottom: 32px;
+    }
+    .meta-strip strong { color: var(--ink); font-weight: 500; }
+
+    /* Varied KPI Strip (Non-equal editorial rhythm) */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr 1fr 1fr 1.15fr;
+      gap: 12px;
+      margin-bottom: 52px;
+    }
+    .kpi-card {
+      background: var(--node-bg);
+      border: 1px solid var(--rule);
+      border-radius: 6px;
+      padding: 16px 18px;
+    }
+    .kpi-card.focal {
+      background: var(--accent-tint);
+      border-color: var(--accent-border);
+    }
+    .kpi-label {
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--soft);
+      margin-bottom: 6px;
+    }
+    .kpi-value {
+      font-family: var(--font-serif);
+      font-size: 34px;
+      line-height: 1;
+      color: var(--ink);
+      margin-bottom: 6px;
+    }
+    .kpi-card.focal .kpi-value { color: var(--accent); }
+    .kpi-sub {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--muted);
+    }
+
+    /* Sections */
+    section {
+      margin-bottom: 68px;
+      scroll-margin-top: 76px;
+    }
+    .section-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 16px;
+      border-bottom: 1px solid var(--rule);
+      padding-bottom: 12px;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+    }
+    .section-num {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 4px;
+    }
+    h2 {
+      font-family: var(--font-serif);
+      font-weight: 400;
+      font-size: clamp(1.65rem, 2.8vw, 2.25rem);
+      line-height: 1.15;
+      margin: 0;
+    }
+    h3 {
+      font-family: var(--font-sans);
+      font-size: 14.5px;
+      font-weight: 600;
+      margin: 0 0 8px;
+      color: var(--ink);
+    }
+    .section-aside {
+      font-family: var(--font-serif);
+      font-style: italic;
+      font-size: 15px;
+      color: var(--muted);
+      max-width: 36ch;
+      text-align: right;
+    }
+
+    /* Editorial Summary Cards (Varied widths, zero shadows) */
+    .cards-3 {
+      display: grid;
+      grid-template-columns: 1.15fr 1fr 0.95fr;
+      gap: 14px;
+      margin-top: 20px;
+    }
+    .cards-2 {
+      display: grid;
+      grid-template-columns: 1.1fr 0.9fr;
+      gap: 16px;
+    }
+    .card {
+      background: var(--node-bg);
+      border: 1px solid var(--rule);
+      border-radius: 6px;
+      padding: 18px 20px;
+    }
+    .card p { margin: 0; color: var(--muted); font-size: 13.5px; }
+    .card-dot {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 2px;
+      margin-right: 7px;
+      vertical-align: middle;
+    }
+    .dot-accent { background: var(--accent); }
+    .dot-link { background: var(--link); }
+    .dot-ink { background: var(--ink); }
+    .dot-sage { background: var(--sage); }
+
+    /* SVG Diagram Wrapper (diagram-design contract) */
+    .diagram-scroll {
+      width: 100%;
+      overflow-x: auto;
+      border: 1px solid var(--rule);
+      border-radius: 6px;
+      background: var(--paper);
+      padding: 12px 0;
+    }
+    .diagram-scroll svg {
+      display: block;
+      margin: 0 auto;
+    }
+    .diagram-caption {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--soft);
+      margin-top: 8px;
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    /* Interactive Stepper */
+    .stepper-bar {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .step-btn {
+      text-align: left;
+      background: var(--node-bg);
+      border: 1px solid var(--rule);
+      border-radius: 6px;
+      padding: 12px 14px;
+      cursor: pointer;
+      color: var(--ink);
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .step-btn:hover { border-color: var(--rule-solid); }
+    .step-btn.active {
+      background: var(--accent-tint);
+      border-color: var(--accent);
+    }
+    .step-btn .s-num {
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      letter-spacing: 0.14em;
+      color: var(--soft);
+      display: block;
+      margin-bottom: 4px;
+    }
+    .step-btn.active .s-num { color: var(--accent); }
+    .step-btn .s-title {
+      font-size: 12.5px;
+      font-weight: 600;
+      display: block;
+    }
+    .step-btn .s-time {
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      color: var(--muted);
+      display: block;
+      margin-top: 3px;
+    }
+    .step-panel {
+      background: var(--node-bg);
+      border: 1px solid var(--rule);
+      border-radius: 6px;
+      padding: 20px 22px;
+    }
+    .step-grid {
+      display: grid;
+      grid-template-columns: 1.25fr 0.75fr;
+      gap: 20px;
+      align-items: start;
+    }
+    pre, code {
+      font-family: var(--font-mono);
+    }
+    pre {
+      background: var(--code-bg);
+      border: 1px solid var(--rule);
+      border-radius: 4px;
+      padding: 12px 14px;
+      font-size: 11.5px;
+      line-height: 1.5;
+      overflow-x: auto;
+      margin: 10px 0 0;
+      color: var(--ink);
+    }
+    .inline-code {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      background: var(--code-bg);
+      padding: 1px 5px;
+      border-radius: 3px;
+      border: 1px solid var(--rule);
+    }
+
+    /* Encoding Explorer Pills */
+    .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 14px 0;
+    }
+    .pill-btn {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 6px 12px;
+      border-radius: 4px;
+      border: 1px solid var(--rule-solid);
+      background: var(--node-bg);
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .pill-btn.active {
+      background: var(--ink);
+      color: var(--paper);
+      border-color: var(--ink);
+    }
+    .pill-btn.accent-active {
+      background: var(--accent);
+      color: #ffffff;
+      border-color: var(--accent);
+    }
+
+    /* Interactive Table */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      background: var(--node-bg);
+      border: 1px solid var(--rule);
+      border-radius: 6px;
+      overflow: hidden;
+    }
+    th {
+      text-align: left;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--soft);
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--rule-solid);
+      background: var(--paper-2);
+    }
+    td {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--rule);
+      vertical-align: top;
+    }
+    tr:last-child td { border-bottom: none; }
+    .badge {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 2px 6px;
+      border-radius: 2px;
+      border: 1px solid var(--rule-solid);
+      color: var(--muted);
+    }
+    .badge-accent { color: var(--accent); border-color: var(--accent-border); background: var(--accent-tint); }
+    .badge-link { color: var(--link); border-color: color-mix(in srgb, var(--link) 45%, transparent); background: var(--link-tint); }
+    .badge-sage { color: var(--sage); border-color: color-mix(in srgb, var(--sage) 45%, transparent); background: var(--sage-tint); }
+    .badge-mustard { color: var(--mustard); border-color: color-mix(in srgb, var(--mustard) 45%, transparent); background: var(--mustard-tint); }
+
+    /* Live Calculator Sandbox */
+    .calc-grid {
+      display: grid;
+      grid-template-columns: 1fr 1.15fr;
+      gap: 18px;
+      align-items: start;
+    }
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .field label {
+      display: block;
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--soft);
+      margin-bottom: 4px;
+    }
+    .field input, .field select {
+      width: 100%;
+      padding: 8px 10px;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      border: 1px solid var(--rule-solid);
+      border-radius: 4px;
+      background: var(--paper);
+      color: var(--ink);
+    }
+    .trace-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--rule);
+      font-size: 13px;
+      gap: 12px;
+    }
+    .trace-row:last-child { border-bottom: none; }
+    .trace-key { color: var(--muted); }
+    .trace-val { font-family: var(--font-mono); font-size: 12.5px; font-weight: 500; text-align: right; }
+    .trace-row.total .trace-key { color: var(--ink); font-weight: 600; }
+    .trace-row.total .trace-val { color: var(--accent); font-size: 15px; font-weight: 600; }
+
+    /* Gaps Grid */
+    .gaps-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px;
+    }
+    .gap-card {
+      background: var(--node-bg);
+      border: 1px solid var(--rule);
+      border-radius: 6px;
+      padding: 18px 20px;
+    }
+    .gap-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .gap-card p { margin: 0 0 10px; font-size: 13.5px; color: var(--muted); }
+    .gap-next {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ink);
+      background: var(--paper-2);
+      border-left: 2px solid var(--accent);
+      padding: 7px 10px;
+      border-radius: 0 4px 4px 0;
+    }
+
+    footer {
+      border-top: 1px solid var(--rule);
+      padding-top: 20px;
+      margin-top: 64px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--soft);
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    @media (max-width: 900px) {
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+      .cards-3, .cards-2, .calc-grid, .step-grid, .gaps-grid { grid-template-columns: 1fr; }
+      .stepper-bar { grid-template-columns: 1fr 1fr; }
+      .section-aside { text-align: left; }
+    }
+    @media (max-width: 560px) {
+      .kpi-grid, .form-grid, .stepper-bar { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#top">
+        <span class="brand-eyebrow">Portfolio Tracker</span>
+        <span class="brand-title">Formal Verification Guide</span>
+      </a>
+      <nav class="nav-links" aria-label="Guide sections">
+        <a href="#why">01 Why</a>
+        <a href="#architecture">02 Architecture</a>
+        <a href="#how">03 How</a>
+        <a href="#coverage">04 Scenarios</a>
+        <a href="#sandbox">05 Live Kernel</a>
+        <a href="#gaps">06 Gaps</a>
+        <a href="#roadmap">07 Roadmap</a>
+      </nav>
+      <button class="theme-btn" id="themeToggle" type="button" aria-label="Toggle color theme">Dark Mode</button>
+    </div>
+  </header>
+
+  <main class="container" id="top">
+    <!-- Hero -->
+    <div class="eyebrow">Lean 4.37.1 · Kani 0.68.0 · CBMC 6.11.0 · Commit 2c4961f</div>
+    <h1>Proving Indian Portfolio Math<br>Before Every Tax Filing</h1>
+    <p class="lead">
+      An interactive visual guide to how Portfolio Tracker combines <strong>exact fixed-width Rust kernels</strong>,
+      <strong>kernel-checked Lean 4 proofs</strong>, <strong>Kani bounded model checking</strong>, and a
+      <strong>650-case differential refinement corpus</strong>—plus the gaps and roadmap to evolve smoothly with
+      future Finance Ministry, CBDT, and RBI guidelines.
+    </p>
+
+    <div class="meta-strip">
+      <span><strong>Lean Toolchain:</strong> v4.37.1 (Mathlib-free)</span>
+      <span><strong>Kani Verifier:</strong> 0.68.0 / CBMC 6.11.0</span>
+      <span><strong>Forbidden Shortcuts:</strong> 0 (no sorry/admit/native_decide/axiom)</span>
+      <span><strong>Design System:</strong> diagram-design editorial</span>
+    </div>
+
+    <!-- Varied KPI Strip -->
+    <div class="kpi-grid">
+      <div class="kpi-card focal">
+        <div class="kpi-label">Registered Scenarios</div>
+        <div class="kpi-value">113/113</div>
+        <div class="kpi-sub">Lean certs &amp; Kani harnesses</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Lean Theorems</div>
+        <div class="kpi-value">181</div>
+        <div class="kpi-sub">Hand-written universal proofs</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Kani Harnesses</div>
+        <div class="kpi-value">139</div>
+        <div class="kpi-sub">113 scenario + 26 symbolic</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Refinement Corpus</div>
+        <div class="kpi-value">650</div>
+        <div class="kpi-sub">Rust ↔ Lean by decide</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Verify Time (Lean)</div>
+        <div class="kpi-value">25s</div>
+        <div class="kpi-sub">Kani ~11–12m (--jobs 2)</div>
+      </div>
+    </div>
+
+    <!-- SECTION 01: WHY -->
+    <section id="why">
+      <div class="section-head">
+        <div>
+          <div class="section-num">Section 01 · Rationale &amp; Breakthrough</div>
+          <h2>Why Formal Verification—and Why Not <code>rust_decimal</code></h2>
+        </div>
+        <p class="section-aside">
+          "A single raw Decimal probe took ~380 seconds in CBMC. Extracting pure integer kernels turned minutes into seconds."
+        </p>
+      </div>
+
+      <div class="diagram-scroll">
+        <svg id="fv-why" role="img" aria-labelledby="fv-why-title fv-why-desc" viewBox="0 0 880 280" width="880" height="280" style="min-width:880px;" xmlns="http://www.w3.org/2000/svg">
+          <title id="fv-why-title">CBMC Verification Cost and Parallel-Model Trust Gap</title>
+          <desc>Comparison showing a single rust_decimal CBMC probe taking 380 seconds versus a portfolio-exact integer kernel finishing in roughly 3 seconds, alongside how the 650-case refinement corpus bridges Lean 4 and Rust.</desc>
+          <defs>
+            <marker id="why-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+              <polygon points="0 0, 8 3, 0 6" fill="var(--muted)"/>
+            </marker>
+            <marker id="why-arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+              <polygon points="0 0, 8 3, 0 6" fill="var(--accent)"/>
+            </marker>
+          </defs>
+          <rect width="100%" height="100%" fill="var(--paper)"/>
+
+          <!-- Left panel: CBMC wall time per concrete scenario -->
+          <text x="32" y="36" fill="var(--soft)" font-size="8" font-family="var(--font-mono)" letter-spacing="0.16em">SINGLE SCENARIO CBMC WALL TIME (APPLE SILICON)</text>
+
+          <!-- Bar 1: Raw rust_decimal -->
+          <text x="32" y="76" fill="var(--ink)" font-size="12" font-weight="600" font-family="var(--font-sans)">Raw rust_decimal</text>
+          <text x="32" y="92" fill="var(--muted)" font-size="9" font-family="var(--font-mono)">6,328 checks · 96-bit math</text>
+          <rect x="244" y="64" width="320" height="28" rx="4" fill="var(--accent-tint)" stroke="var(--accent)" stroke-width="1"/>
+          <text x="576" y="82" fill="var(--accent)" font-size="11" font-weight="600" font-family="var(--font-mono)">~380s / case</text>
+
+          <!-- Bar 2: portfolio-exact -->
+          <text x="32" y="136" fill="var(--ink)" font-size="12" font-weight="600" font-family="var(--font-sans)">portfolio-exact</text>
+          <text x="32" y="152" fill="var(--muted)" font-size="9" font-family="var(--font-mono)">i128 fixed-width · zero alloc</text>
+          <rect x="244" y="124" width="8" height="28" rx="2" fill="var(--ink)" stroke="var(--ink)" stroke-width="1"/>
+          <text x="264" y="142" fill="var(--ink)" font-size="11" font-weight="600" font-family="var(--font-mono)">0.02s–3.3s / case (&gt;100× faster)</text>
+
+          <!-- Hairline divider -->
+          <line x1="32" y1="184" x2="848" y2="184" stroke="var(--rule)" stroke-width="1"/>
+
+          <!-- Bottom panel: Parallel Models vs Refinement Link -->
+          <text x="32" y="208" fill="var(--soft)" font-size="8" font-family="var(--font-mono)" letter-spacing="0.16em">TRUST GAP CLOSED BY STAGE C REFINEMENT</text>
+
+          <!-- Arrows drawn before boxes -->
+          <line x1="204" y1="244" x2="316" y2="244" stroke="var(--accent)" stroke-width="1.2" marker-end="url(#why-arrow-accent)"/>
+          <line x1="564" y1="244" x2="676" y2="244" stroke="var(--accent)" stroke-width="1.2" marker-end="url(#why-arrow-accent)"/>
+
+          <!-- Label masks 6-10px above line -->
+          <rect x="216" y="220" width="88" height="14" rx="2" fill="var(--paper)"/>
+          <text x="260" y="230" fill="var(--soft)" font-size="8" font-family="var(--font-mono)" text-anchor="middle" letter-spacing="0.06em">EMIT OBS LIST</text>
+
+          <rect x="576" y="220" width="88" height="14" rx="2" fill="var(--paper)"/>
+          <text x="620" y="230" fill="var(--soft)" font-size="8" font-family="var(--font-mono)" text-anchor="middle" letter-spacing="0.06em">BY DECIDE</text>
+
+          <!-- Box 1: Rust Kernel -->
+          <rect x="32" y="220" width="172" height="48" rx="6" fill="var(--paper)"/>
+          <rect x="32" y="220" width="172" height="48" rx="6" fill="var(--node-bg)" stroke="var(--ink)" stroke-width="1"/>
+          <text x="118" y="241" fill="var(--ink)" font-size="12" font-weight="600" font-family="var(--font-sans)" text-anchor="middle">Rust Truncation Div</text>
+          <text x="118" y="257" fill="var(--muted)" font-size="9" font-family="var(--font-mono)" text-anchor="middle">round_div_nearest_even</text>
+
+          <!-- Box 2: Refinement Corpus (focal) -->
+          <rect x="316" y="220" width="248" height="48" rx="6" fill="var(--paper)"/>
+          <rect x="316" y="220" width="248" height="48" rx="6" fill="var(--accent-tint)" stroke="var(--accent)" stroke-width="1"/>
+          <text x="440" y="241" fill="var(--ink)" font-size="12" font-weight="600" font-family="var(--font-sans)" text-anchor="middle">Refinement Corpus (650)</text>
+          <text x="440" y="257" fill="var(--muted)" font-size="9" font-family="var(--font-mono)" text-anchor="middle">List Int · rust_results.txt</text>
+
+          <!-- Box 3: Lean Model -->
+          <rect x="676" y="220" width="172" height="48" rx="6" fill="var(--paper)"/>
+          <rect x="676" y="220" width="172" height="48" rx="6" fill="var(--node-bg)" stroke="var(--ink)" stroke-width="1"/>
+          <text x="762" y="241" fill="var(--ink)" font-size="12" font-weight="600" font-family="var(--font-sans)" text-anchor="middle">Lean Euclidean Div</text>
+          <text x="762" y="257" fill="var(--muted)" font-size="9" font-family="var(--font-mono)" text-anchor="middle">roundDivEven (universal)</text>
+        </svg>
+      </div>
+
+      <div class="cards-3">
+        <div class="card">
+          <h3><span class="card-dot dot-accent"></span>Why Unit Tests Aren't Enough</h3>
+          <p>Example tests check the specific dates and numbers a developer remembered. Statutory rules have sharp cliff edges—July 23, 2024, April 1, 2023, Jan 31, 2018, leap-day anniversaries, and banker's rounding ties—where an off-by-one silently misstates Schedule CG tax.</p>
+        </div>
+        <div class="card">
+          <h3><span class="card-dot dot-ink"></span>Why Two Tools (Lean + Kani)</h3>
+          <p><strong>Lean 4</strong> proves <em>universal</em> math theorems over all integers and dates with zero runtime cost. <strong>Kani</strong> model-checks the <em>actual compiled Rust</em> kernels for panics, overflows, and bounded symbolic invariants using CBMC.</p>
+        </div>
+        <div class="card">
+          <h3><span class="card-dot dot-link"></span>Why Stage B → A → C Hardening</h3>
+          <p>PR #70 verified two parallel models. PR #71/#72 added <strong>statutory SSOT</strong> (B), <strong>symbolic Kani properties</strong> (A), and a <strong>650-case refinement corpus</strong> (C) so silent drift or overstated <code>invariant</code> labels fail CI immediately.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 02: ARCHITECTURE -->
+    <section id="architecture">
+      <div class="section-head">
+        <div>
+          <div class="section-num">Section 02 · System Topology</div>
+          <h2>Single-Source Formal Verification Architecture</h2>
+        </div>
+        <p class="section-aside">
+          "Zero hand-copied constants, zero decimal execution inside CBMC, zero unchecked proof labels."
+        </p>
+      </div>
+
+      <div class="diagram-scroll">
+        <svg id="fv-arch" role="img" aria-labelledby="fv-arch-title fv-arch-desc" viewBox="0 0 920 456" width="920" height="456" style="min-width:920px;" xmlns="http://www.w3.org/2000/svg">
+          <title id="fv-arch-title">Portfolio Tracker Formal Verification Architecture</title>
+          <desc>Orthogonal architecture diagram showing statutory constants and scenario manifest flowing through Python generators into Lean 4 proofs, the portfolio-exact Rust kernel, Kani verification harnesses, the 650-case refinement corpus, and production adapters.</desc>
+          <defs>
+            <marker id="arch-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+              <polygon points="0 0, 8 3, 0 6" fill="var(--muted)"/>
+            </marker>
+            <marker id="arch-arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+              <polygon points="0 0, 8 3, 0 6" fill="var(--accent)"/>
+            </marker>
+            <marker id="arch-arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+              <polygon points="0 0, 8 3, 0 6" fill="var(--link)"/>
+            </marker>
+          </defs>
+          <rect width="100%" height="100%" fill="var(--paper)"/>
+
+          <!-- Subtle Layer Zone Frames (drawn first, behind arrows & nodes) -->
+          <rect x="24" y="20" width="872" height="104" rx="8" fill="transparent" stroke="var(--rule-solid)" stroke-width="0.8" stroke-dasharray="4,4"/>
+          <text x="40" y="36" fill="var(--soft)" font-size="8" font-family="var(--font-mono)" letter-spacing="0.16em">SINGLE SOURCE OF TRUTH &amp; CODEGEN</text>
+
+          <rect x="24" y="148" width="872" height="128" rx="8" fill="transparent" stroke="var(--rule-solid)" stroke-width="0.8" stroke-dasharray="4,4"/>
+          <text x="40" y="164" fill="var(--soft)" font-size="8" font-family="var(--font-mono)" letter-spacing="0.16em">VERIFIED CORE · PROOF ENGINES</text>
+
+          <rect x="24" y="300" width="872" height="92" rx="8" fill="transparent" stroke="var(--rule-solid)" stroke-width="0.8" stroke-dasharray="4,4"/>
+          <text x="40" y="316" fill="var(--soft)" font-size="8" font-family="var(--font-mono)" letter-spacing="0.16em">PRODUCTION RUNTIME &amp; ADAPTER BOUNDARY</text>
+
+          <!-- ORTHOGONAL ARROWS (drawn before boxes) -->
+          <!-- SSOT JSON -> Generator -->
+          <line x1="252" y1="80" x2="344" y2="80" stroke="var(--muted)" stroke-width="1" marker-end="url(#arch-arrow)"/>
+          <!-- Manifest -> Generator -->
+          <line x1="668" y1="80" x2="576" y2="80" stroke="var(--muted)" stroke-width="1" marker-end="url(#arch-arrow)"/>
+
+          <!-- Generator -> Lean 4 (left elbow) -->
+          <path d="M 412 108 L 412 128 Q 412 136 404 136 L 148 136 Q 140 136 140 144 L 140 184" fill="none" stroke="var(--muted)" stroke-width="1" marker-end="url(#arch-arrow)"/>
+          <!-- Generator -> portfolio-exact (center straight) -->
+          <line x1="460" y1="108" x2="460" y2="184" stroke="var(--accent)" stroke-width="1.2" marker-end="url(#arch-arrow-accent)"/>
+          <!-- Generator -> Kani (right elbow) -->
+          <path d="M 508 108 L 508 128 Q 508 136 516 136 L 772 136 Q 780 136 780 144 L 780 184" fill="none" stroke="var(--muted)" stroke-width="1" marker-end="url(#arch-arrow)"/>
+
+          <!-- Lean 4 <-> portfolio-exact (Refinement corpus) -->
+          <line x1="352" y1="216" x2="244" y2="216" stroke="var(--accent)" stroke-width="1.2" marker-end="url(#arch-arrow-accent)"/>
+          <!-- Kani -> portfolio-exact -->
+          <line x1="676" y1="216" x2="568" y2="216" stroke="var(--link)" stroke-width="1.1" marker-end="url(#arch-arrow-link)"/>
+
+          <!-- portfolio-exact -> portfolio-core -->
+          <path d="M 424 248 L 424 276 Q 424 284 416 284 L 228 284 Q 220 284 220 292 L 220 328" fill="none" stroke="var(--muted)" stroke-width="1" marker-end="url(#arch-arrow)"/>
+          <!-- portfolio-exact -> portfolio-worker -->
+          <path d="M 496 248 L 496 276 Q 496 284 504 284 L 692 284 Q 700 284 700 292 L 700 328" fill="none" stroke="var(--muted)" stroke-width="1" marker-end="url(#arch-arrow)"/>
+
+          <!-- Fallback dashed arrow label note (core <-> worker parity check) -->
+          <line x1="340" y1="356" x2="580" y2="356" stroke="var(--muted)" stroke-width="1" stroke-dasharray="5,4"/>
+
+          <!-- Arrow Label Masks (6-10px off line, never colliding with nodes) -->
+          <rect x="268" y="60" width="60" height="12" rx="2" fill="var(--paper)"/>
+          <text x="298" y="69" fill="var(--soft)" font-size="8" font-family="var(--font-mono)" text-anchor="middle" letter-spacing="0.06em">CONSTS</text>
+
+          <rect x="592" y="60" width="60" height="12" rx="2" fill="var(--paper)"/>
+          <text x="622" y="69" fill="var(--soft)" font-size="8" font-family="var(--font-mono)" text-anchor="middle" letter-spacing="0.06em">113 IDS</text>
+
+          <rect x="256" y="196" width="84" height="12" rx="2" fill="var(--paper)"/>
+          <text x="298" y="205" fill="var(--accent)" font-size="8" font-family="var(--font-mono)" text-anchor="middle" letter-spacing="0.06em">650 VECTORS</text>
+
+          <rect x="580" y="196" width="84" height="12" rx="2" fill="var(--paper)"/>
+          <text x="622" y="205" fill="var(--link)" font-size="8" font-family="var(--font-mono)" text-anchor="middle" letter-spacing="0.06em">139 PROOFS</text>
+
+          <rect x="396" y="336" width="128" height="12" rx="2" fill="var(--paper)"/>
+          <text x="460" y="345" fill="var(--soft)" font-size="8" font-family="var(--font-mono)" text-anchor="middle" letter-spacing="0.06em">PROPTEST PARITY</text>
+
+          <!-- ROW 1 NODES -->
+          <!-- Node 1: statutory_constants.json -->
+          <rect x="44" y="52" width="208" height="56" rx="6" fill="var(--paper)"/>
+          <rect x="44" y="52" width="208" height="56" rx="6" fill="var(--node-bg)" stroke="var(--ink)" stroke-width="1"/>
+          <rect x="52" y="58" width="38" height="12" rx="2" fill="transparent" stroke="var(--muted)" stroke-width="0.8"/>
+          <text x="71" y="67" fill="var(--muted)" font-size="7" font-family="var(--font-mono)" text-anchor="middle">JSON</text>
+          <text x="148" y="84" fill="var(--ink)" font-size="12" font-weight="600" font-family="var(--font-sans)" text-anchor="middle">statutory_constants.json</text>
+          <text x="148" y="99" fill="var(--muted)" font-size="9" font-family="var(--font-mono)" text-anchor="middle">dates · CII · rates · 112A</text>
+
+          <!-- Node 2: generate_formal_cases.py -->
+          <rect x="344" y="52" width="232" height="56" rx="6" fill="var(--paper)"/>
+          <rect x="344" y="52" width="232" height="56" rx="6" fill="var(--node-bg)" stroke="var(--ink)" stroke-width="1"/>
+          <rect x="352" y="58" width="46" height="12" rx="2" fill="transparent" stroke="var(--muted)" stroke-width="0.8"/>
+          <text x="375" y="67" fill="var(--muted)" font-size="7" font-family="var(--font-mono)" text-anchor="middle">GEN</text>
+          <text x="460" y="84" fill="var(--ink)" font-size="12" font-weight="600" font-family="var(--font-sans)" text-anchor="middle">Formal Codegen &amp; Gates</text>
+          <text x="460" y="99" fill="var(--muted)" font-size="9" font-family="var(--font-mono)" text-anchor="middle">--check · --self-test</text>
+
+          <!-- Node 3: manifest.json -->
+          <rect x="668" y="52" width="208" height="56" rx="6" fill="var(--paper)"/>
+          <rect x="668" y="52" width="208" height="56" rx="6" fill="var(--node-bg)" stroke="var(--ink)" stroke-width="1"/>
+          <rect x="676" y="58" width="52" height="12" rx="2" fill="transparent" stroke="var(--muted)" stroke-width="0.8"/>
+          <text x="702" y="67" fill="var(--muted)" font-size="7" font-family="var(--font-mono)" text-anchor="middle">REGISTRY</text>
+          <text x="772" y="84" fill="var(--ink)" font-size="12" font-weight="600" font-family="var(--font-sans)" text-anchor="middle">manifest.json</text>
+          <text x="772" y="99" fill="var(--muted)" font-size="9" font-family="var(--font-mono)" text-anchor="middle">113 scenarios · 30 excluded</text>
+
+          <!-- ROW 2 NODES -->
+          <!-- Node 4: Lean 4 (focal #1) -->
+          <rect x="44" y="184" width="200" height="64" rx="6" fill="var(--paper)"/>
+          <rect x="44" y="184" width="200" height="64" rx="6" fill="var(--accent-tint)" stroke="var(--accent)" stroke-width="1.2"/>
+          <rect x="52" y="190" width="46" height="12" rx="2" fill="transparent" stroke="var(--accent)" stroke-width="0.8"/>
+          <text x="75" y="199" fill="var(--accent)" font-size="7" font-family="var(--font-mono)" text-anchor="middle">PROOF</text>
+          <text x="144" y="218" fill="var(--ink)" font-size="12" font-weight="600" font-family="var(--font-sans)" text-anchor="middle">Lean 4 · PortfolioSpec</text>
+          <text x="144" y="234" fill="var(--muted)" font-size="9" font-family="var(--font-mono)" text-anchor="middle">181 thms + 113 certs + 7 ref</text>
+
+          <!-- Node 5: portfolio-exact (focal #2) -->
+          <rect x="352" y="184" width="216" height="64" rx="6" fill="var(--paper)"/>
+          <rect x="352" y="184" width="216" height="64" rx="6" fill="var(--accent-tint)" stroke="var(--accent)" stroke-width="1.2"/>
+          <rect x="360" y="190" width="48" height="12" rx="2" fill="transparent" stroke="var(--accent)" stroke-width="0.8"/>
+          <text x="384" y="199" fill="var(--accent)" font-size="7" font-family="var(--font-mono)" text-anchor="middle">KERNEL</text>
+          <text x="460" y="218" fill="var(--ink)" font-size="12" font-weight="600" font-family="var(--font-sans)" text-anchor="middle">portfolio-exact</text>
+          <text x="460" y="234" fill="var(--muted)" font-size="9" font-family="var(--font-mono)" text-anchor="middle">Zero-I/O · i128 · safe Rust</text>
+
+          <!-- Node 6: portfolio-formal (Kani) -->
+          <rect x="676" y="184" width="200" height="64" rx="6" fill="var(--paper)"/>
+          <rect x="676" y="184" width="200" height="64" rx="6" fill="var(--node-bg)" stroke="var(--link)" stroke-width="1.1"/>
+          <rect x="684" y="190" width="42" height="12" rx="2" fill="transparent" stroke="var(--link)" stroke-width="0.8"/>
+          <text x="705" y="199" fill="var(--link)" font-size="7" font-family="var(--font-mono)" text-anchor="middle">CBMC</text>
+          <text x="776" y="218" fill="var(--ink)" font-size="12" font-weight="600" font-family="var(--font-sans)" text-anchor="middle">Kani · portfolio-formal</text>
+          <text x="776" y="234" fill="var(--muted)" font-size="9" font-family="var(--font-mono)" text-anchor="middle">113 scenario + 26 symbolic</text>
+
+          <!-- ROW 3 NODES -->
+          <!-- Node 7: portfolio-core -->
+          <rect x="100" y="328" width="240" height="52" rx="6" fill="var(--paper)"/>
+          <rect x="100" y="328" width="240" height="52" rx="6" fill="var(--node-bg)" stroke="var(--ink)" stroke-width="1"/>
+          <text x="220" y="350" fill="var(--ink)" font-size="12" font-weight="600" font-family="var(--font-sans)" text-anchor="middle">portfolio-core adapters</text>
+          <text x="220" y="366" fill="var(--muted)" font-size="9" font-family="var(--font-mono)" text-anchor="middle">tax · fifo · xray · perf · fallback</text>
+
+          <!-- Node 8: portfolio-worker -->
+          <rect x="580" y="328" width="240" height="52" rx="6" fill="var(--paper)"/>
+          <rect x="580" y="328" width="240" height="52" rx="6" fill="var(--node-bg)" stroke="var(--ink)" stroke-width="1"/>
+          <text x="700" y="350" fill="var(--ink)" font-size="12" font-weight="600" font-family="var(--font-sans)" text-anchor="middle">portfolio-worker adapters</text>
+          <text x="700" y="366" fill="var(--muted)" font-size="9" font-family="var(--font-mono)" text-anchor="middle">timeline_policy · checkpoints</text>
+
+          <!-- Bottom Horizontal Legend Strip -->
+          <line x1="28" y1="412" x2="892" y2="412" stroke="var(--rule)" stroke-width="0.8"/>
+          <text x="28" y="434" fill="var(--soft)" font-size="8" font-family="var(--font-mono)" letter-spacing="0.14em">LEGEND</text>
+
+          <rect x="100" y="424" width="14" height="10" rx="2" fill="var(--accent-tint)" stroke="var(--accent)" stroke-width="1"/>
+          <text x="122" y="433" fill="var(--muted)" font-size="9" font-family="var(--font-mono)">Focal Verified Core</text>
+
+          <rect x="272" y="424" width="14" height="10" rx="2" fill="var(--node-bg)" stroke="var(--link)" stroke-width="1"/>
+          <text x="294" y="433" fill="var(--muted)" font-size="9" font-family="var(--font-mono)">Kani Bounded Check</text>
+
+          <rect x="448" y="424" width="14" height="10" rx="2" fill="var(--node-bg)" stroke="var(--ink)" stroke-width="1"/>
+          <text x="470" y="433" fill="var(--muted)" font-size="9" font-family="var(--font-mono)">SSOT / Production Adapter</text>
+
+          <line x1="656" y1="429" x2="684" y2="429" stroke="var(--muted)" stroke-width="1" stroke-dasharray="5,4"/>
+          <text x="692" y="433" fill="var(--muted)" font-size="9" font-family="var(--font-mono)">Conforming Test Link</text>
+        </svg>
+      </div>
+      <div class="diagram-caption">
+        <span>All generated files are committed &amp; drift-gated in CI (<code>.github/workflows/e2e.yml</code>).</span>
+        <span>Architecture invariant test enforces <code>#![forbid(unsafe_code)]</code> &amp; Zero-I/O on <code>portfolio-exact</code>.</span>
+      </div>
+    </section>
+
+    <!-- SECTION 03: HOW IT WORKS -->
+    <section id="how">
+      <div class="section-head">
+        <div>
+          <div class="section-num">Section 03 · Execution Pipeline</div>
+          <h2>How Every Change Is Formally Verified</h2>
+        </div>
+        <p class="section-aside">
+          Click each stage to inspect the exact command, what it catches, and its verified status.
+        </p>
+      </div>
+
+      <div class="stepper-bar" id="stepperBar" role="tablist" aria-label="Formal verification stages"></div>
+      <div class="step-panel" id="stepPanel" role="tabpanel"></div>
+
+      <!-- Interactive Observation Encoding Explorer -->
+      <div class="card" style="margin-top: 20px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <h3>Interactive Observation Encoding Explorer (<code>List Int</code>)</h3>
+          <span class="badge badge-accent">No Rust Discriminants</span>
+        </div>
+        <p style="margin-bottom:8px;">
+          Both Rust (<code>refinement_runner.rs</code>) and Lean (<code>Refinement.lean</code>) flatten structured outputs into the exact same integer list. Click a type to see how it encodes and why it cannot drift silently:
+        </p>
+        <div class="pill-row" id="encodingPills"></div>
+        <div class="cards-2" id="encodingDetail"></div>
+      </div>
+    </section>
+
+    <!-- SECTION 04: SCENARIO COVERAGE EXPLORER -->
+    <section id="coverage">
+      <div class="section-head">
+        <div>
+          <div class="section-num">Section 04 · Verified Matrix (113/113)</div>
+          <h2>Scenario Coverage by Domain &amp; Obligation Strength</h2>
+        </div>
+        <p class="section-aside">
+          Filter by obligation class to distinguish universal proofs from exact-value certificates and numeric guardrails.
+        </p>
+      </div>
+
+      <div class="pill-row" id="obligationFilters" role="group" aria-label="Filter scenarios by obligation"></div>
+
+      <div class="cards-2" style="margin-bottom: 18px;">
+        <div class="card">
+          <h3>Domain Distribution (Interactive SVG)</h3>
+          <div id="domainChartWrap" style="overflow-x:auto; margin-top:10px;"></div>
+        </div>
+        <div class="card">
+          <h3>Inventory Sources (10 Registered + 30 Excluded)</h3>
+          <table style="margin-top:10px;">
+            <thead>
+              <tr>
+                <th>Prefix</th>
+                <th>Source File</th>
+                <th style="text-align:right;">Count</th>
+              </tr>
+            </thead>
+            <tbody id="sourceTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 05: LIVE STATUTORY KERNEL SANDBOX -->
+    <section id="sandbox">
+      <div class="section-head">
+        <div>
+          <div class="section-num">Section 05 · Interactive Exact Math</div>
+          <h2>Live <code>portfolio-exact</code> Statutory Kernel Sandbox</h2>
+        </div>
+        <p class="section-aside">
+          Mirrors exact Rust tax kernels &amp; Lean grandfathering specs in integer paise.
+        </p>
+      </div>
+
+      <div class="calc-grid">
+        <div class="card">
+          <h3>Scenario Inputs (Synthetic Example)</h3>
+          <div class="form-grid" style="margin-top:12px;">
+            <div class="field">
+              <label for="calcAsset">Asset Class</label>
+              <select id="calcAsset">
+                <option value="equity" selected>Domestic Equity / Equity MF</option>
+                <option value="debt">Debt Mutual Fund</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="calcAnchor">Anchor Lot?</label>
+              <select id="calcAnchor">
+                <option value="false" selected>No (Normal Lot)</option>
+                <option value="true">Yes (Bypass Sec 55(2)(ac))</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="calcBuyDate">Buy Date</label>
+              <input id="calcBuyDate" type="date" value="2016-05-10">
+            </div>
+            <div class="field">
+              <label for="calcSellDate">Sell Date</label>
+              <input id="calcSellDate" type="date" value="2024-09-15">
+            </div>
+            <div class="field">
+              <label for="calcUnits">Units</label>
+              <input id="calcUnits" type="number" step="0.01" min="0" value="100">
+            </div>
+            <div class="field">
+              <label for="calcBuyNav">Buy NAV (₹)</label>
+              <input id="calcBuyNav" type="number" step="0.01" min="0" value="50.00">
+            </div>
+            <div class="field">
+              <label for="calcFmvNav">Jan 31, 2018 FMV (₹)</label>
+              <input id="calcFmvNav" type="number" step="0.01" min="0" value="120.00">
+            </div>
+            <div class="field">
+              <label for="calcSellNav">Sell NAV (₹)</label>
+              <input id="calcSellNav" type="number" step="0.01" min="0" value="105.00">
+            </div>
+          </div>
+          <div class="pill-row" style="margin-top:14px; margin-bottom:0;">
+            <button type="button" class="pill-btn" data-preset="lossLimit">Preset: Loss Limit</button>
+            <button type="button" class="pill-btn" data-preset="postBudget">Preset: Post-Budget 2024</button>
+            <button type="button" class="pill-btn" data-preset="debtCii">Preset: Debt CII</button>
+            <button type="button" class="pill-btn" data-preset="sec50aa">Preset: Sec 50AA</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+            <h3 style="margin:0;">Exact Integer Paise Trace</h3>
+            <span class="badge badge-accent" id="calcRegimeBadge">Post-Budget 2024</span>
+          </div>
+          <div id="calcTrace"></div>
+          <div class="gap-next" id="calcTheorem" style="margin-top:12px;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 06: GAPS & OPPORTUNITIES -->
+    <section id="gaps">
+      <div class="section-head">
+        <div>
+          <div class="section-num">Section 06 · Honest Audit</div>
+          <h2>Current Gaps &amp; High-Leverage Opportunities</h2>
+        </div>
+        <p class="section-aside">
+          "Being explicit about what is NOT proven is as valuable as the theorems themselves."
+        </p>
+      </div>
+
+      <div class="pill-row" id="gapFilters" role="group" aria-label="Filter gaps by driver"></div>
+      <div class="gaps-grid" id="gapsGrid"></div>
+    </section>
+
+    <!-- SECTION 07: EVOLUTION ROADMAP -->
+    <section id="roadmap">
+      <div class="section-head">
+        <div>
+          <div class="section-num">Section 07 · Regulatory Adaptability</div>
+          <h2>Evolving for Finance Ministry, CBDT &amp; RBI Changes</h2>
+        </div>
+        <p class="section-aside">
+          "From static regime snapshots to effective-date-versioned rule packs with proof-checked transitions."
+        </p>
+      </div>
+
+      <div class="diagram-scroll">
+        <svg id="fv-roadmap" role="img" aria-labelledby="fv-roadmap-title fv-roadmap-desc" viewBox="0 0 920 264" width="920" height="264" style="min-width:920px;" xmlns="http://www.w3.org/2000/svg">
+          <title id="fv-roadmap-title">Evolution Roadmap for Regulatory Formal Verification</title>
+          <desc>Four-phase timeline moving from today's static statutory snapshot to effective-date rule packs, progressive slab and surcharge proofs, RBI FEMA and SGB coverage, and automated gazette-diff CI with deductive extraction.</desc>
+          <defs>
+            <marker id="rm-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+              <polygon points="0 0, 8 3, 0 6" fill="var(--muted)"/>
+            </marker>
+            <marker id="rm-arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+              <polygon points="0 0, 8 3, 0 6" fill="var(--accent)"/>
+            </marker>
+          </defs>
+          <rect width="100%" height="100%" fill="var(--paper)"/>
+
+          <!-- Horizontal timeline spine (drawn before nodes) -->
+          <line x1="36" y1="68" x2="884" y2="68" stroke="var(--rule-solid)" stroke-width="1.4" marker-end="url(#rm-arrow)"/>
+
+          <!-- Vertical drops from spine to phase boxes -->
+          <line x1="120" y1="68" x2="120" y2="108" stroke="var(--accent)" stroke-width="1.2"/>
+          <line x1="344" y1="68" x2="344" y2="108" stroke="var(--muted)" stroke-width="1"/>
+          <line x1="568" y1="68" x2="568" y2="108" stroke="var(--muted)" stroke-width="1"/>
+          <line x1="792" y1="68" x2="792" y2="108" stroke="var(--muted)" stroke-width="1"/>
+
+          <!-- Spine milestones -->
+          <circle cx="120" cy="68" r="6" fill="var(--accent)"/>
+          <text x="120" y="48" fill="var(--accent)" font-size="9" font-weight="600" font-family="var(--font-mono)" text-anchor="middle">TODAY (2c4961f)</text>
+
+          <circle cx="344" cy="68" r="5" fill="var(--paper)" stroke="var(--ink)" stroke-width="1.5"/>
+          <text x="344" y="48" fill="var(--muted)" font-size="9" font-family="var(--font-mono)" text-anchor="middle">PHASE 1 · Q1</text>
+
+          <circle cx="568" cy="68" r="5" fill="var(--paper)" stroke="var(--ink)" stroke-width="1.5"/>
+          <text x="568" y="48" fill="var(--muted)" font-size="9" font-family="var(--font-mono)" text-anchor="middle">PHASE 2 · Q2</text>
+
+          <circle cx="792" cy="68" r="5" fill="var(--paper)" stroke="var(--ink)" stroke-width="1.5"/>
+          <text x="792" y="48" fill="var(--muted)" font-size="9" font-family="var(--font-mono)" text-anchor="middle">PHASE 3 · Q3–Q4</text>
+
+          <!-- Phase 0 (Current) -->
+          <rect x="28" y="108" width="184" height="96" rx="6" fill="var(--paper)"/>
+          <rect x="28" y="108" width="184" height="96" rx="6" fill="var(--accent-tint)" stroke="var(--accent)" stroke-width="1.2"/>
+          <text x="120" y="132" fill="var(--ink)" font-size="12" font-weight="600" font-family="var(--font-sans)" text-anchor="middle">Static SSOT Baseline</text>
+          <text x="120" y="150" fill="var(--muted)" font-size="9" font-family="var(--font-mono)" text-anchor="middle">113 scenarios · 650 refine</text>
+          <text x="120" y="166" fill="var(--muted)" font-size="9" font-family="var(--font-mono)" text-anchor="middle">3 cutoff dates · CII 2001–25</text>
+          <text x="120" y="182" fill="var(--muted)" font-size="9" font-family="var(--font-mono)" text-anchor="middle">Flat 30% slab · 4% cess</text>
+
+          <!-- Phase 1 -->
+          <rect x="252" y="108" width="184" height="96" rx="6" fill="var(--paper)"/>
+          <rect x="252" y="108" width="184" height="96" rx="6" fill="var(--node-bg)" stroke="var(--ink)" stroke-width="1"/>
+          <text x="344" y="132" fill="var(--ink)" font-size="12" font-weight="600" font-family="var(--font-sans)" text-anchor="middle">Effective-Date Rule DSL</text>
+          <text x="344" y="150" fill="var(--muted)" font-size="9" font-family="var(--font-mono)" text-anchor="middle">Versioned regime packs</text>
+          <text x="344" y="166" fill="var(--muted)" font-size="9" font-family="var(--font-mono)" text-anchor="middle">Lean disjoint/cover proofs</text>
+          <text x="344" y="182" fill="var(--muted)" font-size="9" font-family="var(--font-mono)" text-anchor="middle">Doc-count drift CI gate</text>
+
+          <!-- Phase 2 -->
+          <rect x="476" y="108" width="184" height="96" rx="6" fill="var(--paper)"/>
+          <rect x="476" y="108" width="184" height="96" rx="6" fill="var(--node-bg)" stroke="var(--ink)" stroke-width="1"/>
+          <text x="568" y="132" fill="var(--ink)" font-size="12" font-weight="600" font-family="var(--font-sans)" text-anchor="middle">Full Finance Act Engine</text>
+          <text x="568" y="150" fill="var(--muted)" font-size="9" font-family="var(--font-mono)" text-anchor="middle">Progressive slab brackets</text>
+          <text x="568" y="166" fill="var(--muted)" font-size="9" font-family="var(--font-mono)" text-anchor="middle">Surcharge caps + relief</text>
+          <text x="568" y="182" fill="var(--muted)" font-size="9" font-family="var(--font-mono)" text-anchor="middle">Sec 87A rebate + FY 26 CII</text>
+
+          <!-- Phase 3 -->
+          <rect x="700" y="108" width="184" height="96" rx="6" fill="var(--paper)"/>
+          <rect x="700" y="108" width="184" height="96" rx="6" fill="var(--node-bg)" stroke="var(--link)" stroke-width="1"/>
+          <text x="792" y="132" fill="var(--ink)" font-size="12" font-weight="600" font-family="var(--font-sans)" text-anchor="middle">RBI · FEMA · Extraction</text>
+          <text x="792" y="150" fill="var(--muted)" font-size="9" font-family="var(--font-mono)" text-anchor="middle">LRS/TCS · SGB · DTAA</text>
+          <text x="792" y="166" fill="var(--muted)" font-size="9" font-family="var(--font-mono)" text-anchor="middle">Circular-diff PR templates</text>
+          <text x="792" y="182" fill="var(--muted)" font-size="9" font-family="var(--font-mono)" text-anchor="middle">Aeneas/Charon eval (Rust→Lean)</text>
+
+          <!-- Bottom Legend Strip -->
+          <line x1="28" y1="224" x2="892" y2="224" stroke="var(--rule)" stroke-width="0.8"/>
+          <text x="28" y="246" fill="var(--soft)" font-size="8" font-family="var(--font-mono)" letter-spacing="0.14em">DESIGN PRINCIPLE</text>
+          <text x="164" y="246" fill="var(--muted)" font-size="9.5" font-family="var(--font-sans)">Adding a new Union Budget or RBI circular should mean adding one declarative JSON regime pack and proving non-overlap in Lean—never editing hand-duplicated formulas.</text>
+        </svg>
+      </div>
+    </section>
+
+    <footer>
+      <span>Generated from verified repo state at commit <code>2c4961f</code> (tag <code>mobile-v32</code>).</span>
+      <span>Built with <code>diagram-design</code> editorial tokens &amp; accessible SVG contract.</span>
+    </footer>
+  </main>
+
+  <script>
+    (function () {
+      // --- Theme toggle ---
+      const html = document.documentElement;
+      const themeBtn = document.getElementById('themeToggle');
+      themeBtn.addEventListener('click', () => {
+        const next = html.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+        html.setAttribute('data-theme', next);
+        themeBtn.textContent = next === 'light' ? 'Dark Mode' : 'Light Mode';
+      });
+
+      // --- Scrollspy ---
+      const navLinks = Array.from(document.querySelectorAll('.nav-links a'));
+      const sections = navLinks.map(a => document.querySelector(a.getAttribute('href'))).filter(Boolean);
+      const obs = new IntersectionObserver(entries => {
+        entries.forEach(entry => {
+          if (entry.isIntersecting) {
+            navLinks.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + entry.target.id));
+          }
+        });
+      }, { rootMargin: '-25% 0px -65% 0px' });
+      sections.forEach(s => obs.observe(s));
+
+      // --- Stage Stepper Data ---
+      const stages = [
+        {
+          num: 'STAGE 01',
+          title: 'Registry & SSOT',
+          time: '~1s · Python',
+          heading: 'Generator Drift Check, Self-Test & Source Coverage Policy',
+          body: 'Before Lean or Kani even starts, verify-formal.sh validates that statutory_constants.json and manifest.json generate byte-identical Lean and Rust artifacts, runs mutation self-tests (flipped fixture, deleted theorem, unknown domain, duplicate emission), and checks all 10 registered sources + 30 excluded sources.',
+          cmd: `python3 scripts/formal/generate_formal_cases.py --check
+python3 scripts/formal/generate_formal_cases.py --self-test
+python3 scripts/formal/generate_refinement_vectors.py --check
+python3 scripts/formal/check_formal_scenario_registry.py --self-test
+python3 scripts/formal/check_formal_scenario_registry.py`,
+          meta: [
+            ['Output', '113/113 scenarios registered'],
+            ['Obligations', '88 exact_value · 6 invariant · 19 guardrail'],
+            ['Excluded', '30 Rust test files with pinned counts']
+          ]
+        },
+        {
+          num: 'STAGE 02',
+          title: 'Lean 4 Proofs',
+          time: '~25s total · Lean 4.37.1',
+          heading: 'No-Shortcut Scan, lake build --wfail & Kernel Checker',
+          body: 'A Python lexer strips comments/strings and rejects sorry, admit, native_decide, and custom axiom tokens across every .lean file. Then lake build --wfail compiles all 43 jobs (181 hand-written theorems + 113 generated scenario certificates + 7 aggregate refinement theorems) and leanchecker re-checks the proof terms independently.',
+          cmd: `bash backend-rs/scripts/verify-formal.sh lean
+# Internally runs:
+#   Lean no-shortcut scan -> 0 forbidden tokens
+#   cd backend-rs/formal/lean && lake build --wfail && lake env leanchecker`,
+          meta: [
+            ['Toolchain', 'leanprover/lean4:v4.37.1'],
+            ['Mathlib', 'None (pure Lean core/Std)'],
+            ['Status', 'PASS (43 jobs, 0 warnings)']
+          ]
+        },
+        {
+          num: 'STAGE 03',
+          title: 'Refinement (650)',
+          time: '~4s · Rust + Lean',
+          heading: 'Kernel-Checked Differential Refinement Corpus',
+          body: 'Runs the real Rust portfolio-exact kernels on 650 deterministic seeded + boundary vectors (arithmetic 200, dates 100, classification 100, grandfathering 100, loss_set_off 50, advance_tax 50, performance_guard 50). Output lines are checked for staleness against committed rust_results.txt and proven inside Lean via by decide.',
+          cmd: `cargo test -p portfolio-exact --test refinement_runner -- --ignored --nocapture --test-threads=1
+python3 scripts/formal/generate_refinement_lean.py --check --rust-results /tmp/ref.txt`,
+          meta: [
+            ['Encoding', 'Discriminant-free List Int'],
+            ['Theorems', '7 aggregate refine_* proofs'],
+            ['Status', 'PASS (650/650 cases)']
+          ]
+        },
+        {
+          num: 'STAGE 04',
+          title: 'Kani (139)',
+          time: '~11–12m · CBMC 6.11',
+          heading: 'Bounded Model Checking Over portfolio-exact',
+          body: 'Executes 113 concrete scenario harnesses plus 26 symbolic property harnesses (using kani::any() with documented bounds and explicit #[kani::unwind] derived from 2 * MAX_TRANSACTIONS + 8). Enforces zero panics, zero checked-overflow surprises, and exact fixture/property parity.',
+          cmd: `bash backend-rs/scripts/verify-formal.sh kani
+# Runs: cargo kani --package portfolio-formal --output-format terse --jobs 2`,
+          meta: [
+            ['Toolchain', 'Kani 0.68.0 / CBMC 6.11.0'],
+            ['Hard Ceiling', 'KANI_MAX_SECONDS=900 (budget 360s warn)'],
+            ['Budget Rule', 'Zero rust_decimal/chrono/serde/alloc']
+          ]
+        },
+        {
+          num: 'STAGE 05',
+          title: 'Proptest & CI',
+          time: 'PR Gate · GitHub Actions',
+          heading: 'Adapter Conformance & ArchUnit Guardrails',
+          body: 'Ordinary cargo test runs ArchUnit boundary checks (Zero-I/O, #![forbid(unsafe_code)], Kani assertion strength) plus seeded proptests asserting portfolio-exact equals legacy rust_decimal whenever the exact path is taken. CI runs formal-verification alongside the 12-stage verify.sh --skip-formal job.',
+          cmd: `cargo test -p portfolio-exact
+cargo test -p portfolio-core --test architecture_invariants_test
+# Full local 12-stage gate:
+(cd backend-rs && ./scripts/verify.sh)`,
+          meta: [
+            ['Unit Tests', '56/56 portfolio-exact passed'],
+            ['ArchUnit', '5/5 boundary invariants passed'],
+            ['CI Action', 'leanprover/lean-action@v1 + axiom-audit']
+          ]
+        }
+      ];
+
+      let activeStage = 0;
+      const stepperBar = document.getElementById('stepperBar');
+      const stepPanel = document.getElementById('stepPanel');
+
+      function renderStepper() {
+        stepperBar.innerHTML = stages.map((s, i) => `
+          <button type="button" role="tab" aria-selected="${i === activeStage}" class="step-btn ${i === activeStage ? 'active' : ''}" data-idx="${i}">
+            <span class="s-num">${s.num}</span>
+            <span class="s-title">${s.title}</span>
+            <span class="s-time">${s.time}</span>
+          </button>
+        `).join('');
+        const s = stages[activeStage];
+        stepPanel.innerHTML = `
+          <div class="step-grid">
+            <div>
+              <h3>${s.heading}</h3>
+              <p style="margin:0; font-size:13.5px; color:var(--muted);">${s.body}</p>
+              <pre>${s.cmd}</pre>
+            </div>
+            <div>
+              <h3 style="margin-bottom:10px;">Verified Signals</h3>
+              ${s.meta.map(([k, v]) => `
+                <div class="trace-row">
+                  <span class="trace-key">${k}</span>
+                  <span class="trace-val">${v}</span>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+        stepperBar.querySelectorAll('.step-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            activeStage = Number(btn.dataset.idx);
+            renderStepper();
+          });
+        });
+      }
+      renderStepper();
+
+      // --- Encoding Explorer ---
+      const encodings = [
+        { key: 'Bool', rule: 'false → [0], true → [1]', rust: 'if b { 1 } else { 0 }', lean: 'if b then 1 else 0', example: 'is_grandfathered = true  ⇒  [1]' },
+        { key: 'Option<T>', rule: 'None → [0], Some(v) → [1, ...encode(v)]', rust: 'match opt { None => vec![0], Some(v) => [1, v] }', lean: 'match opt with | none => [0] | some v => 1 :: enc v', example: 'Some(12500)  ⇒  [1, 12500]' },
+        { key: 'Enum', rule: 'Explicit 1-based match on BOTH sides (never Rust as i32 discriminant)', rust: 'match s { EquityLtcg => 1, EquityStcg => 2, DebtSlab => 3 }', lean: 'match s with | .equityLtcg => 1 | .equityStcg => 2 | .debtSlab => 3', example: 'TaxSection::EquityStcg  ⇒  [2]' },
+        { key: 'Struct', rule: 'Fields concatenated strictly in declaration order', rust: 'vec![s.deemed_cost, s.gain, s.tax, s.cess]', lean: '[s.deemedCost, s.gain, s.tax, s.cess]', example: '{ deemed: 10500, gain: 0, tax: 0, cess: 0 }  ⇒  [10500, 0, 0, 0]' },
+        { key: 'List<T>', rule: 'Length prefix followed by each encoded element in order', rust: 'out.push(xs.len() as i128); for x in xs { enc(x); }', lean: 'xs.length :: xs.flatMap enc', example: '[100, 250]  ⇒  [2, 100, 250]' }
+      ];
+      let activeEnc = 0;
+      const encPills = document.getElementById('encodingPills');
+      const encDetail = document.getElementById('encodingDetail');
+      function renderEnc() {
+        encPills.innerHTML = encodings.map((e, i) => `
+          <button type="button" class="pill-btn ${i === activeEnc ? 'accent-active' : ''}" data-idx="${i}">${e.key}</button>
+        `).join('');
+        const e = encodings[activeEnc];
+        encDetail.innerHTML = `
+          <div style="background:var(--paper); border:1px solid var(--rule); border-radius:4px; padding:12px 14px;">
+            <div class="kpi-label">Rule &amp; Example</div>
+            <div style="font-size:13px; color:var(--ink); margin-bottom:8px;">${e.rule}</div>
+            <div class="inline-code">${e.example}</div>
+          </div>
+          <div style="background:var(--paper); border:1px solid var(--rule); border-radius:4px; padding:12px 14px;">
+            <div class="kpi-label">Dual-Side Implementation</div>
+            <div style="font-family:var(--font-mono); font-size:11px; color:var(--muted); margin-bottom:6px;"><strong>Rust:</strong> ${e.rust}</div>
+            <div style="font-family:var(--font-mono); font-size:11px; color:var(--muted);"><strong>Lean:</strong> ${e.lean}</div>
+          </div>
+        `;
+        encPills.querySelectorAll('.pill-btn').forEach(b => b.addEventListener('click', () => {
+          activeEnc = Number(b.dataset.idx);
+          renderEnc();
+        }));
+      }
+      renderEnc();
+
+      // --- Verified Scenario Coverage Data (exact from manifest.json @ 2c4961f) ---
+      const domainData = [
+        { name: 'tax.grandfathering', total: 16, exact_value: 16, invariant: 0, guardrail: 0 },
+        { name: 'tax.classification', total: 11, exact_value: 11, invariant: 0, guardrail: 0 },
+        { name: 'tax.rules', total: 10, exact_value: 8, invariant: 0, guardrail: 2 },
+        { name: 'mock.cross_domain', total: 10, exact_value: 9, invariant: 1, guardrail: 0 },
+        { name: 'parity.cross_domain', total: 10, exact_value: 10, invariant: 0, guardrail: 0 },
+        { name: 'performance', total: 9, exact_value: 2, invariant: 0, guardrail: 7 },
+        { name: 'tax.loss_set_off', total: 8, exact_value: 8, invariant: 0, guardrail: 0 },
+        { name: 'security.master', total: 8, exact_value: 2, invariant: 2, guardrail: 4 },
+        { name: 'tax.advance_tax', total: 7, exact_value: 7, invariant: 0, guardrail: 0 },
+        { name: 'tax.itr', total: 7, exact_value: 4, invariant: 0, guardrail: 3 },
+        { name: 'defensive.cross_domain', total: 7, exact_value: 3, invariant: 1, guardrail: 3 },
+        { name: 'holdings.fifo', total: 4, exact_value: 4, invariant: 0, guardrail: 0 },
+        { name: 'xray.allocation', total: 3, exact_value: 2, invariant: 1, guardrail: 0 },
+        { name: 'xray.overlap', total: 2, exact_value: 1, invariant: 1, guardrail: 0 },
+        { name: 'timeline.policy', total: 1, exact_value: 1, invariant: 0, guardrail: 0 }
+      ];
+      // Exact totals across manifest.json: exact_value=88, invariant=6, guardrail=19 (sum=113)
+      const obligations = [
+        { key: 'all', label: 'All Scenarios (113)' },
+        { key: 'exact_value', label: 'exact_value (88)' },
+        { key: 'invariant', label: 'invariant · universal (6)' },
+        { key: 'guardrail', label: 'guardrail (19)' }
+      ];
+      const sources = [
+        ['golden.', 'golden_tax_vectors.json', 33],
+        ['compliance.', 'tax_compliance_test.rs', 27],
+        ['defensive.', 'auditor_defensive_test.rs', 16],
+        ['mock.', 'mock_portfolios.rs', 10],
+        ['parity.', 'portfolio_scenarios.json', 10],
+        ['security.', 'security_master_test.rs', 6],
+        ['wrapper.', 'xray_invariants_test.rs', 5],
+        ['xirr.', 'xirr_safeguards_test.rs', 3],
+        ['exhaustive.', 'exhaustive_coverage_test.rs', 2],
+        ['timeline.', 'timeline_policy.rs', 1]
+      ];
+      document.getElementById('sourceTableBody').innerHTML = sources.map(([p, f, c]) => `
+        <tr>
+          <td><span class="inline-code">${p}</span></td>
+          <td style="font-family:var(--font-mono); font-size:11.5px; color:var(--muted);">${f}</td>
+          <td style="text-align:right; font-family:var(--font-mono); font-weight:600;">${c}</td>
+        </tr>
+      `).join('');
+
+      let activeObl = 'all';
+      const oblWrap = document.getElementById('obligationFilters');
+      const chartWrap = document.getElementById('domainChartWrap');
+
+      function renderCoverage() {
+        oblWrap.innerHTML = obligations.map(o => `
+          <button type="button" class="pill-btn ${o.key === activeObl ? 'active' : ''}" data-key="${o.key}">${o.label}</button>
+        `).join('');
+
+        const rows = domainData.map(d => ({
+          name: d.name,
+          val: activeObl === 'all' ? d.total : d[activeObl]
+        })).filter(d => d.val > 0);
+        const maxVal = Math.max(...rows.map(r => r.val), 1);
+        const rowH = 26;
+        const h = rows.length * rowH + 20;
+        const barMaxW = 240;
+
+        chartWrap.innerHTML = `
+          <svg id="fv-domain-bars" role="img" aria-labelledby="fv-domain-title fv-domain-desc" viewBox="0 0 480 ${h}" width="480" height="${h}" style="min-width:440px; max-width:100%;" xmlns="http://www.w3.org/2000/svg">
+            <title id="fv-domain-title">Scenarios by Domain</title>
+            <desc>Horizontal bar chart of registered formal verification scenarios filtered by obligation class.</desc>
+            ${rows.map((r, idx) => {
+              const y = idx * rowH + 10;
+              const w = Math.max(4, Math.round((r.val / maxVal) * barMaxW));
+              const fill = activeObl === 'invariant' ? 'var(--accent)' : (activeObl === 'guardrail' ? 'var(--link)' : (idx < 2 ? 'var(--accent)' : 'var(--muted)'));
+              return `
+                <text x="168" y="${y + 15}" fill="var(--ink)" font-size="10.5" font-family="var(--font-mono)" text-anchor="end">${r.name}</text>
+                <rect x="180" y="${y + 4}" width="${w}" height="14" rx="2" fill="${fill}" opacity="0.88"/>
+                <text x="${188 + w}" y="${y + 15}" fill="var(--ink)" font-size="10.5" font-weight="600" font-family="var(--font-mono)">${r.val}</text>
+              `;
+            }).join('')}
+          </svg>
+        `;
+
+        oblWrap.querySelectorAll('.pill-btn').forEach(b => b.addEventListener('click', () => {
+          activeObl = b.dataset.key;
+          renderCoverage();
+        }));
+      }
+      renderCoverage();
+
+      // --- Live Statutory Kernel Sandbox (exact integer BigInt banker's rounding) ---
+      const CII = {2001:100,2002:105,2003:109,2004:113,2005:117,2006:122,2007:129,2008:137,2009:148,2010:167,2011:184,2012:200,2013:220,2014:240,2015:254,2016:264,2017:272,2018:280,2019:289,2020:301,2021:317,2022:331,2023:348,2024:363,2025:376};
+
+      function roundDivEven(num, den) {
+        const sign = (num < 0n) !== (den < 0n) ? -1n : 1n;
+        const n = num < 0n ? -num : num;
+        const d = den < 0n ? -den : den;
+        const q = n / d;
+        const r = n % d;
+        const twoR = r * 2n;
+        let mag = q;
+        if (twoR > d || (twoR === d && (q % 2n === 1n))) {
+          mag = q + 1n;
+        }
+        return sign * mag;
+      }
+      function navTimesUnits(units4, nav4) {
+        return roundDivEven(units4 * nav4, 1000000n);
+      }
+      function applyRate(amount, num, den) {
+        return roundDivEven(amount * num, den);
+      }
+      function fyStartYear(dateStr) {
+        const [y, m] = dateStr.split('-').map(Number);
+        return m >= 4 ? y : y - 1;
+      }
+      function addMonths(dateStr, months) {
+        const [y, m, d] = dateStr.split('-').map(Number);
+        const total = (y * 12 + (m - 1)) + months;
+        const ny = Math.floor(total / 12);
+        const nm = (total % 12) + 1;
+        const maxD = new Date(Date.UTC(ny, nm, 0)).getUTCDate();
+        return `${String(ny).padStart(4,'0')}-${String(nm).padStart(2,'0')}-${String(Math.min(d, maxD)).padStart(2,'0')}`;
+      }
+      function fmtInr(paise) {
+        const neg = paise < 0n;
+        const p = neg ? -paise : paise;
+        const rs = p / 100n;
+        const ps = p % 100n;
+        return `${neg ? '-' : ''}₹${rs.toLocaleString('en-IN')}.${String(ps).padStart(2, '0')}`;
+      }
+
+      const els = {
+        asset: document.getElementById('calcAsset'),
+        anchor: document.getElementById('calcAnchor'),
+        buyDate: document.getElementById('calcBuyDate'),
+        sellDate: document.getElementById('calcSellDate'),
+        units: document.getElementById('calcUnits'),
+        buyNav: document.getElementById('calcBuyNav'),
+        fmvNav: document.getElementById('calcFmvNav'),
+        sellNav: document.getElementById('calcSellNav'),
+        trace: document.getElementById('calcTrace'),
+        badge: document.getElementById('calcRegimeBadge'),
+        thm: document.getElementById('calcTheorem')
+      };
+
+      function recompute() {
+        const isEquity = els.asset.value === 'equity';
+        const isAnchor = els.anchor.value === 'true';
+        const buyDate = els.buyDate.value || '2016-05-10';
+        const sellDate = els.sellDate.value || '2024-09-15';
+        const units4 = BigInt(Math.round((Number(els.units.value) || 0) * 10000));
+        const buyNav4 = BigInt(Math.round((Number(els.buyNav.value) || 0) * 10000));
+        const fmvNav4 = BigInt(Math.round((Number(els.fmvNav.value) || 0) * 10000));
+        const sellNav4 = BigInt(Math.round((Number(els.sellNav.value) || 0) * 10000));
+
+        const postBudget = sellDate >= '2024-07-23';
+        const isSec50AA = !isEquity && buyDate >= '2023-04-01';
+        const holdMonths = isEquity ? 12 : (postBudget ? 24 : 36);
+        const ltDate = addMonths(buyDate, holdMonths);
+        const isLongTerm = !isSec50AA && sellDate >= ltDate;
+
+        const actualCost = navTimesUnits(units4, buyNav4);
+        const saleValue = navTimesUnits(units4, sellNav4);
+        const fmvValue = navTimesUnits(units4, fmvNav4);
+
+        let deemedCost = actualCost;
+        let gfFlag = 'None';
+        let rateNum = 3n, rateDen = 10n;
+        let section = 'Debt / Sec 50AA (Slab)';
+        let theorem = 'classifyHolding_sec50aa_cutoff';
+
+        if (isEquity) {
+          if (isLongTerm) {
+            rateNum = postBudget ? 1n : 1n;
+            rateDen = postBudget ? 8n : 10n;
+            section = postBudget ? 'Sec 112A LTCG (12.5%)' : 'Sec 112A LTCG (10%)';
+            if (buyDate <= '2018-01-31' && !isAnchor && fmvNav4 > 0n) {
+              const capped = fmvValue < saleValue ? fmvValue : saleValue;
+              deemedCost = capped > actualCost ? capped : actualCost;
+              gfFlag = 'Sec 55(2)(ac) Equity GF';
+              theorem = (buyDate <= '2018-01-31' && fmvValue > saleValue && saleValue > actualCost)
+                ? 'deemedCost_loss_limitation (gain bounded to 0)'
+                : 'deemedCost_ge_actual & gain_le_sale_minus_actual';
+            } else {
+              theorem = isAnchor ? 'anchor_bypass_skips_grandfathering' : 'classifyHolding_budget2024_equity_ltcg';
+            }
+          } else {
+            rateNum = postBudget ? 1n : 3n;
+            rateDen = postBudget ? 5n : 20n;
+            section = postBudget ? 'Sec 111A STCG (20%)' : 'Sec 111A STCG (15%)';
+            theorem = 'classifyHolding_budget2024_equity_stcg';
+          }
+        } else if (!isSec50AA && isLongTerm) {
+          if (!postBudget) {
+            const ciiBuy = CII[fyStartYear(buyDate)];
+            const ciiSell = CII[fyStartYear(sellDate)];
+            if (ciiBuy && ciiSell && ciiSell > ciiBuy) {
+              deemedCost = roundDivEven(actualCost * BigInt(ciiSell), BigInt(ciiBuy));
+              gfFlag = `CII ${ciiBuy} → ${ciiSell}`;
+              theorem = 'debt_ltcg_cii_indexed_pre_budget';
+            }
+            rateNum = 1n; rateDen = 5n;
+            section = 'Debt LTCG pre-Budget (20% w/ CII)';
+          } else {
+            rateNum = 1n; rateDen = 8n;
+            section = 'Debt LTCG post-Budget (12.5% no CII)';
+            theorem = 'debt_ltcg_post_budget_no_indexation';
+          }
+        }
+
+        const capitalGain = saleValue - deemedCost;
+        const baseTax = capitalGain > 0n ? applyRate(capitalGain, rateNum, rateDen) : 0n;
+        const cess = baseTax > 0n ? applyRate(baseTax, 1n, 25n) : 0n;
+        const totalTax = baseTax + cess;
+
+        els.badge.textContent = postBudget ? 'Post-Budget 2024' : 'Pre-Budget 2024';
+        els.trace.innerHTML = [
+          ['Classification', section],
+          ['Regime / Grandfathering', gfFlag],
+          ['Actual Cost (Paise)', `${fmtInr(actualCost)} (${actualCost})`],
+          ['Sale Value (Paise)', `${fmtInr(saleValue)} (${saleValue})`],
+          ['Deemed Cost (Paise)', `${fmtInr(deemedCost)} (${deemedCost})`],
+          ['Capital Gain (pre-112A ex.)', `${fmtInr(capitalGain)}`],
+          ['Base Tax (banker rounded)', `${fmtInr(baseTax)}`],
+          ['Health & Ed. Cess (4%)', `${fmtInr(cess)}`]
+        ].map(([k, v]) => `<div class="trace-row"><span class="trace-key">${k}</span><span class="trace-val">${v}</span></div>`).join('') +
+        `<div class="trace-row total"><span class="trace-key">Total Tax (before ₹1.25L/₹1L ex.)</span><span class="trace-val">${fmtInr(totalTax)}</span></div>`;
+
+        els.thm.innerHTML = `Lean certificate family: <code>${theorem}</code>`;
+      }
+
+      Object.values(els).forEach(el => {
+        if (el.tagName === 'INPUT' || el.tagName === 'SELECT') {
+          el.addEventListener('input', recompute);
+          el.addEventListener('change', recompute);
+        }
+      });
+      document.querySelectorAll('[data-preset]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const p = btn.dataset.preset;
+          if (p === 'lossLimit') {
+            els.asset.value='equity'; els.anchor.value='false'; els.buyDate.value='2016-05-10'; els.sellDate.value='2024-09-15';
+            els.units.value='100'; els.buyNav.value='50.00'; els.fmvNav.value='120.00'; els.sellNav.value='105.00';
+          } else if (p === 'postBudget') {
+            els.asset.value='equity'; els.anchor.value='false'; els.buyDate.value='2024-02-01'; els.sellDate.value='2024-07-23';
+            els.units.value='250'; els.buyNav.value='100.00'; els.fmvNav.value='0'; els.sellNav.value='140.00';
+          } else if (p === 'debtCii') {
+            els.asset.value='debt'; els.anchor.value='false'; els.buyDate.value='2015-06-15'; els.sellDate.value='2023-06-20';
+            els.units.value='1000'; els.buyNav.value='20.00'; els.fmvNav.value='0'; els.sellNav.value='36.00';
+          } else if (p === 'sec50aa') {
+            els.asset.value='debt'; els.anchor.value='false'; els.buyDate.value='2023-04-01'; els.sellDate.value='2026-08-01';
+            els.units.value='500'; els.buyNav.value='40.00'; els.fmvNav.value='0'; els.sellNav.value='52.00';
+          }
+          recompute();
+        });
+      });
+      recompute();
+
+      // --- Gaps & Opportunities Matrix ---
+      const gaps = [
+        { driver: 'finance', badge: 'Finance Ministry', severity: 'High', title: 'Static Regime Snapshot vs. Effective-Date Rule DSL', desc: 'statutory_constants.json encodes 3 fixed cutoff dates (2018-01-31, 2023-04-01, 2024-07-23). A future Union Budget changing rates, holding periods, or exemptions requires schema & model edits.', next: 'Next: Evolve JSON into versioned regime packs with Lean disjointness + exhaustiveness proofs across date ranges.' },
+        { driver: 'finance', badge: 'Finance Ministry', severity: 'High', title: 'Flat 30% Slab vs. Progressive Brackets, Surcharge & Sec 87A', desc: 'Debt / Sec 50AA taxation models a flat default_slab (3/10) + 4% cess. Progressive old/new tax slabs, surcharge caps (15% on equity CG), marginal relief, and Sec 87A rebates are not yet formalized.', next: 'Next: Model piecewise-linear slab schedules & surcharge-cap invariants in PortfolioSpec/Tax/Slabs.lean.' },
+        { driver: 'rbi', badge: 'RBI & FEMA', severity: 'Medium', title: 'Cross-Border LRS/TCS, SGB & DTAA Rules Missing', desc: 'Portfolio Tracker supports SGBs and multi-asset classes, but RBI redemption circulars, Liberalised Remittance Scheme (LRS) TCS thresholds, and foreign-equity DTAA credits live outside portfolio-exact.', next: 'Next: Add domain-isolated rule modules for SGB maturity/redemption tax exemption and LRS/TCS threshold guards.' },
+        { driver: 'rbi', badge: 'SEBI & AMCs', severity: 'Medium', title: 'Equity-Category Thresholds & Arbitrage Segregation', desc: 'Holding-period and Section 112A eligibility depend on domestic equity share (>65%). Reclassifications by SEBI or AMC disclosures are not yet timestamp-versioned in the formal layer.', next: 'Next: Version fund-classification metadata by effective date inside manifest fixtures.' },
+        { driver: 'proof', badge: 'Proof Eng.', severity: 'Medium', title: 'Adapter Decimal Fallback Unproven', desc: 'Lean and Kani verify portfolio-exact; out-of-domain overflows and legacy rust_decimal fallbacks rely on seeded proptests rather than deductive proofs.', next: 'Next: Tighten domain bounds telemetry and expand conformance proptests to all remaining wrapper modules.' },
+        { driver: 'proof', badge: 'Proof Eng.', severity: 'Low', title: 'XIRR Convergence & Sampled Refinement (650 Vectors)', desc: 'XIRR root-finding (Brent/Newton) only verifies guard/clamp selection. Refinement proves agreement on 650 vectors rather than full program equivalence.', next: 'Next: Track Aeneas/Charon maturity for direct Rust→Lean extraction on checked i128 kernels.' },
+        { driver: 'proof', badge: 'Proof Eng.', severity: 'Low', title: 'Documentation Count Drift (Caught Today)', desc: 'Commit 2c4961f bumped scenarios 112→113 and Kani harnesses 138→139 while README/AGENTS/CONTRIBUTING kept older literals (fixed in this review).', next: 'Next: Add a lightweight count assertion in check_formal_scenario_registry.py for README/AGENTS/CONTRIBUTING.' }
+      ];
+      let activeGap = 'all';
+      const gapFilterWrap = document.getElementById('gapFilters');
+      const gapsGrid = document.getElementById('gapsGrid');
+      const gapCats = [
+        { key: 'all', label: 'All Gaps (7)' },
+        { key: 'finance', label: 'Finance Ministry & CBDT (2)' },
+        { key: 'rbi', label: 'RBI / FEMA / SEBI (2)' },
+        { key: 'proof', label: 'Proof Engineering (3)' }
+      ];
+      function renderGaps() {
+        gapFilterWrap.innerHTML = gapCats.map(c => `
+          <button type="button" class="pill-btn ${c.key === activeGap ? 'active' : ''}" data-key="${c.key}">${c.label}</button>
+        `).join('');
+        const filtered = activeGap === 'all' ? gaps : gaps.filter(g => g.driver === activeGap);
+        gapsGrid.innerHTML = filtered.map(g => {
+          const sevClass = g.severity === 'High' ? 'badge-accent' : (g.severity === 'Medium' ? 'badge-mustard' : 'badge-sage');
+          return `
+            <div class="gap-card">
+              <div class="gap-head">
+                <span class="badge badge-link">${g.badge}</span>
+                <span class="badge ${sevClass}">${g.severity} Priority</span>
+              </div>
+              <h3>${g.title}</h3>
+              <p>${g.desc}</p>
+              <div class="gap-next">${g.next}</div>
+            </div>
+          `;
+        }).join('');
+        gapFilterWrap.querySelectorAll('.pill-btn').forEach(b => b.addEventListener('click', () => {
+          activeGap = b.dataset.key;
+          renderGaps();
+        }));
+      }
+      renderGaps();
+    })();
+  </script>
+</body>
+</html>

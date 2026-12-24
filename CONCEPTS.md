@@ -124,4 +124,42 @@ An interaction architecture for touch-driven financial charts on mobile combinin
 
 Under the Interactive Mobile Charting & Gesture Responder Loop, single-finger drags glide a vertical hairline with $O(\log N)$ binary search snapping while two-finger horizontal pinches scale timestamps (down to a 7-day floor), and pinned historical metrics are guaranteed never to drift when zoomed or panned out of view.
 
+## Formal Verification & Proof Architecture
+
+### Exact Arithmetic Kernel (`portfolio-exact`)
+A pure, fixed-width integer/rational calculation crate (`Paise = i128`, `Units4 = i128`, `Nav4 = i128`, `Rate { numerator, denominator }`, `CivilDate`) with checked arithmetic and banker's rounding (`round_div_nearest_even`), free of `rust_decimal`, `chrono`, `serde`, allocation, and I/O.
+*Avoid: Shadow math library, decimal wrapper proof target*
+
+Because CBMC takes minutes per scenario on 96-bit `rust_decimal` and formatting paths, `portfolio-exact` serves as the single production kernel exercised by both runtime adapters (`portfolio-core`, `portfolio-worker`) and Kani bounded model checking. Out-of-domain or checked-overflow inputs explicitly fall back to the legacy decimal path unchanged.
+
+### Statutory Single Source of Truth (SSOT)
+The canonical JSON ledger (`backend-rs/formal/data/statutory_constants.json`) holding every statutory literal shared between Lean 4 specifications and Rust kernels: key regime dates (`2018-01-31`, `2023-04-01`, `2024-07-23`), the FY Cost Inflation Index (CII) table (2001–2025), capital gains tax rate fractions, cess rate, and Section 112A exemption limits.
+*Avoid: Duplicated tax constants, hand-synced tables*
+
+`scripts/formal/generate_formal_cases.py` renders this JSON deterministically into `statutory_generated.rs` and `Generated/Statutory.lean`, eliminating silent constant drift across Finance Act amendments.
+
+### Refinement Corpus
+A deterministic, seeded 650-case vector suite (`backend-rs/formal/refinement/`) executed against the real Rust `portfolio-exact` kernels and kernel-checked inside Lean 4 (`Generated/Refinement.lean`) via an explicit, discriminant-free `List Int` observation encoding (`by decide`).
+*Avoid: Eyeballed parity, parallel unlinked models*
+
+The Refinement Corpus closes the trust gap between hand-written Lean models and Rust production kernels: if a kernel changes without updating Lean proofs, the staleness gate in `verify-formal.sh` fails immediately.
+
+### Obligation Strength & Evidence Class
+The manifest contract requiring every scenario entry to declare its exact formal claim: `exact_value` (generated concrete certificate pair), `invariant` (`evidence.strength = universal`, citing a parameterized Lean theorem and a symbolic `kani::any()` harness), or `guardrail` (explicitly `universal` or `concrete` for numeric solver, catalog, or projection paths).
+*Avoid: Unchecked proof labels, overstated concrete invariants*
+
+Enforced by `check_formal_scenario_registry.py`, Obligation Strength prevents a concrete single-point check from being mislabeled as a universal mathematical proof.
+
+### Kani No-Decimal Budget Rule
+The verification guardrail forbidding Kani harnesses in `portfolio-formal` from reaching `rust_decimal`, `chrono`, `serde`, heap formatting/allocation, or unbounded loops, paired with explicit `#[kani::unwind(N)]` bounds derived from kernel capacity constants (`2 * MAX_TRANSACTIONS + 8`).
+*Avoid: Unbounded CBMC proofs, raw decimal harnesses*
+
+This rule keeps the full 139-harness bounded verification suite within a predictable ~11–12 minute budget (`--jobs 2`) instead of blowing up to ~380 seconds per single decimal scenario.
+
+### Unclassified-Source Coverage Policy
+The completeness rule in `manifest.json` requiring every Rust integration test file (`backend-rs/crates/*/tests/*.rs`) to be either registered in `inventory` or listed in `excluded_sources` with a closed-vocabulary reason and a pinned native-test count.
+*Avoid: Opt-in formal registration, silent blind spots*
+
+If a new test suite is added or an excluded suite grows, the registry gate fails until the new tests are explicitly classified.
+
 

@@ -32,7 +32,7 @@ Welcome to the Portfolio Tracker documentation hub. This directory contains syst
 - [Data Integrity](risks/data_integrity.md)
 
 ### 5. Engineering Knowledge & Solutions
-- [Documented Solutions](solutions/) — Post-mortems and reusable patterns organized by category (`analytics`, `database-issues`, `developer-experience`, `mobile`, `tax`).
+- [Documented Solutions](solutions/) — Post-mortems and reusable patterns organized by category (`analytics`, `database-issues`, `developer-experience`, `formal`, `mobile`, `tax`).
 - [Design Docs & Reviews](designs/) — Architectural design documents and multi-round review artifacts.
 - [Specs, Plans & SDD Logs](superpowers/README.md) — Feature specifications (`specs/`), implementation plans (`plans/`), and Spec-Driven Development execution ledgers (`sdd/`).
 
