@@ -4745,6 +4745,66 @@
       "class": "non_math",
       "reason": "error_mapping"
     },
+    "backend-rs/crates/portfolio-exact/src/tax/regulatory.rs::dtaa_credit_cap_paise": {
+      "sha256": "8e35b21c40d6918bf4563638c710d0ef5e3612abf3d3c87fe60f92963736fdba",
+      "branch_count": 2,
+      "class": "verified",
+      "evidence": {
+        "strength": "universal",
+        "lean": [
+          "dtaa_credit_nonneg",
+          "dtaa_credit_le_foreign",
+          "dtaa_credit_le_indian"
+        ],
+        "kani": [
+          "property_dtaa_credit_cap_bounds"
+        ]
+      }
+    },
+    "backend-rs/crates/portfolio-exact/src/tax/regulatory.rs::equity_category_eligible": {
+      "sha256": "32d20c83f8dc9fb039bfd50adeaccbd3d61f9f8eaecf87d176a550ee053ce9df",
+      "branch_count": 2,
+      "class": "verified",
+      "evidence": {
+        "strength": "universal",
+        "lean": [
+          "equityCategory_monotone"
+        ],
+        "kani": [
+          "property_equity_category_monotone"
+        ]
+      }
+    },
+    "backend-rs/crates/portfolio-exact/src/tax/regulatory.rs::lrs_tcs_paise": {
+      "sha256": "437302586138205e533a5d6d070b696f9afba49d4245a6d66bc4add01cfb1644",
+      "branch_count": 3,
+      "class": "verified",
+      "evidence": {
+        "strength": "universal",
+        "lean": [
+          "lrs_tcs_below_threshold_zero",
+          "lrs_tcs_nonneg"
+        ],
+        "kani": [
+          "property_sgb_and_lrs_bounds"
+        ]
+      }
+    },
+    "backend-rs/crates/portfolio-exact/src/tax/regulatory.rs::sgb_redemption_taxable_gain_paise": {
+      "sha256": "42e8493247e2002d11c142a6c2cc993d092ba404ff2ba27ed307b77e8db878c2",
+      "branch_count": 2,
+      "class": "verified",
+      "evidence": {
+        "strength": "universal",
+        "lean": [
+          "sgb_maturity_is_exempt",
+          "sgb_taxable_nonneg"
+        ],
+        "kani": [
+          "property_sgb_and_lrs_bounds"
+        ]
+      }
+    },
     "backend-rs/crates/portfolio-exact/src/tax/rules.rs::elss_lock_in_expiry_date": {
       "sha256": "b075b9ef2aa9907e259439324643d2f29a5de91886dd4185b707a8e858f86bea",
       "branch_count": 0,
@@ -4900,6 +4960,67 @@
         "kani": [
           "scenario_compliance_withdrawal_simulation_ltcg_12_5_and_exit_load",
           "scenario_compliance_withdrawal_simulation_stcg_20_and_exit_load"
+        ]
+      }
+    },
+    "backend-rs/crates/portfolio-exact/src/tax/slabs.rs::apply_section_87a_rebate_paise": {
+      "sha256": "9eb76260e11eb6d8b050ee21b360393befd2b20841917a48263fa500f5ccc77b",
+      "branch_count": 2,
+      "class": "verified",
+      "evidence": {
+        "strength": "universal",
+        "lean": [
+          "rebate87a_zero_le_7l",
+          "rebate87a_nonneg",
+          "rebate87a_marginal_relief_bound"
+        ],
+        "kani": [
+          "property_slabs_monotone_and_nonneg"
+        ]
+      }
+    },
+    "backend-rs/crates/portfolio-exact/src/tax/slabs.rs::apply_surcharge_and_cess_paise": {
+      "sha256": "04bd41c5814bf2249b94e25db75811ea603638422dd3f138c4d5ac5799c0a03b",
+      "branch_count": 1,
+      "class": "verified",
+      "evidence": {
+        "strength": "universal",
+        "lean": [
+          "surchargeAndCess_nonneg",
+          "surchargeAndCess_zero_nonpos"
+        ],
+        "kani": [
+          "property_surcharge_equity_cap"
+        ]
+      }
+    },
+    "backend-rs/crates/portfolio-exact/src/tax/slabs.rs::compute_new_regime_slab_tax_paise": {
+      "sha256": "33d927b21d5e9c348376b5ebc4661399b68366bcd2f7c96c02bf788f9cff3a6e",
+      "branch_count": 5,
+      "class": "verified",
+      "evidence": {
+        "strength": "universal",
+        "lean": [
+          "slabTax_nonneg",
+          "slabTax_zero_below_3l"
+        ],
+        "kani": [
+          "property_slabs_monotone_and_nonneg"
+        ]
+      }
+    },
+    "backend-rs/crates/portfolio-exact/src/tax/slabs.rs::compute_surcharge_rate_bps": {
+      "sha256": "601d435cdd49fb3e1ba799667ba8db6008c6a9f0b4413e51f0cea791da8903f1",
+      "branch_count": 5,
+      "class": "verified",
+      "evidence": {
+        "strength": "universal",
+        "lean": [
+          "surchargeRate_equity_cg_cap",
+          "surchargeRate_nonneg"
+        ],
+        "kani": [
+          "property_surcharge_equity_cap"
         ]
       }
     },

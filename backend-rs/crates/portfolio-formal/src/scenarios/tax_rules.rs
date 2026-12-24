@@ -16,9 +16,17 @@ use portfolio_exact::tax::advance::{
 };
 use portfolio_exact::tax::itr::{ItrInvariantErrorKind, ItrInvariantInput, check_itr_invariants};
 use portfolio_exact::tax::loss_setoff::apply_capital_loss_set_off_with_slab;
+use portfolio_exact::tax::regulatory::{
+    dtaa_credit_cap_paise, equity_category_eligible, lrs_tcs_paise,
+    sgb_redemption_taxable_gain_paise,
+};
 use portfolio_exact::tax::rules::{
     ExitLoadCategory, SellSimulationInput, exit_load_amount, exit_load_rate, harvest_cap,
     harvestable_gain, is_lot_locked, simulate_sell_numeric,
+};
+use portfolio_exact::tax::slabs::{
+    apply_section_87a_rebate_paise, apply_surcharge_and_cess_paise,
+    compute_new_regime_slab_tax_paise, compute_surcharge_rate_bps,
 };
 use portfolio_exact::tax::{
     HoldingKind, RATE_EQUITY_LTCG_POST_BUDGET, RATE_EQUITY_LTCG_PRE_BUDGET, TaxClass, TaxKind,
@@ -796,6 +804,164 @@ fn property_itr_table_f_symmetry() {
         quarterly_gain += quarter.total_gain;
     }
     assert!(quarterly_gain == i128::from(gain0) + i128::from(gain1) + i128::from(gain2));
+}
+
+/// Bounded symbolic property mirroring Lean slab-tax and Section 87A rebate
+/// theorems across all six FY 2024-25 new-regime brackets.
+///
+/// Sweeps a symbolic window around zero and every statutory bracket boundary
+/// (`0`, `3L`, `7L`, `10L`, `12L`, `15L`) checking non-negativity, zero tax at
+/// or below `3L`, step monotonicity `tax(x) <= tax(x + 1)`, and Section 87A
+/// rebate / marginal-relief bounds while keeping CBMC fast.
+#[kani::proof]
+fn property_slabs_monotone_and_nonneg() {
+    let bracket_idx: u8 = kani::any();
+    let offset: i16 = kani::any();
+    kani::assume(bracket_idx < 6);
+    kani::assume(offset >= -500 && offset <= 500);
+
+    let base: i128 = match bracket_idx {
+        0 => 0,
+        1 => 30_000_000,
+        2 => 70_000_000,
+        3 => 100_000_000,
+        4 => 120_000_000,
+        _ => 150_000_000,
+    };
+    let low_i = base + i128::from(offset);
+    let high_i = low_i + 1;
+    let low_tax = match compute_new_regime_slab_tax_paise(low_i) {
+        Ok(value) => value,
+        Err(_) => {
+            assert!(false);
+            return;
+        }
+    };
+    let high_tax = match compute_new_regime_slab_tax_paise(high_i) {
+        Ok(value) => value,
+        Err(_) => {
+            assert!(false);
+            return;
+        }
+    };
+
+    assert!(low_tax >= 0);
+    assert!(high_tax >= low_tax);
+    if low_i <= 30_000_000 {
+        assert!(low_tax == 0);
+    }
+
+    let after_rebate = apply_section_87a_rebate_paise(high_i, high_tax);
+    assert!(after_rebate >= 0);
+    if high_i <= 70_000_000 {
+        assert!(after_rebate == 0);
+    } else {
+        assert!(after_rebate <= high_i - 70_000_000);
+    }
+}
+
+/// Bounded symbolic property mirroring Lean surcharge equity-CG cap and
+/// non-negative surcharge/cess theorems across all five tiers (up to ₹10Cr).
+#[kani::proof]
+fn property_surcharge_equity_cap() {
+    let income: i64 = kani::any();
+    let base_tax: i32 = kani::any();
+    let is_equity_cg: bool = kani::any();
+    kani::assume(income >= -100_000 && income <= 10_000_000_000);
+    kani::assume(base_tax >= -100_000 && base_tax <= 100_000_000);
+
+    let income_i = i128::from(income);
+    let base_i = i128::from(base_tax);
+    let eq_rate = compute_surcharge_rate_bps(income_i, true);
+    let std_rate = compute_surcharge_rate_bps(income_i, false);
+    assert!(eq_rate >= 0 && eq_rate <= 1_500);
+    assert!(std_rate >= eq_rate);
+
+    let total = match apply_surcharge_and_cess_paise(base_i, income_i, is_equity_cg) {
+        Ok(value) => value,
+        Err(_) => {
+            assert!(false);
+            return;
+        }
+    };
+    assert!(total >= 0);
+    if base_i <= 0 {
+        assert!(total == 0);
+    } else {
+        assert!(total >= base_i);
+    }
+}
+
+/// Bounded symbolic property mirroring Lean SGB maturity exemption and LRS TCS
+/// threshold/non-negativity theorems.
+#[kani::proof]
+fn property_sgb_and_lrs_bounds() {
+    let gain: i32 = kani::any();
+    let is_maturity: bool = kani::any();
+    let gain_i = i128::from(gain);
+    let taxable = sgb_redemption_taxable_gain_paise(gain_i, is_maturity);
+    assert!(taxable >= 0);
+    if is_maturity || gain_i <= 0 {
+        assert!(taxable == 0);
+    } else {
+        assert!(taxable == gain_i);
+    }
+
+    let remittance: i32 = kani::any();
+    let threshold: i32 = kani::any();
+    let rate_bps: i16 = kani::any();
+    kani::assume(remittance >= -100_000 && remittance <= 1_000_000_000);
+    kani::assume(threshold >= 0 && threshold <= 1_000_000_000);
+    kani::assume(rate_bps >= 0 && rate_bps <= 10_000);
+
+    let tcs = match lrs_tcs_paise(
+        i128::from(remittance),
+        i128::from(threshold),
+        i128::from(rate_bps),
+    ) {
+        Ok(value) => value,
+        Err(_) => {
+            assert!(false);
+            return;
+        }
+    };
+    assert!(tcs >= 0);
+    if remittance <= threshold {
+        assert!(tcs == 0);
+    }
+}
+
+/// Bounded symbolic property mirroring Lean DTAA foreign tax credit cap bounds.
+#[kani::proof]
+fn property_dtaa_credit_cap_bounds() {
+    let foreign_tax: i32 = kani::any();
+    let indian_tax: i32 = kani::any();
+    let f = i128::from(foreign_tax);
+    let ind = i128::from(indian_tax);
+    let credit = dtaa_credit_cap_paise(f, ind);
+    assert!(credit >= 0);
+    if f > 0 && ind > 0 {
+        assert!(credit <= f);
+        assert!(credit <= ind);
+    } else {
+        assert!(credit == 0);
+    }
+}
+
+/// Bounded symbolic property mirroring Lean `equityCategory_monotone`.
+#[kani::proof]
+fn property_equity_category_monotone() {
+    let share_low: i16 = kani::any();
+    let share_high: i16 = kani::any();
+    let threshold: i16 = kani::any();
+    kani::assume(share_low >= -100 && share_low <= share_high && share_high <= 10_000);
+    kani::assume(threshold >= -100 && threshold <= 10_100);
+    if equity_category_eligible(i128::from(share_low), i128::from(threshold)) {
+        assert!(equity_category_eligible(
+            i128::from(share_high),
+            i128::from(threshold)
+        ));
+    }
 }
 
 /// Day before a valid civil date.

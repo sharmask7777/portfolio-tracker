@@ -8,6 +8,8 @@ import PortfolioSpec.Tax.LossSetOff
 import PortfolioSpec.Tax.AdvanceTax
 import PortfolioSpec.Tax.Rules
 import PortfolioSpec.Tax.Regimes
+import PortfolioSpec.Tax.Slabs
+import PortfolioSpec.Tax.Regulatory
 import PortfolioSpec.Xray
 import PortfolioSpec.Timeline
 import PortfolioSpec.CrossDomain

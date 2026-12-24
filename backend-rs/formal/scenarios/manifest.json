@@ -98,6 +98,7 @@
     { "path": "backend-rs/crates/portfolio-exact/tests/decision_test.rs", "reason": "kernel_unit_tests", "native_tests": 3 },
     { "path": "backend-rs/crates/portfolio-exact/tests/fifo_test.rs", "reason": "kernel_unit_tests", "native_tests": 7 },
     { "path": "backend-rs/crates/portfolio-exact/tests/performance_test.rs", "reason": "kernel_unit_tests", "native_tests": 8 },
+    { "path": "backend-rs/crates/portfolio-exact/tests/slabs_regulatory_test.rs", "reason": "kernel_unit_tests", "native_tests": 7 },
     { "path": "backend-rs/crates/portfolio-exact/tests/tax_kernels_test.rs", "reason": "kernel_unit_tests", "native_tests": 9 },
     { "path": "backend-rs/crates/portfolio-exact/tests/timeline_test.rs", "reason": "kernel_unit_tests", "native_tests": 3 },
     { "path": "backend-rs/crates/portfolio-exact/tests/xray_test.rs", "reason": "kernel_unit_tests", "native_tests": 8 },
