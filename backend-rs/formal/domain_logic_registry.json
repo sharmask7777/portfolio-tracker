@@ -1167,8 +1167,19 @@
     "backend-rs/crates/portfolio-core/src/tax/grandfathering.rs::grandfathered_status": {
       "sha256": "edc7799c80bffaed11fa4c8d0f80ab39ace177500f6d40a25a54d6224626b405",
       "branch_count": 7,
-      "class": "non_math",
-      "reason": "display_format"
+      "class": "verified",
+      "evidence": {
+        "strength": "concrete",
+        "lean": [
+          "computeDeemedCost_gf_equity",
+          "scenario_compliance_deemed_cost_debt_ltcg_cii_indexed_gain_pre_budget"
+        ],
+        "kani": [
+          "scenario_golden_gf_01_sale_gt_fmv_gt_cost",
+          "scenario_compliance_deemed_cost_debt_ltcg_cii_indexed_gain_pre_budget"
+        ]
+      },
+      "note": "Branches on statutory date cutoffs (is_long_term_holding, BUDGET_2024_DATE) and CBDT CII eligibility to select the grandfathering status label."
     },
     "backend-rs/crates/portfolio-core/src/tax/harvesting.rs::FolioHarvestingInput<'a>::from_folio": {
       "sha256": "5aa7201cdafb5781d15882d84d4854cffa8f595e9cf7ecdfc3d5e994522180e7",
@@ -1426,8 +1437,18 @@
     "backend-rs/crates/portfolio-core/src/tax/mod.rs::build_itr_exact_input": {
       "sha256": "781ac8e010472aeda270ea51306ca62beac014b9c0d949166878e3be71bed394",
       "branch_count": 3,
-      "class": "adapter_delegates_to_exact",
-      "delegates_to": "backend-rs/crates/portfolio-exact/src/tax/itr.rs::check_itr_invariants"
+      "class": "verified",
+      "evidence": {
+        "strength": "concrete",
+        "lean": [
+          "itr_quarterly_mismatch_guard",
+          "tableF_multi_point_aggregation_guard"
+        ],
+        "kani": [
+          "scenario_compliance_itr_invariant_gate_accepts_valid_report"
+        ]
+      },
+      "note": "GAP: performs checked_add paise aggregation for quarterly_gain_sum and eligible_ltcg_112a before returning ItrInvariantInput (does not itself call check_itr_invariants)."
     },
     "backend-rs/crates/portfolio-core/src/tax/mod.rs::build_section_totals": {
       "sha256": "9424f887913aba1c78aa3ed71f160904870074b40ae6bfcafbaaf182a86ccf04",
@@ -3129,7 +3150,7 @@
       "branch_count": 0,
       "class": "verified",
       "evidence": {
-        "strength": "universal",
+        "strength": "concrete",
         "lean": [
           "deplete_conservation",
           "deplete_cumulative_conservation"
@@ -3138,7 +3159,7 @@
           "property_fifo_conservation"
         ]
       },
-      "note": "Exercised transitively via FIFO replay kernels; no standalone arithmetic harness."
+      "note": "GAP: checked_add_paise is called only in summarize() over zero-amount inputs in property_fifo_conservation; no standalone symbolic paise proof."
     },
     "backend-rs/crates/portfolio-exact/src/arithmetic.rs::checked_add_units4": {
       "sha256": "2b62548f08e37d7986bab05ad6996ee538e1c37e92291684ebb68117f2561e6c",
@@ -3176,7 +3197,7 @@
       "branch_count": 0,
       "class": "verified",
       "evidence": {
-        "strength": "universal",
+        "strength": "concrete",
         "lean": [
           "deplete_conservation",
           "deplete_cumulative_conservation"
@@ -3185,7 +3206,7 @@
           "property_fifo_conservation"
         ]
       },
-      "note": "Exercised transitively via FIFO replay kernels; no standalone arithmetic harness."
+      "note": "GAP: checked_sub_paise is called only over zero-amount inputs in property_fifo_conservation; no standalone symbolic paise proof."
     },
     "backend-rs/crates/portfolio-exact/src/arithmetic.rs::checked_sub_units4": {
       "sha256": "0a30091cb4c89ef069aacf7abce0dd728e39904f585223d2916bde8e1f6a63e7",
@@ -3243,7 +3264,7 @@
       "branch_count": 1,
       "class": "verified",
       "evidence": {
-        "strength": "universal",
+        "strength": "concrete",
         "lean": [
           "addMonths_12_month"
         ],
@@ -3251,7 +3272,8 @@
           "property_dates_add_months_clamp"
         ],
         "refinement_kernel": "dates"
-      }
+      },
+      "note": "GAP: calendar validity predicate is exercised by Kani property_dates_add_months_clamp, but not directly stated as a parameterized Lean theorem."
     },
     "backend-rs/crates/portfolio-exact/src/date.rs::CivilDate::new": {
       "sha256": "51e2d8a2c061b309efce0ce723bee30e4e79b00f2c8e95577f9bf76693bcc2f9",
@@ -3313,7 +3335,7 @@
       "branch_count": 0,
       "class": "verified",
       "evidence": {
-        "strength": "universal",
+        "strength": "concrete",
         "lean": [
           "addMonths_12_month"
         ],
@@ -3322,14 +3344,15 @@
           "property_classification_cutoffs"
         ],
         "refinement_kernel": "dates"
-      }
+      },
+      "note": "GAP: elapsed-day subtraction via Hinnant conversion is exercised in Kani, but addMonths_12_month does not model days_between."
     },
     "backend-rs/crates/portfolio-exact/src/date.rs::days_from_civil": {
       "sha256": "ed59752d04f0061b26fc2476a733aa62976a6de08993c6ade0f5f264b2405486",
       "branch_count": 3,
       "class": "verified",
       "evidence": {
-        "strength": "universal",
+        "strength": "concrete",
         "lean": [
           "addMonths_12_month"
         ],
@@ -3338,14 +3361,15 @@
           "property_classification_cutoffs"
         ],
         "refinement_kernel": "dates"
-      }
+      },
+      "note": "GAP: Hinnant calendar-day conversion is exercised in Kani, but addMonths_12_month does not model days_from_civil."
     },
     "backend-rs/crates/portfolio-exact/src/date.rs::days_in_month": {
       "sha256": "16ced4a8477aafb1c7a532a31eb74ef90f87f5735cf0bbf3bbc3ee1e8ec26b06",
       "branch_count": 5,
       "class": "verified",
       "evidence": {
-        "strength": "universal",
+        "strength": "concrete",
         "lean": [
           "addMonths_12_month"
         ],
@@ -3353,7 +3377,8 @@
           "property_dates_add_months_clamp"
         ],
         "refinement_kernel": "dates"
-      }
+      },
+      "note": "GAP: days_in_month table is exercised by Kani property_dates_add_months_clamp, but addMonths_12_month does not directly quantify over days_in_month."
     },
     "backend-rs/crates/portfolio-exact/src/date.rs::elss_lock_in_expiry": {
       "sha256": "8e2be98e27059447273f7b91af29dce18c061cb018bf30d93b69bcc9f4b33a02",
@@ -3724,21 +3749,15 @@
       "branch_count": 3,
       "class": "verified",
       "evidence": {
-        "strength": "universal",
+        "strength": "concrete",
         "lean": [
-          "deplete_conservation",
-          "deplete_cumulative_conservation",
-          "deplete_remaining_nonneg",
-          "deplete_consumed_nonneg",
-          "consumeLots_length",
-          "consumeLots_takes_earliest",
-          "consumeLots_continues_to_next"
+          "scenario_defensive_reversal_lots_purchase_and_redemption"
         ],
         "kani": [
-          "property_fifo_conservation",
-          "property_fifo_order"
+          "scenario_defensive_reversal_lots_purchase_and_redemption"
         ]
-      }
+      },
+      "note": "GAP: purchase-reversal path is not executed by property_fifo_conservation or property_fifo_order; covered by concrete reversal scenario."
     },
     "backend-rs/crates/portfolio-exact/src/fifo.rs::apply_redemption": {
       "sha256": "420c41e0fdf078d45dfdae8a93b9fcd20db2efa8e2479e8ed30c8431a045402d",
@@ -4506,7 +4525,7 @@
       "branch_count": 3,
       "class": "verified",
       "evidence": {
-        "strength": "universal",
+        "strength": "concrete",
         "lean": [
           "addMonths_12_month",
           "leap_day_anniversary_is_long_term"
@@ -4516,7 +4535,8 @@
           "property_dates_add_months_clamp"
         ],
         "refinement_kernel": "classification"
-      }
+      },
+      "note": "GAP: debt 24m/36m branches are not universally proved by addMonths_12_month (and leap_day_anniversary_is_long_term is concrete)."
     },
     "backend-rs/crates/portfolio-exact/src/tax/grandfathering.rs::calculate_gain_with_expenses": {
       "sha256": "e2d0a84d6e9726f7fe74b9f10f03c4b3f23418c914f50c5fb206fb4df9f79118",
@@ -4888,7 +4908,7 @@
       "branch_count": 0,
       "class": "verified",
       "evidence": {
-        "strength": "universal",
+        "strength": "concrete",
         "lean": [
           "isCheckpointDate_transaction",
           "isCheckpointDate_firstDay",
@@ -4902,14 +4922,15 @@
           "property_timeline_month_boundaries",
           "property_timeline_recent_window"
         ]
-      }
+      },
+      "note": "GAP: helper is not directly modeled in Lean Timeline.lean theorems; exercised indirectly by timeline Kani harnesses."
     },
     "backend-rs/crates/portfolio-exact/src/timeline.rs::civil_from_days": {
       "sha256": "1c153c9dfcf337913cb12cb35c19c186f12dede3d19313113f2679101fcf4213",
       "branch_count": 2,
       "class": "verified",
       "evidence": {
-        "strength": "universal",
+        "strength": "concrete",
         "lean": [
           "isCheckpointDate_transaction",
           "isCheckpointDate_firstDay",
@@ -4923,14 +4944,15 @@
           "property_timeline_month_boundaries",
           "property_timeline_recent_window"
         ]
-      }
+      },
+      "note": "GAP: Hinnant inverse calendar conversion is not modeled in Lean Timeline.lean theorems; exercised indirectly by timeline Kani harnesses."
     },
     "backend-rs/crates/portfolio-exact/src/timeline.rs::days_from_civil": {
       "sha256": "b4fe2ebd34d465a5100c11e89354200b9cbd37a3bd6ae33a340dccb57e94ed2b",
       "branch_count": 3,
       "class": "verified",
       "evidence": {
-        "strength": "universal",
+        "strength": "concrete",
         "lean": [
           "isCheckpointDate_transaction",
           "isCheckpointDate_firstDay",
@@ -4944,7 +4966,8 @@
           "property_timeline_month_boundaries",
           "property_timeline_recent_window"
         ]
-      }
+      },
+      "note": "GAP: Hinnant calendar-day conversion is not modeled in Lean Timeline.lean theorems; exercised indirectly by timeline Kani harnesses."
     },
     "backend-rs/crates/portfolio-exact/src/timeline.rs::is_checkpoint_date": {
       "sha256": "7a5426d59bfdcf55df7df128deeffb2a8d9e89b244b8f89aa2d0247a5d119191",
@@ -5000,7 +5023,7 @@
       "branch_count": 0,
       "class": "verified",
       "evidence": {
-        "strength": "universal",
+        "strength": "concrete",
         "lean": [
           "isCheckpointDate_transaction",
           "isCheckpointDate_firstDay",
@@ -5014,7 +5037,8 @@
           "property_timeline_month_boundaries",
           "property_timeline_recent_window"
         ]
-      }
+      },
+      "note": "GAP: weekday offset calculation is not modeled in Lean Timeline.lean theorems; exercised indirectly by timeline Kani harnesses."
     },
     "backend-rs/crates/portfolio-exact/src/xray.rs::WeightEntry::new": {
       "sha256": "471c862219bc8ae1d3b5cceca5d81cd9b921ef2af09a84d97984ab8a04ee81b0",
@@ -5027,7 +5051,7 @@
       "branch_count": 4,
       "class": "verified",
       "evidence": {
-        "strength": "universal",
+        "strength": "concrete",
         "lean": [
           "weightedOverlap_nonneg",
           "weightedOverlap_symmetry",
@@ -5038,14 +5062,15 @@
         "kani": [
           "property_xray_overlap_bounds_symmetry_self"
         ]
-      }
+      },
+      "note": "GAP: duplicate-stock aggregation loop is not directly proved symbolically (Lean/Kani cover single-entry overlap bounds and concrete scenarios)."
     },
     "backend-rs/crates/portfolio-exact/src/xray.rs::common_comes_before": {
       "sha256": "06d3e97417532cd6f1cbc3e2f45b6c7a0c541a0678a8c0290662ccd2931c947e",
       "branch_count": 2,
       "class": "verified",
       "evidence": {
-        "strength": "universal",
+        "strength": "concrete",
         "lean": [
           "weightedOverlap_nonneg",
           "weightedOverlap_symmetry",
@@ -5056,7 +5081,8 @@
         "kani": [
           "property_xray_overlap_bounds_symmetry_self"
         ]
-      }
+      },
+      "note": "GAP: common-stock display comparator is not modeled in Lean Xray.lean or exercised symbolically in Kani."
     },
     "backend-rs/crates/portfolio-exact/src/xray.rs::distribute_basis_points": {
       "sha256": "b36787ee156c99fc2d454dc0cc25a9a1f7088582987637e1372703387ba9486c",
@@ -5150,7 +5176,7 @@
       "branch_count": 1,
       "class": "verified",
       "evidence": {
-        "strength": "universal",
+        "strength": "concrete",
         "lean": [
           "weightedOverlap_nonneg",
           "weightedOverlap_symmetry",
@@ -5161,7 +5187,8 @@
         "kani": [
           "property_xray_overlap_bounds_symmetry_self"
         ]
-      }
+      },
+      "note": "GAP: common-stock insertion sort is not modeled in Lean Xray.lean or exercised symbolically in Kani."
     },
     "backend-rs/crates/portfolio-exact/src/xray.rs::weighted_four": {
       "sha256": "d4a6635f1b632488ee4b7c72c34e0dee1f7f2d28453f752d48fa4ae98a4fdd47",
