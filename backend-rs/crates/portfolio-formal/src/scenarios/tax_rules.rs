@@ -957,10 +957,10 @@ fn property_equity_category_monotone() {
     kani::assume(share_low >= -100 && share_low <= share_high && share_high <= 10_000);
     kani::assume(threshold >= -100 && threshold <= 10_100);
     if equity_category_eligible(i128::from(share_low), i128::from(threshold)) {
-        assert!(equity_category_eligible(
-            i128::from(share_high),
-            i128::from(threshold)
-        ));
+        assert_eq!(
+            equity_category_eligible(i128::from(share_high), i128::from(threshold)),
+            true
+        );
     }
 }
 
