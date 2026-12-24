@@ -43,6 +43,7 @@ mobile/ios/
 !backend-rs/formal/data/
 !backend-rs/formal/data/*.json
 !backend-rs/formal/refinement/*.json
+!backend-rs/formal/domain_logic_registry.json
 # Lean dependency manifest is required by lean-action / lake in CI.
 !backend-rs/formal/lean/lake-manifest.json
 !*.toml

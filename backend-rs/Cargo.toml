@@ -9,6 +9,7 @@ members = [
     "crates/portfolio-cli",
     "crates/portfolio-exact",
     "crates/portfolio-formal",
+    "crates/formal-logic-gate",
 ]
 
 [workspace.package]

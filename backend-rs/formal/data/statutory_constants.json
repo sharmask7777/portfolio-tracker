@@ -45,5 +45,43 @@
   "section_112a_exemption": {
     "pre_budget_2024_paise": 10000000,
     "budget_2024_paise": 12500000
-  }
+  },
+  "regime_packs": [
+    {
+      "id": "pre_budget_2018",
+      "effective_from": "2001-04-01",
+      "effective_to": "2018-01-31",
+      "equity_stcg_rate": [3, 20],
+      "equity_ltcg_rate": [0, 1],
+      "debt_ltcg_rate": [1, 5],
+      "debt_indexation": true,
+      "section_112a_exemption_paise": 0,
+      "holding_months_equity": 12,
+      "holding_months_debt": 36
+    },
+    {
+      "id": "post_gf_pre_budget_2024",
+      "effective_from": "2018-02-01",
+      "effective_to": "2024-07-22",
+      "equity_stcg_rate": [3, 20],
+      "equity_ltcg_rate": [1, 10],
+      "debt_ltcg_rate": [1, 5],
+      "debt_indexation": true,
+      "section_112a_exemption_paise": 10000000,
+      "holding_months_equity": 12,
+      "holding_months_debt": 36
+    },
+    {
+      "id": "budget_2024_current",
+      "effective_from": "2024-07-23",
+      "effective_to": null,
+      "equity_stcg_rate": [1, 5],
+      "equity_ltcg_rate": [1, 8],
+      "debt_ltcg_rate": [1, 8],
+      "debt_indexation": false,
+      "section_112a_exemption_paise": 12500000,
+      "holding_months_equity": 12,
+      "holding_months_debt": 24
+    }
+  ]
 }

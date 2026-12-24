@@ -92,3 +92,69 @@ pub const EXEMPTION_LIMIT_PRE_BUDGET_2024: Paise = 10000000;
 /// Section 112A exemption limit in paise.
 #[rustfmt::skip]
 pub const EXEMPTION_LIMIT_BUDGET_2024: Paise = 12500000;
+
+/// Effective-date-versioned Indian capital-gains statutory regime pack.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RegimePack {
+    /// Stable regime identifier.
+    pub id: &'static str,
+    /// Inclusive start date of the regime.
+    pub effective_from: CivilDate,
+    /// Inclusive end date of the regime, or `None` when open-ended.
+    pub effective_to: Option<CivilDate>,
+    /// Equity short-term capital gains tax rate.
+    pub equity_stcg_rate: Rate,
+    /// Equity long-term capital gains tax rate.
+    pub equity_ltcg_rate: Rate,
+    /// Debt long-term capital gains tax rate for pre-Section 50AA lots.
+    pub debt_ltcg_rate: Rate,
+    /// Whether CII indexation applies to debt LTCG in this regime.
+    pub debt_indexation: bool,
+    /// Annual Section 112A exemption limit in paise.
+    pub section_112a_exemption_paise: Paise,
+    /// Equity LTCG holding-period threshold in calendar months.
+    pub holding_months_equity: u32,
+    /// Debt LTCG holding-period threshold in calendar months.
+    pub holding_months_debt: u32,
+}
+
+/// Effective-date-versioned statutory regime packs ordered chronologically.
+#[rustfmt::skip]
+pub const REGIME_PACKS: &[RegimePack] = &[
+    RegimePack {
+        id: "pre_budget_2018",
+        effective_from: CivilDate::new(2001, 4, 1),
+        effective_to: Some(CivilDate::new(2018, 1, 31)),
+        equity_stcg_rate: Rate { numerator: 3, denominator: 20 },
+        equity_ltcg_rate: Rate { numerator: 0, denominator: 1 },
+        debt_ltcg_rate: Rate { numerator: 1, denominator: 5 },
+        debt_indexation: true,
+        section_112a_exemption_paise: 0,
+        holding_months_equity: 12,
+        holding_months_debt: 36,
+    },
+    RegimePack {
+        id: "post_gf_pre_budget_2024",
+        effective_from: CivilDate::new(2018, 2, 1),
+        effective_to: Some(CivilDate::new(2024, 7, 22)),
+        equity_stcg_rate: Rate { numerator: 3, denominator: 20 },
+        equity_ltcg_rate: Rate { numerator: 1, denominator: 10 },
+        debt_ltcg_rate: Rate { numerator: 1, denominator: 5 },
+        debt_indexation: true,
+        section_112a_exemption_paise: 10000000,
+        holding_months_equity: 12,
+        holding_months_debt: 36,
+    },
+    RegimePack {
+        id: "budget_2024_current",
+        effective_from: CivilDate::new(2024, 7, 23),
+        effective_to: None,
+        equity_stcg_rate: Rate { numerator: 1, denominator: 5 },
+        equity_ltcg_rate: Rate { numerator: 1, denominator: 8 },
+        debt_ltcg_rate: Rate { numerator: 1, denominator: 8 },
+        debt_indexation: false,
+        section_112a_exemption_paise: 12500000,
+        holding_months_equity: 12,
+        holding_months_debt: 24,
+    },
+];

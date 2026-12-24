@@ -51,7 +51,7 @@ Database initialization is self-healing on startup via `portfolio_db::init_schem
 ## 🏛️ Workspace Architecture
 
 ### Rust Backend (`backend-rs`)
-Organized as an 8-crate Cargo workspace following hexagonal architecture:
+Organized as a 9-crate Cargo workspace following hexagonal architecture:
 1. **`portfolio-core`**: Pure, synchronous, deterministic domain engine (**Zero-I/O** — no database, network, async runtime, or filesystem access; `#![forbid(unsafe_code)]`). Handles holdings aggregation, FIFO lot depletion, Section 112A/111A/50AA/55(2)(ac) tax rules, Brent's method XIRR, CAGR, and Jaccard overlap.
 2. **`portfolio-db`**: SQLx PostgreSQL persistence layer (`PortfolioRepository`, `TransactionRepository`, `FamilyRepository`) plus `InMemoryDatabase` for fast Docker-free hermetic testing.
 3. **`portfolio-api`**: Axum REST API gateway with camelCase JSON contract parity, JWT authentication, and CORS.
@@ -60,6 +60,7 @@ Organized as an 8-crate Cargo workspace following hexagonal architecture:
 6. **`portfolio-exact`**: Pure fixed-width integer/rational kernels shared by `portfolio-core`/`portfolio-worker` (banker's rounding, civil dates, statutory tax, FIFO, X-Ray/catalog, performance guards, timeline/decision rules); Zero-I/O, `#![forbid(unsafe_code)]`, with no `rust_decimal`, `chrono`, `serde`, or async dependencies.
 7. **`portfolio-formal`**: `#[cfg(kani)]` bounded Kani verification harnesses over `portfolio-exact` and pure decision kernels (generated scenario harnesses + domain properties), never executing decimal arithmetic.
 8. **`portfolio-cli`**: Agent-native CLI and REPL for deterministic capital gains tax, performance/XIRR, X-Ray/overlap, CAS parsing/anonymization, synthetic mock scenarios, stateful planning sessions, and repository quality gatekeeping.
+9. **`formal-logic-gate`**: `syn`-based AST fingerprinter producing normalized SHA-256 hashes and branch counts for `portfolio-exact`, `portfolio-core`, and `portfolio-worker/src/jobs/timeline_policy.rs` to enforce `domain_logic_registry.json`.
 
 ### Web Frontend (`frontend`) & Shared View Core (`packages/core-view`)
 - React, TypeScript, Vite, Recharts, Lucide Icons.
@@ -86,7 +87,8 @@ Portfolio Tracker enforces strict static verification across all workspaces so b
   git diff --exit-code frontend/src/types/generated mobile/src/types/generated
   ```
 - **12-Stage Backend Gate (`backend-rs/scripts/verify.sh`):** `cargo fmt --check`, `cargo check --workspace --all-targets`, `cargo clippy --workspace --all-targets -- -D warnings`, `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps`, `cargo test --workspace`, `cargo deny check`, `cargo machete`, Lean 4 proofs + scenario registry gate (`./scripts/verify-formal.sh lean`), Kani bounded verification (`./scripts/verify-formal.sh kani`), differential parity harness, TypeScript contract bindings drift gate, and privacy guardrail. `--skip-formal` skips stages 8-9 for CI's main `test` job; CI's dedicated `formal-verification` job runs Lean 4.37.1 (`axiom-audit`) and Kani 0.68.0 on every push/PR. Install pinned tools locally with `bash backend-rs/scripts/setup-formal-tools.sh`.
-- **Lean 4.37.1 / Kani 0.68.0 Formal Scenario Layer:** All **113** named domain scenarios have a manifest entry, generated Lean 4 certificate, and Kani harness over `portfolio-exact` kernels, backed by a **650-case** Lean↔Rust refinement corpus and statutory SSOT constants (see [backend-rs/formal/README.md](backend-rs/formal/README.md)). Lean rejects `sorry`/`admit`/`native_decide`/custom `axiom`; Kani harnesses never reach `rust_decimal`/`chrono`/`serde`/formatting/allocation code or unbounded loops (full 139-harness suite ~11–12 min with `--jobs 2`). Never edit oracle assertions or tolerances to pass formal checks; generated Lean/Rust files are committed and verified with `--check`.
+- **Lean 4.37.1 / Kani 0.68.0 Formal Scenario Layer:** All **113** named domain scenarios have a manifest entry, generated Lean 4 certificate, and Kani harness over `portfolio-exact` kernels, backed by a **650-case** Lean↔Rust refinement corpus and statutory SSOT constants (see [backend-rs/formal/README.md](backend-rs/formal/README.md)). Lean rejects `sorry`/`admit`/`native_decide`/custom `axiom`; Kani harnesses never reach `rust_decimal`/`chrono`/`serde`/formatting/allocation code or unbounded loops (full 144-harness suite ~11–12 min with `--jobs 2`). Never edit oracle assertions or tolerances to pass formal checks; generated Lean/Rust files are committed and verified with `--check`.
+- **Static Domain Logic Registry (`backend-rs/formal/domain_logic_registry.json`):** `scripts/formal/check_domain_logic_registry.py` (backed by `formal-logic-gate`) enforces **531/531** fingerprinted items (`215` `verified` [`52` `universal` / `163` `concrete`], `73` `adapter_delegates_to_exact`, `243` `non_math`) with closed `non_math` reasons (`builder`, `getter_accessor`, `display_format`, `serde_conversion`, `type_wrapper`, `error_mapping`, `logging_telemetry`). Run `--update-hashes` to refresh `sha256` on already-classified entries only (it refuses to auto-classify new items or touch stale entries); CI PR runs add `--advisory-diff "origin/${{ github.base_ref }}"` to warn when verified hashes change without cited proof-file diffs.
 
 ### TypeScript Frontend & Mobile Guardrails
 - **Zero-Any & Compiler Rigor (`tsconfig.app.json`):** `strict: true`, `noImplicitAny: true`, `noUncheckedIndexedAccess: true`, `exactOptionalPropertyTypes: true`.
@@ -126,7 +128,10 @@ python3 scripts/check-view-layer-boundaries.py
 (cd backend-rs && ./scripts/verify-formal.sh kani)
 # Or run both formal stages via root scripts: pnpm run verify:formal (all), pnpm run verify:formal:lean, pnpm run verify:formal:kani
 # The formal stages also run the generator drift check + self-test, registry self-test,
-# source-coverage policy and obligation-evidence gate
+# source-coverage policy, obligation-evidence gate, and domain-logic registry gate
+# (--self-test / --check after building formal-logic-gate)
+# Refresh hashes on already-classified domain_logic_registry.json entries only:
+python3 scripts/formal/check_domain_logic_registry.py --update-hashes
 # Refinement certificates: regenerate and check the Lean/Rust shared corpus
 python3 scripts/formal/generate_refinement_vectors.py --check
 # Install pinned Lean 4.37.1 / Kani 0.68.0 tools: bash backend-rs/scripts/setup-formal-tools.sh

@@ -9,7 +9,9 @@ pub mod classification;
 pub mod grandfathering;
 pub mod itr;
 pub mod loss_setoff;
+pub mod regulatory;
 pub mod rules;
+pub mod slabs;
 
 pub use advance::{
     AnnualTotals, GainPoint, QuarterTotals, SectionPoint, SectionTotals, aggregate_section_totals,
@@ -26,10 +28,18 @@ pub use itr::{
     check_itr_invariants, check_table_f_quarter, section_112a_exemption_limit,
 };
 pub use loss_setoff::apply_capital_loss_set_off_with_slab;
+pub use regulatory::{
+    dtaa_credit_cap_paise, equity_category_eligible, lrs_tcs_paise,
+    sgb_redemption_taxable_gain_paise,
+};
 pub use rules::{
     ExitLoadCategory, SellSimulationInput, SellSimulationNumeric, elss_lock_in_expiry_date,
     elss_lock_in_expiry_kernel, exit_load_amount, exit_load_rate, harvest_cap, harvestable_gain,
     is_lot_locked, simulate_sell_numeric,
+};
+pub use slabs::{
+    apply_section_87a_rebate_paise, apply_surcharge_and_cess_paise,
+    compute_new_regime_slab_tax_paise, compute_surcharge_rate_bps,
 };
 
 use crate::arithmetic::{KernelError, Rate};
