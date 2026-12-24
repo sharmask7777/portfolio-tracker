@@ -60,4 +60,53 @@ def cessDenominator : Int := 25
 def exemptionLimitPreBudget2024 : Int := 10000000
 def exemptionLimitBudget2024 : Int := 12500000
 
+/-- Generated raw statutory regime pack (lifted to `CivilDate` in `Tax.Regimes`). -/
+structure GeneratedRegimePack where
+  id : String
+  effectiveFrom : Int × Int × Int
+  effectiveTo : Option (Int × Int × Int)
+  equityStcgRate : Int × Int
+  equityLtcgRate : Int × Int
+  debtLtcgRate : Int × Int
+  debtIndexation : Bool
+  section112aExemptionPaise : Int
+  holdingMonthsEquity : Int
+  holdingMonthsDebt : Int
+deriving DecidableEq, Repr
+
+/-- Effective-date-versioned statutory regime packs ordered chronologically. -/
+def regimePacks : List GeneratedRegimePack :=
+  [
+  { id := "pre_budget_2018",
+    effectiveFrom := (2001, 4, 1),
+    effectiveTo := some (2018, 1, 31),
+    equityStcgRate := (3, 20),
+    equityLtcgRate := (0, 1),
+    debtLtcgRate := (1, 5),
+    debtIndexation := true,
+    section112aExemptionPaise := 0,
+    holdingMonthsEquity := 12,
+    holdingMonthsDebt := 36 },
+  { id := "post_gf_pre_budget_2024",
+    effectiveFrom := (2018, 2, 1),
+    effectiveTo := some (2024, 7, 22),
+    equityStcgRate := (3, 20),
+    equityLtcgRate := (1, 10),
+    debtLtcgRate := (1, 5),
+    debtIndexation := true,
+    section112aExemptionPaise := 10000000,
+    holdingMonthsEquity := 12,
+    holdingMonthsDebt := 36 },
+  { id := "budget_2024_current",
+    effectiveFrom := (2024, 7, 23),
+    effectiveTo := none,
+    equityStcgRate := (1, 5),
+    equityLtcgRate := (1, 8),
+    debtLtcgRate := (1, 8),
+    debtIndexation := false,
+    section112aExemptionPaise := 12500000,
+    holdingMonthsEquity := 12,
+    holdingMonthsDebt := 24 }
+  ]
+
 end PortfolioSpec.Generated.Statutory

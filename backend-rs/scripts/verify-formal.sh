@@ -70,6 +70,14 @@ echo ""
 echo "▶ Domain Logic Registry Gate"
 python3 scripts/formal/check_domain_logic_registry.py --check
 
+echo ""
+echo "▶ Doc-Count Drift Gate Self-Test"
+python3 scripts/formal/check_doc_counts.py --self-test
+
+echo ""
+echo "▶ Doc-Count Drift Gate"
+python3 scripts/formal/check_doc_counts.py --check
+
 if [ "${MODE}" = "all" ] || [ "${MODE}" = "lean" ]; then
   echo ""
   echo "▶ Lean 4 Toolchain Check"

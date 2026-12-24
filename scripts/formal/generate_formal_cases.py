@@ -11,7 +11,7 @@ import re
 import shutil
 import sys
 import tempfile
-from datetime import date
+from datetime import date, timedelta
 from fractions import Fraction
 from pathlib import Path
 
@@ -4434,6 +4434,74 @@ def load_statutory_constants() -> dict:
     return json.loads(STATUTORY_SOURCE.read_text(encoding="utf-8"))
 
 
+REGIME_PACK_KEYS = {
+    "id",
+    "effective_from",
+    "effective_to",
+    "equity_stcg_rate",
+    "equity_ltcg_rate",
+    "debt_ltcg_rate",
+    "debt_indexation",
+    "section_112a_exemption_paise",
+    "holding_months_equity",
+    "holding_months_debt",
+}
+
+
+def _is_nonneg_int(value: object) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and value >= 0
+
+
+def _validate_rate_pair(label: str, value: object) -> None:
+    if (
+        not isinstance(value, list)
+        or len(value) != RATE_PART_COUNT
+        or not all(isinstance(part, int) and not isinstance(part, bool) for part in value)
+        or value[0] < 0
+        or value[1] <= 0
+    ):
+        raise ValueError(
+            f"Statutory rate {label!r} must be [non-negative numerator, positive denominator]: {value!r}"
+        )
+
+
+def _validate_regime_packs(packs: object) -> None:
+    if not isinstance(packs, list) or not packs:
+        raise ValueError("Statutory constants missing non-empty 'regime_packs' array")
+    seen_ids: set[str] = set()
+    prev_end: date | None = None
+    for idx, pack in enumerate(packs):
+        if not isinstance(pack, dict) or set(pack) != REGIME_PACK_KEYS:
+            raise ValueError(f"Regime pack {idx} keys must be exactly {sorted(REGIME_PACK_KEYS)}")
+        pack_id = pack["id"]
+        if not isinstance(pack_id, str) or not pack_id or pack_id in seen_ids:
+            raise ValueError(f"Regime pack {idx} has invalid or duplicate id: {pack_id!r}")
+        seen_ids.add(pack_id)
+        start = date(*parse_date(pack["effective_from"]))
+        if idx > 0 and (prev_end is None or start != prev_end + timedelta(days=1)):
+            raise ValueError(f"Regime pack {pack_id!r} is not contiguous with previous pack")
+        raw_end = pack["effective_to"]
+        if raw_end is None:
+            if idx != len(packs) - 1:
+                raise ValueError(f"Open-ended regime pack {pack_id!r} must be the last entry")
+            prev_end = None
+        else:
+            end = date(*parse_date(raw_end))
+            if end < start:
+                raise ValueError(f"Regime pack {pack_id!r} ends before effective_from")
+            prev_end = end
+        for rate_key in ("equity_stcg_rate", "equity_ltcg_rate", "debt_ltcg_rate"):
+            _validate_rate_pair(f"{pack_id}.{rate_key}", pack[rate_key])
+        if not isinstance(pack["debt_indexation"], bool):
+            raise ValueError(f"Regime pack {pack_id!r} debt_indexation must be a boolean")
+        if not _is_nonneg_int(pack["section_112a_exemption_paise"]):
+            raise ValueError(f"Regime pack {pack_id!r} exemption must be a non-negative integer")
+        for month_key in ("holding_months_equity", "holding_months_debt"):
+            months = pack[month_key]
+            if not _is_nonneg_int(months) or months == 0:
+                raise ValueError(f"Regime pack {pack_id!r} {month_key} must be a positive integer")
+
+
 def validate_statutory(data: dict) -> None:
     if data.get("version") != 1:
         raise ValueError(f"Unsupported statutory constants version: {data.get('version')!r}")
@@ -4464,21 +4532,122 @@ def validate_statutory(data: dict) -> None:
     if not isinstance(rates, dict) or set(rates) != set(STATUTORY_RATE_KEYS):
         raise ValueError(f"Statutory tax rate keys must be exactly {sorted(STATUTORY_RATE_KEYS)}")
     for key, value in {**rates, "cess": data.get("cess_rate")}.items():
-        if (
-            not isinstance(value, list)
-            or len(value) != RATE_PART_COUNT
-            or not all(isinstance(part, int) for part in value)
-            or value[1] <= 0
-        ):
-            raise ValueError(
-                f"Statutory rate {key!r} must be [numerator, positive denominator]: {value!r}"
-            )
+        _validate_rate_pair(key, value)
     exemption = data.get("section_112a_exemption")
     if not isinstance(exemption, dict):
         raise ValueError("Statutory constants missing 'section_112a_exemption'")
     for key in ("pre_budget_2024_paise", "budget_2024_paise"):
-        if not isinstance(exemption.get(key), int) or exemption[key] < 0:
+        if not _is_nonneg_int(exemption.get(key)):
             raise ValueError(f"Section 112A exemption {key!r} must be a non-negative integer")
+    _validate_regime_packs(data.get("regime_packs"))
+
+
+def _render_rust_regime_packs(packs: list[dict]) -> list[str]:
+    lines = [
+        "/// Effective-date-versioned Indian capital-gains statutory regime pack.",
+        "#[derive(Debug, Clone, Copy, PartialEq, Eq)]",
+        "pub struct RegimePack {",
+        "    /// Stable regime identifier.",
+        "    pub id: &'static str,",
+        "    /// Inclusive start date of the regime.",
+        "    pub effective_from: CivilDate,",
+        "    /// Inclusive end date of the regime, or `None` when open-ended.",
+        "    pub effective_to: Option<CivilDate>,",
+        "    /// Equity short-term capital gains tax rate.",
+        "    pub equity_stcg_rate: Rate,",
+        "    /// Equity long-term capital gains tax rate.",
+        "    pub equity_ltcg_rate: Rate,",
+        "    /// Debt long-term capital gains tax rate for pre-Section 50AA lots.",
+        "    pub debt_ltcg_rate: Rate,",
+        "    /// Whether CII indexation applies to debt LTCG in this regime.",
+        "    pub debt_indexation: bool,",
+        "    /// Annual Section 112A exemption limit in paise.",
+        "    pub section_112a_exemption_paise: Paise,",
+        "    /// Equity LTCG holding-period threshold in calendar months.",
+        "    pub holding_months_equity: u32,",
+        "    /// Debt LTCG holding-period threshold in calendar months.",
+        "    pub holding_months_debt: u32,",
+        "}",
+        "",
+        "/// Effective-date-versioned statutory regime packs ordered chronologically.",
+        "#[rustfmt::skip]",
+        "pub const REGIME_PACKS: &[RegimePack] = &[",
+    ]
+    for pack in packs:
+        sy, sm, sd = parse_date(pack["effective_from"])
+        if pack["effective_to"] is None:
+            end_expr = "None"
+        else:
+            ey, em, ed = parse_date(pack["effective_to"])
+            end_expr = f"Some(CivilDate::new({ey}, {em}, {ed}))"
+        eq_stcg_n, eq_stcg_d = pack["equity_stcg_rate"]
+        eq_ltcg_n, eq_ltcg_d = pack["equity_ltcg_rate"]
+        dt_ltcg_n, dt_ltcg_d = pack["debt_ltcg_rate"]
+        lines.extend(
+            [
+                "    RegimePack {",
+                f"        id: {json.dumps(pack['id'])},",
+                f"        effective_from: CivilDate::new({sy}, {sm}, {sd}),",
+                f"        effective_to: {end_expr},",
+                f"        equity_stcg_rate: Rate {{ numerator: {eq_stcg_n}, denominator: {eq_stcg_d} }},",
+                f"        equity_ltcg_rate: Rate {{ numerator: {eq_ltcg_n}, denominator: {eq_ltcg_d} }},",
+                f"        debt_ltcg_rate: Rate {{ numerator: {dt_ltcg_n}, denominator: {dt_ltcg_d} }},",
+                f"        debt_indexation: {rust_bool(pack['debt_indexation'])},",
+                f"        section_112a_exemption_paise: {pack['section_112a_exemption_paise']},",
+                f"        holding_months_equity: {pack['holding_months_equity']},",
+                f"        holding_months_debt: {pack['holding_months_debt']},",
+                "    },",
+            ]
+        )
+    lines.extend(["];", ""])
+    return lines
+
+
+def _render_lean_regime_packs(packs: list[dict]) -> list[str]:
+    lines = [
+        "/-- Generated raw statutory regime pack (lifted to `CivilDate` in `Tax.Regimes`). -/",
+        "structure GeneratedRegimePack where",
+        "  id : String",
+        "  effectiveFrom : Int × Int × Int",
+        "  effectiveTo : Option (Int × Int × Int)",
+        "  equityStcgRate : Int × Int",
+        "  equityLtcgRate : Int × Int",
+        "  debtLtcgRate : Int × Int",
+        "  debtIndexation : Bool",
+        "  section112aExemptionPaise : Int",
+        "  holdingMonthsEquity : Int",
+        "  holdingMonthsDebt : Int",
+        "deriving DecidableEq, Repr",
+        "",
+        "/-- Effective-date-versioned statutory regime packs ordered chronologically. -/",
+        "def regimePacks : List GeneratedRegimePack :=",
+    ]
+    entries: list[str] = []
+    for pack in packs:
+        sy, sm, sd = parse_date(pack["effective_from"])
+        if pack["effective_to"] is None:
+            end_expr = "none"
+        else:
+            ey, em, ed = parse_date(pack["effective_to"])
+            end_expr = f"some ({ey}, {em}, {ed})"
+        eq_stcg_n, eq_stcg_d = pack["equity_stcg_rate"]
+        eq_ltcg_n, eq_ltcg_d = pack["equity_ltcg_rate"]
+        dt_ltcg_n, dt_ltcg_d = pack["debt_ltcg_rate"]
+        entries.append(
+            f"  {{ id := {json.dumps(pack['id'])},\n"
+            f"    effectiveFrom := ({sy}, {sm}, {sd}),\n"
+            f"    effectiveTo := {end_expr},\n"
+            f"    equityStcgRate := ({eq_stcg_n}, {eq_stcg_d}),\n"
+            f"    equityLtcgRate := ({eq_ltcg_n}, {eq_ltcg_d}),\n"
+            f"    debtLtcgRate := ({dt_ltcg_n}, {dt_ltcg_d}),\n"
+            f"    debtIndexation := {lean_bool(pack['debt_indexation'])},\n"
+            f"    section112aExemptionPaise := {pack['section_112a_exemption_paise']},\n"
+            f"    holdingMonthsEquity := {pack['holding_months_equity']},\n"
+            f"    holdingMonthsDebt := {pack['holding_months_debt']} }}"
+        )
+    lines.append("  [\n" + ",\n".join(entries) + "\n  ]")
+    lines.append("")
+    return lines
 
 
 def render_statutory_rust(data: dict) -> str:
@@ -4551,6 +4720,7 @@ def render_statutory_rust(data: dict) -> str:
                 "",
             ]
         )
+    lines.extend(_render_rust_regime_packs(data["regime_packs"]))
     return "\n".join(lines)
 
 
@@ -4607,9 +4777,10 @@ def render_statutory_lean(data: dict) -> str:
             f"def exemptionLimitPreBudget2024 : Int := {data['section_112a_exemption']['pre_budget_2024_paise']}",
             f"def exemptionLimitBudget2024 : Int := {data['section_112a_exemption']['budget_2024_paise']}",
             "",
-            "end PortfolioSpec.Generated.Statutory",
         ]
     )
+    lines.extend(_render_lean_regime_packs(data["regime_packs"]))
+    lines.append("end PortfolioSpec.Generated.Statutory")
     return "\n".join(lines)
 
 

@@ -7,6 +7,7 @@ import PortfolioSpec.Tax.Grandfathering
 import PortfolioSpec.Tax.LossSetOff
 import PortfolioSpec.Tax.AdvanceTax
 import PortfolioSpec.Tax.Rules
+import PortfolioSpec.Tax.Regimes
 import PortfolioSpec.Xray
 import PortfolioSpec.Timeline
 import PortfolioSpec.CrossDomain
