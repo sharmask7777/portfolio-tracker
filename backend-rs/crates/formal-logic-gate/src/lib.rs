@@ -505,10 +505,8 @@ fn cfg_is_test_only(meta: &Meta) -> bool {
             };
             if list.path.is_ident("all") {
                 args.iter().any(cfg_is_test_only)
-            } else if list.path.is_ident("any") {
-                !args.is_empty() && args.iter().all(cfg_is_test_only)
             } else {
-                false
+                list.path.is_ident("any") && !args.is_empty() && args.iter().all(cfg_is_test_only)
             }
         }
         Meta::NameValue(_) => false,
