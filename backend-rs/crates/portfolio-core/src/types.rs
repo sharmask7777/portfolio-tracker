@@ -1153,4 +1153,56 @@ mod legacy_coverage_tests {
         assert!(Units::ZERO.is_zero());
         assert!(Units::new(Decimal::from(-1)).is_negative());
     }
+
+    #[test]
+    fn rounding_matches_portfolio_exact_bankers_rounding() {
+        // Explicit half-to-even ties (positive and negative) at Money (2dp), Units (4dp), Nav (4dp).
+        for (raw_str, expected_money, expected_units) in [
+            ("1.005", "1.00", "1.0050"),
+            ("1.015", "1.02", "1.0150"),
+            ("-1.005", "-1.00", "-1.0050"),
+            ("-1.015", "-1.02", "-1.0150"),
+            ("0.00005", "0.00", "0.0000"),
+            ("0.00015", "0.00", "0.0002"),
+            ("-0.00005", "0.00", "0.0000"),
+            ("-0.00015", "0.00", "-0.0002"),
+        ] {
+            let d = Decimal::from_str_exact(raw_str).unwrap();
+            assert_eq!(
+                Money::new(d).to_decimal(),
+                Decimal::from_str_exact(expected_money).unwrap()
+            );
+            assert_eq!(
+                Units::new(d).to_decimal(),
+                Decimal::from_str_exact(expected_units).unwrap()
+            );
+            assert_eq!(
+                Nav::new(d).to_decimal(),
+                Decimal::from_str_exact(expected_units).unwrap()
+            );
+        }
+
+        // Seeded randomized parity check against portfolio_exact::arithmetic::round_div_nearest_even.
+        let mut state: u64 = 0x5EED_CAFE_1234_5678;
+        for _ in 0..256 {
+            state = state
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            let num = ((state >> 16) as i32) as i128;
+            let raw_dec = Decimal::from_i128_with_scale(num, 6);
+
+            let expected_paise =
+                portfolio_exact::arithmetic::round_div_nearest_even(num, 10_000).unwrap();
+            assert_eq!(
+                Money::new(raw_dec).to_decimal(),
+                Decimal::from_i128_with_scale(expected_paise, 2)
+            );
+
+            let expected_4dp =
+                portfolio_exact::arithmetic::round_div_nearest_even(num, 100).unwrap();
+            let expected_4dp_dec = Decimal::from_i128_with_scale(expected_4dp, 4);
+            assert_eq!(Units::new(raw_dec).to_decimal(), expected_4dp_dec);
+            assert_eq!(Nav::new(raw_dec).to_decimal(), expected_4dp_dec);
+        }
+    }
 }

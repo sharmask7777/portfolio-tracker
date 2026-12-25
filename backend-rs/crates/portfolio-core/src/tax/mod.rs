@@ -1385,7 +1385,7 @@ pub fn generate_itr_schedule_cg_csv(report: &TaxReport) -> String {
             d.buy_date.to_string(),
             d.sell_date.to_string(),
             d.units.to_decimal().to_string(),
-            (d.sell_date - d.buy_date).num_days().to_string(),
+            d.holding_period_days.to_string(),
             format!("{:?}", d.holding_type),
             format!("{:?}", d.tax_type),
             sanitize_csv_cell(&d.section.to_string()),
@@ -2313,6 +2313,21 @@ mod tests {
         report.financial_year = "2024-25".to_string();
         let csv = generate_itr_schedule_cg_csv(&report);
         assert_ne!(csv.len(), 0);
+        // Assert exported HoldingDays column uses RealizedGain.holding_period_days (100),
+        // not a recomputed (sell_date - buy_date).num_days() (1674).
+        let mut csv_with_lot = report.clone();
+        csv_with_lot
+            .summary
+            .realized
+            .details
+            .push(sample_realized_gain(
+                TaxSection::Sec112A12_5,
+                money("50"),
+                None,
+            ));
+        let csv_out = generate_itr_schedule_cg_csv(&csv_with_lot);
+        let row_cols: Vec<&str> = csv_out.lines().nth(1).unwrap().split(',').collect();
+        assert_eq!(row_cols[11], "100");
 
         if let Some(ref mut tf) = report.summary.table_f
             && let Some(q) = tf.quarters.values_mut().next()
