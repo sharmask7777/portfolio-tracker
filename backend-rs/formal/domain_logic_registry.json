@@ -1609,7 +1609,7 @@
       "note": "GAP: duplicate Euclid GCD helper used by decimal_to_rate; not directly invoked by Lean/Kani."
     },
     "backend-rs/crates/portfolio-core/src/tax/mod.rs::generate_itr_schedule_cg_csv": {
-      "sha256": "754961fb94401162b305a8fb7b3d2cd1d5e91360ed5fcf73848eda356a8aa4a0",
+      "sha256": "92298c40db45f20de56edb2e3d3d83aaa52b3cc37acff121d60137619e00c472",
       "branch_count": 0,
       "class": "non_math",
       "reason": "display_format",
@@ -1813,8 +1813,8 @@
       "delegates_to": "backend-rs/crates/portfolio-exact/src/tax/rules.rs::exit_load_amount"
     },
     "backend-rs/crates/portfolio-core/src/tax/rules.rs::get_exit_load_legacy": {
-      "sha256": "d5b6780c344c3cd20843094c6192a8f1ffec64f28fdba7b28598c723d71b0a96",
-      "branch_count": 24,
+      "sha256": "bf1ef1028a7165254145441877c6a9b7101b57ecc3a1fc5846618dea25c762a2",
+      "branch_count": 23,
       "class": "verified",
       "evidence": {
         "strength": "concrete",

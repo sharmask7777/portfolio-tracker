@@ -383,11 +383,6 @@ fn get_exit_load_legacy(
         return Money::ZERO;
     }
 
-    // Overnight funds: 0%
-    if lower.contains("overnight") {
-        return Money::ZERO;
-    }
-
     // Standard Equity rule: 1% if sold within 1 year (365 days)
     if is_equity(asset_type, asset_name) {
         if diff_days < HOLDING_DAYS_EQUITY_LTCG {
