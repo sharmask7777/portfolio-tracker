@@ -55,7 +55,7 @@ elif ! curl -sf http://localhost:8080/health >/dev/null 2>&1 && ! curl -sf http:
     done
     curl -sf -X POST http://localhost:8080/api/auth/register \
       -H "Content-Type: application/json" \
-      -d '{"email":"admin@example.com","password":"password123"}' >/dev/null 2>&1 || true
+      -d '{"email":"synthetic.master@example.com","password":"password123"}' >/dev/null 2>&1 || true
     echo "✅ Backend API server is active on port 8080."
 fi
 

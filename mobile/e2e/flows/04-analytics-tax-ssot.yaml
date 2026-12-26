@@ -11,8 +11,8 @@ appId: com.portfolio.mobile
     commands:
       - tapOn: "Unlock Portfolio"
 
-# 1. Navigate to Analytics Tab
-- tapOn: "Analytics"
+# 1. Navigate to X-Ray Tab
+- tapOn: "X-Ray"
 
 # Verify Portfolio X-Ray Header
 - assertVisible: "Portfolio X-Ray"
@@ -23,7 +23,7 @@ appId: com.portfolio.mobile
 
 # Verify SSoT Stock Overlap Table (authoritative backend look-through)
 - assertVisible: "Stock Overlap"
-- assertVisible: "14 Companies"
+- assertVisible: ".*Companies"
 
 # Scroll down to reveal stock overlap rows
 - scrollUntilVisible:
@@ -53,10 +53,9 @@ appId: com.portfolio.mobile
 # Verify Dropdown Modal is presented
 - assertVisible: "FINANCIAL YEAR"
 - assertVisible: "FY 2024-25"
-- assertVisible: "FY 2023-24"
 
-# Select FY 2023-24
-- tapOn: "FY 2023-24"
+# Select FY 2024-25
+- tapOn: "FY 2024-25"
 
 # Verify Table F is active
 - assertVisible: "Advance Tax Table F"

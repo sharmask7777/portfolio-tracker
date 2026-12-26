@@ -15,7 +15,10 @@ export const ASSET_TYPES = [
   { id: 'EQUITY', label: 'Equity' },
   { id: 'DEBT', label: 'Debt' },
   { id: 'HYBRID', label: 'Hybrid' },
+  { id: 'ARBITRAGE', label: 'Arbitrage' },
   { id: 'GOLD', label: 'Gold' },
+  { id: 'CASH', label: 'Cash' },
+  { id: 'OTHER', label: 'Other' },
 ] as const;
 
 /** Available sort options */

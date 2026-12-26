@@ -20,8 +20,10 @@ describe('asset-classification', () => {
   });
 
   it('classifies arbitrage and bond funds accurately even when raw type is MUTUAL_FUND', () => {
-    expect(normalizeAssetClass('Kotak Equity Arbitrage Fund - Direct Plan - Growth')).toBe('Arbitrage');
-    expect(normalizeAssetClass('ICICI Prudential All Seasons Bond Fund - Direct Plan')).toBe('Debt');
+    expect(normalizeAssetClass('Kotak Equity Arbitrage Fund - Direct Plan - Growth', 'MUTUAL_FUND')).toBe('Arbitrage');
+    expect(normalizeAssetClass('ICICI Prudential All Seasons Bond Fund - Direct Plan', 'MUTUAL_FUND')).toBe('Debt');
+    expect(normalizeAssetClass('HDFC Banking and PSU Debt Fund', 'MUTUAL_FUND')).toBe('Debt');
+    expect(normalizeAssetClass('Sovereign Treasury Bond 2030', 'MUTUAL_FUND')).toBe('Debt');
     expect(normalizeAssetClass('Sovereign Gold Bond 2018-19 Series V')).toBe('Gold');
     expect(normalizeAssetClass('Nippon India Liquid Fund - Direct Plan - Growth')).toBe('Cash');
     expect(normalizeAssetClass('Parag Parikh Flexi Cap Fund', 'EQUITY')).toBe('Equity');
