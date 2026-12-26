@@ -12,7 +12,7 @@ export const HarvestOpportunitiesTable: React.FC<HarvestOpportunitiesTableProps>
   onSimulateHarvest,
   formatCurrency,
 }) => (
-  <div className="table-container" style={{ marginTop: '0.75rem', overflowY: 'auto' }}>
+  <div className="table-container" style={{ marginTop: '0.75rem' }}>
     <table className="data-table" style={{ fontSize: '0.75rem' }}>
       <thead>
         <tr>

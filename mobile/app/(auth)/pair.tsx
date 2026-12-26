@@ -291,7 +291,7 @@ export default function PairScreen(): React.ReactElement {
         </Text>
       </View>
       <ModeTabs mode={mode} onSelectMode={setMode} disabled={isPairing} />
-      {errorMessage ? (
+      {errorMessage && mode !== 'credentials' ? (
         <View style={styles.errorBanner}>
           <Text style={styles.errorText}>{errorMessage}</Text>
         </View>

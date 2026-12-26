@@ -105,6 +105,7 @@ export const IntersectionTable: React.FC<IntersectionTableProps> = ({
                       backgroundColor: 'var(--bg-secondary)',
                       color: 'var(--text-secondary)',
                       border: '1px solid var(--border-color)',
+                      whiteSpace: 'nowrap',
                     }}
                   >
                     {item.sector || 'Other'}
