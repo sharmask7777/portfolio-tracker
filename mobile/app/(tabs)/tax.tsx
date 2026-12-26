@@ -7,6 +7,7 @@ import {
   RefreshControl,
   TouchableOpacity,
 } from 'react-native';
+import { getCurrentFinancialYear } from '@portfolio/core-view';
 import { Calculator } from 'lucide-react-native';
 import { useSharedPortfolioScope } from '../../src/context/PortfolioScopeContext';
 import {
@@ -241,7 +242,7 @@ function resolveSimDefaults(simTarget: ActiveSimulationTarget | null) {
  * @returns React Native tax tab screen component
  */
 export default function TaxScreen(): React.ReactElement {
-  const [selectedFY, setSelectedFY] = useState<string>('2024-25');
+  const [selectedFY, setSelectedFY] = useState<string>(() => getCurrentFinancialYear());
   const scopeState = useSharedPortfolioScope();
   const scopeId = scopeState.activeProfileId ?? 'consolidated';
   const { simModalOpen, setSimModalOpen, simTarget, handleSimulateHarvest, openBlankSimulate } = useTaxSimulation();

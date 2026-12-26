@@ -20,6 +20,17 @@ export interface DatedPoint {
 }
 
 /**
+ * Subtracts `months` from a UTC date while clamping the day to the last valid day of the target month.
+ */
+function subtractMonthsClamped(referenceDate: Date, months: number): Date {
+  const year = referenceDate.getUTCFullYear();
+  const month = referenceDate.getUTCMonth() - months;
+  const day = referenceDate.getUTCDate();
+  const lastDayOfTarget = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(year, month, Math.min(day, lastDayOfTarget)));
+}
+
+/**
  * Filters a series of dated history points by the selected range preset relative to a reference date.
  *
  * @param historyData - Ordered list of dated points
@@ -35,25 +46,25 @@ export function filterHistoryByRange<T extends DatedPoint>(
   if (historyData.length === 0) return [];
   if (selectedRange === 'ALL') return [...historyData];
 
-  const startDate = new Date(referenceDate.getTime());
+  let startDate: Date;
   switch (selectedRange) {
     case '1M':
-      startDate.setMonth(referenceDate.getMonth() - 1);
+      startDate = subtractMonthsClamped(referenceDate, 1);
       break;
     case '3M':
-      startDate.setMonth(referenceDate.getMonth() - 3);
+      startDate = subtractMonthsClamped(referenceDate, 3);
       break;
     case '6M':
-      startDate.setMonth(referenceDate.getMonth() - 6);
+      startDate = subtractMonthsClamped(referenceDate, 6);
       break;
     case '1Y':
-      startDate.setFullYear(referenceDate.getFullYear() - 1);
+      startDate = subtractMonthsClamped(referenceDate, 12);
       break;
     case '3Y':
-      startDate.setFullYear(referenceDate.getFullYear() - 3);
+      startDate = subtractMonthsClamped(referenceDate, 36);
       break;
     case '5Y':
-      startDate.setFullYear(referenceDate.getFullYear() - 5);
+      startDate = subtractMonthsClamped(referenceDate, 60);
       break;
   }
 

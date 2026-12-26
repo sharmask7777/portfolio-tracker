@@ -81,6 +81,7 @@ export function formatCompactInr(value: number, decimals: number = 2): string {
 export function parseCurrency(input: string | number | null | undefined): number {
   if (input === null || input === undefined) return 0;
   if (typeof input === 'number') return Number.isFinite(input) ? input : 0;
+  if (typeof input !== 'string') return 0;
 
   const sanitized = input.replace(/[₹,\s]/g, '');
   const parsed = parseFloat(sanitized);
