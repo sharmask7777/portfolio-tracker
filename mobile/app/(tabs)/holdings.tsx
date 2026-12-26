@@ -29,6 +29,7 @@ import {
   ClosedPositionsSection,
   AddAssetModal,
 } from '../../src/components/Holdings';
+import { resolveSimulationAssetClass } from '../../src/components/Holdings/holding-adapters';
 import { SimulationModal } from '../../src/components/Tax/SimulationModal';
 import {
   useHoldingsData,
@@ -183,10 +184,7 @@ interface SimulationTarget {
 }
 
 function resolveAssetClass(rawType?: string): 'EQUITY' | 'DEBT' | 'HYBRID' | 'OTHER' {
-  if (rawType === 'DEBT' || rawType === 'HYBRID' || rawType === 'OTHER') {
-    return rawType;
-  }
-  return 'EQUITY';
+  return resolveSimulationAssetClass(rawType);
 }
 
 function resolveIsElss(schemeName: string, assetType?: string): boolean {

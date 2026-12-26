@@ -1,5 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { adaptHoldingToFolioInput, buildFolioEntityMap } from './holding-adapters';
+import {
+  adaptHoldingToFolioInput,
+  buildFolioEntityMap,
+  resolveSimulationAssetClass,
+} from './holding-adapters';
 import type { EnrichedHolding } from '../../services/portfolio-calculations';
 import type { FolioEntity } from '../../services/family-service';
 
@@ -64,5 +68,47 @@ describe('holding-adapters', () => {
     const map = buildFolioEntityMap([mockFolio]);
     expect(map.get('FOLIO-SYN-101')).toEqual(mockFolio);
     expect(map.get('NON_EXISTENT')).toBeUndefined();
+  });
+
+  it('classifies arbitrage, bond, liquid, and gold holdings canonically', () => {
+    const arb = adaptHoldingToFolioInput({
+      ...mockHolding,
+      scheme_name: 'Kotak Equity Arbitrage Fund - Direct Plan - Growth',
+      asset_class: 'MUTUAL_FUND',
+      asset_category: 'MUTUAL_FUND',
+    });
+    const bond = adaptHoldingToFolioInput({
+      ...mockHolding,
+      scheme_name: 'ICICI Prudential All Seasons Bond Fund - Direct Plan',
+      asset_class: 'MUTUAL_FUND',
+      asset_category: 'MUTUAL_FUND',
+    });
+    const liquid = adaptHoldingToFolioInput({
+      ...mockHolding,
+      scheme_name: 'Nippon India Liquid Fund - Direct Plan - Growth',
+      asset_class: 'MUTUAL_FUND',
+      asset_category: 'MUTUAL_FUND',
+    });
+    const gold = adaptHoldingToFolioInput({
+      ...mockHolding,
+      scheme_name: 'Sovereign Gold Bond 2018-19 Series V',
+      asset_class: 'COMMODITY',
+      asset_category: 'GOLD',
+    });
+    expect(arb.asset?.type).toBe('ARBITRAGE');
+    expect(bond.asset?.type).toBe('DEBT');
+    expect(liquid.asset?.type).toBe('CASH');
+    expect(gold.asset?.type).toBe('GOLD');
+  });
+
+  it('maps canonical asset types to tax simulation classes', () => {
+    expect(resolveSimulationAssetClass('DEBT')).toBe('DEBT');
+    expect(resolveSimulationAssetClass('CASH')).toBe('DEBT');
+    expect(resolveSimulationAssetClass('HYBRID')).toBe('HYBRID');
+    expect(resolveSimulationAssetClass('GOLD')).toBe('OTHER');
+    expect(resolveSimulationAssetClass('OTHER')).toBe('OTHER');
+    expect(resolveSimulationAssetClass('ARBITRAGE')).toBe('EQUITY');
+    expect(resolveSimulationAssetClass('EQUITY')).toBe('EQUITY');
+    expect(resolveSimulationAssetClass(undefined)).toBe('EQUITY');
   });
 });

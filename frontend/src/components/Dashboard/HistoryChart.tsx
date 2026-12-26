@@ -48,7 +48,9 @@ export const HistoryChart: React.FC<HistoryChartProps> = ({ portfolioId }) => {
 
   const filteredData = filterHistoryByRange(historyData, selectedRange);
   const sampledData = sampleHistoryPoints(filteredData, 300);
-  const singlePoint = sampledData.length === 1 ? sampledData[0] : undefined;
+  const isTrueSingleSnapshot = historyData.length === 1 && sampledData.length === 1;
+  const singlePoint = isTrueSingleSnapshot ? sampledData[0] : undefined;
+  const emptyForRange = sampledData.length === 0 && historyData.length > 0 && selectedRange !== 'ALL';
 
   return (
     <div className="card" style={{ marginBottom: '1.5rem' }}>
@@ -74,6 +76,19 @@ export const HistoryChart: React.FC<HistoryChartProps> = ({ portfolioId }) => {
         ) : error ? (
           <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <p style={{ color: 'var(--danger-color)' }}>{error}</p>
+          </div>
+        ) : emptyForRange ? (
+          <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: '0.75rem' }}>
+            <p style={{ color: 'var(--text-secondary)', margin: 0, fontWeight: 500 }}>
+              No snapshots in the last {selectedRange}.
+            </p>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => setSelectedRange('ALL')}
+            >
+              Show ALL history
+            </button>
           </div>
         ) : sampledData.length === 0 ? (
           <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: '0.5rem' }}>

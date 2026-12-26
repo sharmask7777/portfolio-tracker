@@ -33,8 +33,8 @@ export const ALLOCATION_COLORS: Readonly<Record<CanonicalAssetClass, string>> = 
   Other: '#71717a',
 };
 
-const GOLD_TOKENS = ['gold', 'sgb', 'sovereign', 'silver', 'commodity'] as const;
-const CASH_TOKENS = ['cash', 'bank', 'overnight', 'liquid fund'] as const;
+const GOLD_TOKENS = ['gold', 'sgb', 'sovereign gold', 'silver', 'commodity'] as const;
+const CASH_TOKENS = ['cash', 'overnight', 'liquid fund'] as const;
 const DEBT_TOKENS = ['debt', 'bond', 'liquid', 'gilt', 'money market', 'treasury'] as const;
 const HYBRID_TOKENS = [
   'hybrid',
@@ -45,16 +45,10 @@ const HYBRID_TOKENS = [
 ] as const;
 const EQUITY_TOKENS = [
   'equity',
-  'mutual_fund',
   'stock',
   'index',
   'nifty',
   'sensex',
-  'large',
-  'mid',
-  'small',
-  'flexi',
-  'multi',
   'growth',
   'fund',
 ] as const;
@@ -81,7 +75,7 @@ export function hasToken(lowerText: string, tokens: readonly string[]): boolean 
  */
 export function matchCategory(category: string): CanonicalAssetClass | null {
   const upperCategory = category.trim().toUpperCase();
-  if (upperCategory === 'EQUITY' || upperCategory === 'MUTUAL_FUND') return 'Equity';
+  if (upperCategory === 'EQUITY') return 'Equity';
   if (upperCategory === 'DEBT') return 'Debt';
   if (upperCategory === 'HYBRID') return 'Hybrid';
   if (upperCategory === 'ARBITRAGE') return 'Arbitrage';

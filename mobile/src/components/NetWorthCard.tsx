@@ -152,20 +152,29 @@ function resolveDisplayedNetWorth(
   return { title: UI_LABELS.CURRENT_NET_WORTH, value: totalCurrentValue };
 }
 
-function resolveDisplayedReturn(props: NetWorthCardProps): { label: string; formatted: string } {
+function resolveDisplayedReturn(props: NetWorthCardProps): {
+  label: string;
+  formatted: string;
+  numericValue: number;
+} {
   if (props.realityCheckMode && props.realPostTaxXirr !== undefined && props.realPostTaxXirr !== null) {
     return {
       label: UI_LABELS.REAL_POST_TAX_XIRR,
       formatted: `${formatPct(props.realPostTaxXirr * 100)}`,
+      numericValue: props.realPostTaxXirr,
     };
   }
   const returnPct = resolveReturnPct(props.performanceMode, props.overallXirr, props.unrealizedGainPct);
   const label = resolveReturnLabel(props.performanceMode, props.overallXirr);
   if (props.performanceMode === 'XIRR' && props.overallXirr !== undefined) {
-    return { label, formatted: formatPct(returnPct) };
+    return { label, formatted: formatPct(returnPct), numericValue: props.overallXirr };
   }
   const sign = props.unrealizedGain > 0 ? '+' : '';
-  return { label, formatted: `${sign}${formatInrWhole(props.unrealizedGain)} (${formatPct(returnPct)})` };
+  return {
+    label,
+    formatted: `${sign}${formatInrWhole(props.unrealizedGain)} (${formatPct(returnPct)})`,
+    numericValue: props.unrealizedGain,
+  };
 }
 
 function renderSubValueRow(props: NetWorthCardProps): React.ReactElement | null {
@@ -204,10 +213,10 @@ function renderPostTaxXirr(props: NetWorthCardProps): React.ReactElement | null 
  * @returns React Native element
  */
 export function NetWorthCard(props: NetWorthCardProps): React.ReactElement {
-  const { totalCurrentValue, totalInvestedCost, unrealizedGain, performanceMode, onTogglePerformanceMode } = props;
-  const gainStyle = unrealizedGain >= 0 ? styles.positive : styles.negative;
+  const { totalCurrentValue, totalInvestedCost, performanceMode, onTogglePerformanceMode } = props;
   const { title, value } = resolveDisplayedNetWorth(props.realityCheckMode, totalCurrentValue, props.netRealizableValue);
-  const { label: returnLabel, formatted: gainFormatted } = resolveDisplayedReturn(props);
+  const { label: returnLabel, formatted: gainFormatted, numericValue } = resolveDisplayedReturn(props);
+  const gainStyle = numericValue >= 0 ? styles.positive : styles.negative;
 
   return (
     <View style={styles.card} testID="net-worth-card">

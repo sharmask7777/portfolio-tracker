@@ -11,6 +11,25 @@ import {
 import type { EnrichedHolding } from '../../services/portfolio-service';
 import type { FolioEntity } from '../../services/family-service';
 
+/**
+ * Maps canonical holding asset type into the tax simulation asset class enum.
+ *
+ * @param rawType - Canonical uppercase asset type (e.g. 'DEBT', 'CASH', 'GOLD', 'ARBITRAGE')
+ * @returns Tax simulation asset class
+ */
+export function resolveSimulationAssetClass(rawType?: string): 'EQUITY' | 'DEBT' | 'HYBRID' | 'OTHER' {
+  if (rawType === 'DEBT' || rawType === 'CASH') {
+    return 'DEBT';
+  }
+  if (rawType === 'HYBRID') {
+    return 'HYBRID';
+  }
+  if (rawType === 'GOLD' || rawType === 'OTHER') {
+    return 'OTHER';
+  }
+  return 'EQUITY';
+}
+
 function resolveHoldingAssetType(holding: EnrichedHolding): string {
   const canonical = normalizeCanonicalAssetClass(
     `${holding.scheme_name} ${holding.asset_class || ''}`,
