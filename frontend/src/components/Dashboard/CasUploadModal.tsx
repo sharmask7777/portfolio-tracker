@@ -26,7 +26,7 @@ export const CasUploadModal: React.FC<CasUploadModalProps> = ({
   useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !uploading) {
+      if (event.key === 'Escape' && !event.defaultPrevented && !uploading) {
         onClose();
       }
     };
@@ -39,19 +39,28 @@ export const CasUploadModal: React.FC<CasUploadModalProps> = ({
   return (
     <div
       className="modal-overlay"
-      onClick={() => !uploading && onClose()}
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !uploading) {
+          onClose();
+        }
+      }}
     >
       <div
         className="modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="cas-upload-modal-title"
         style={{ maxWidth: '500px' }}
         onClick={(e) => e.stopPropagation()}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-          <h2 style={{ margin: 0 }}>Import CAS Statement</h2>
+          <h2 id="cas-upload-modal-title" style={{ margin: 0 }}>Import CAS Statement</h2>
           <button
+            type="button"
             onClick={() => !uploading && onClose()}
+            disabled={uploading}
             aria-label="Close"
-            style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)' }}
+            style={{ background: 'none', border: 'none', cursor: uploading ? 'not-allowed' : 'pointer', color: 'var(--text-secondary)' }}
           >
             <X size={24} />
           </button>

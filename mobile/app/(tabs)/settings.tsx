@@ -7,6 +7,8 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   Alert,
+  Platform,
+  StatusBar,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -196,7 +198,9 @@ function renderConnectionCard(state: SettingsState): React.ReactElement {
       </View>
       <View style={styles.row}>
         <Text style={styles.label}>Connected User</Text>
-        <Text style={styles.value}>{state.userEmail || 'Local User'}</Text>
+        <Text style={styles.value} numberOfLines={1} ellipsizeMode="middle">
+          {state.userEmail || 'Local User'}
+        </Text>
       </View>
       <View style={styles.lastRow}>
         <Text style={styles.label}>Network Mode</Text>
@@ -248,7 +252,12 @@ function renderSecurityCard(): React.ReactElement {
 export default function SettingsScreen(): React.ReactElement {
   const { state, handleDisconnect } = useSettingsState();
   const insets = useSafeAreaInsets();
-  const topPadding = Math.max(insets?.top ?? 0, 16) + 16;
+  const topPadding =
+    Math.max(
+      insets?.top ?? 0,
+      Platform.OS === 'android' ? (StatusBar.currentHeight ?? 0) : 0,
+      16
+    ) + 16;
 
   if (state.isChecking) {
     return (

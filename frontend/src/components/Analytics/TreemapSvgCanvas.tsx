@@ -113,7 +113,7 @@ const SingleTile: React.FC<SingleTileProps> = ({
             fontWeight="bold"
             className="pointer-events-none"
           >
-            {node.name}
+            {isTier1 || node.name.length <= 16 ? node.name : `${node.name.slice(0, 14)}…`}
           </text>
 
           {isTier1 && (
@@ -161,7 +161,7 @@ export const TreemapSvgCanvas: React.FC<TreemapSvgCanvasProps> = ({
         width="100%"
         height={height}
         viewBox={`0 0 ${width} ${height}`}
-        preserveAspectRatio="none"
+        preserveAspectRatio="xMidYMid meet"
         className="select-none"
       >
         <TreemapDefs layoutRects={layoutRects} />
