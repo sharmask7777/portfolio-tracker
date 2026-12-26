@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, View, TouchableOpacity } from 'react-native';
 import { Zap, SlidersHorizontal, BarChart2 } from 'lucide-react-native';
+import { UI_LABELS } from '@portfolio/core-view';
 
 const styles = StyleSheet.create({
   container: {
@@ -94,12 +95,12 @@ function NominalButton({
       style={[styles.toggleButton, active && styles.toggleButtonActive]}
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel="Switch to Nominal View"
+      accessibilityLabel="Switch to Broker View"
       testID="reality-check-toggle-nominal"
     >
       <BarChart2 size={14} color={active ? '#3b82f6' : '#71717a'} />
       <Text style={[styles.toggleText, active && styles.toggleTextActiveNominal]}>
-        Nominal
+        {UI_LABELS.BROKER_VIEW}
       </Text>
     </TouchableOpacity>
   );

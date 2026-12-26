@@ -4,6 +4,7 @@
  * @module chart-geometry
  */
 
+import { formatDisplayDate, formatIndianRupee } from '@portfolio/core-view';
 import type {
   HistoricalCheckpoint,
 } from '../../services/reality-check-service';
@@ -44,7 +45,7 @@ interface ChartBounds {
  * @returns Formatted currency string
  */
 export function formatInr(val: number): string {
-  return '₹' + Math.round(val).toLocaleString('en-IN');
+  return formatIndianRupee(Math.round(val), { compact: false, decimals: 0 });
 }
 
 /**
@@ -54,16 +55,7 @@ export function formatInr(val: number): string {
  * @returns Formatted short date string
  */
 export function formatDate(dateStr: string): string {
-  try {
-    const d = new Date(dateStr);
-    return d.toLocaleDateString('en-IN', {
-      day: 'numeric',
-      month: 'short',
-      year: '2-digit',
-    });
-  } catch {
-    return dateStr;
-  }
+  return formatDisplayDate(dateStr, { yearFormat: '2-digit', fallback: dateStr });
 }
 
 /**

@@ -1,4 +1,12 @@
 import React, { useState, useEffect } from 'react';
+import {
+  HISTORY_RANGE_PRESETS,
+  filterHistoryByRange,
+  formatDisplayDate,
+  formatIndianRupee,
+  sampleHistoryPoints,
+  type HistoryRangePreset,
+} from '@portfolio/core-view';
 import api, { API_ENDPOINTS } from '../../api';
 import type { HistoryPoint } from '../../types/generated/HistoryPoint';
 import { HistoryChartArea } from './HistoryChartArea';
@@ -7,41 +15,10 @@ interface HistoryChartProps {
   portfolioId: string;
 }
 
-type RangePreset = '1M' | '3M' | '6M' | '1Y' | '3Y' | '5Y' | 'ALL';
-
-const RANGES: RangePreset[] = ['1M', '3M', '6M', '1Y', '3Y', '5Y', 'ALL'];
-
-function filterByRange(historyData: HistoryPoint[], selectedRange: RangePreset): HistoryPoint[] {
-  if (!historyData.length) return [];
-  const now = new Date();
-  let startDate = new Date();
-
-  switch (selectedRange) {
-    case '1M': startDate.setMonth(now.getMonth() - 1); break;
-    case '3M': startDate.setMonth(now.getMonth() - 3); break;
-    case '6M': startDate.setMonth(now.getMonth() - 6); break;
-    case '1Y': startDate.setFullYear(now.getFullYear() - 1); break;
-    case '3Y': startDate.setFullYear(now.getFullYear() - 3); break;
-    case '5Y': startDate.setFullYear(now.getFullYear() - 5); break;
-    case 'ALL': startDate = new Date(0); break;
-  }
-
-  return historyData.filter(d => new Date(d.date) >= startDate);
-}
-
-function sampleData(data: HistoryPoint[]): HistoryPoint[] {
-  const MAX_POINTS = 300;
-  if (data.length <= MAX_POINTS) return data;
-  const samplingInterval = Math.ceil(data.length / MAX_POINTS);
-  return data.filter((_, index) => index % samplingInterval === 0 || index === data.length - 1);
-}
-
-const formatDate = (str: string) => {
-  return new Date(str).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: '2-digit' });
-};
+const formatDate = (str: string) => formatDisplayDate(str, { yearFormat: '2-digit', fallback: str });
 
 export const HistoryChart: React.FC<HistoryChartProps> = ({ portfolioId }) => {
-  const [selectedRange, setSelectedRange] = useState<RangePreset>('3M');
+  const [selectedRange, setSelectedRange] = useState<HistoryRangePreset>('3M');
   const [historyData, setHistoryData] = useState<HistoryPoint[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -69,15 +46,16 @@ export const HistoryChart: React.FC<HistoryChartProps> = ({ portfolioId }) => {
     fetchHistory();
   }, [portfolioId]);
 
-  const filteredData = filterByRange(historyData, selectedRange);
-  const sampledData = sampleData(filteredData);
+  const filteredData = filterHistoryByRange(historyData, selectedRange);
+  const sampledData = sampleHistoryPoints(filteredData, 300);
+  const singlePoint = sampledData.length === 1 ? sampledData[0] : undefined;
 
   return (
     <div className="card" style={{ marginBottom: '1.5rem' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
         <h3 style={{ margin: 0 }}>Portfolio History</h3>
         <div className="segmented-control">
-          {RANGES.map((range) => (
+          {HISTORY_RANGE_PRESETS.map((range) => (
             <button
               key={range}
               className={selectedRange === range ? 'active' : ''}
@@ -101,6 +79,18 @@ export const HistoryChart: React.FC<HistoryChartProps> = ({ portfolioId }) => {
           <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: '0.5rem' }}>
             <p style={{ color: 'var(--text-secondary)', margin: 0, fontWeight: 500 }}>No History Data</p>
             <p style={{ color: 'var(--text-secondary)', fontSize: '0.875rem', margin: 0 }}>Upload your portfolio to see growth over time.</p>
+          </div>
+        ) : singlePoint ? (
+          <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: '0.5rem', textAlign: 'center' }}>
+            <p style={{ color: 'var(--text-secondary)', margin: 0, fontSize: '0.8125rem', fontWeight: 600 }}>
+              Baseline Snapshot · {formatDate(singlePoint.date)}
+            </p>
+            <p style={{ margin: 0, fontSize: '1.75rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+              {formatIndianRupee(singlePoint.value, { compact: false, decimals: 0 })}
+            </p>
+            <p style={{ color: 'var(--text-secondary)', fontSize: '0.875rem', margin: 0 }}>
+              Invested: {formatIndianRupee(singlePoint.investedAmount, { compact: false, decimals: 0 })} · Growth curve appears after 2+ daily snapshots.
+            </p>
           </div>
         ) : (
           <HistoryChartArea sampledData={sampledData} formatDate={formatDate} />

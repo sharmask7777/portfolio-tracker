@@ -171,7 +171,7 @@ describe('Maestro Flow 01: Pair Device Simulation', () => {
     await waitFor(() => {
       expect(screen.getByText('Dashboard')).toBeDefined();
       expect(screen.getByTestId('net-worth-card')).toBeDefined();
-      expect(screen.getByText('Total Net Worth')).toBeDefined();
+      expect(screen.getByText('Current Net Worth')).toBeDefined();
     });
   });
 });

@@ -76,7 +76,7 @@ export const TaxView: React.FC<TaxViewProps> = ({
         formatCurrency={formatCurrency}
       />
 
-      <div className="xray-grid">
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', marginBottom: '1.5rem' }}>
         <LtcgExemptionTrackerCard
           selectedFY={selectedFY}
           ltcgExemptClaimed={tax.ltcgExemptClaimed}

@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { ShieldAlert } from 'lucide-react-native';
+import { formatIndianRupee, formatPercent } from '@portfolio/core-view';
 import type { DragDecompositionDto } from '../../types/generated';
 import {
   calculateRealityCheckMetrics,
@@ -93,12 +94,11 @@ const styles = StyleSheet.create({
 });
 
 function formatInr(val: number): string {
-  return '₹' + Math.round(val).toLocaleString('en-IN');
+  return formatIndianRupee(Math.round(val), { compact: false, decimals: 0 });
 }
 
 function formatPct(val: number): string {
-  const sign = val > 0 ? '+' : '';
-  return sign + (val * 100).toFixed(2) + '%';
+  return formatPercent(val, { decimals: 2, showSign: true, fallback: '0.00%' });
 }
 
 /**

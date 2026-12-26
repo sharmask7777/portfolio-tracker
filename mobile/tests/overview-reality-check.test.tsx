@@ -627,7 +627,7 @@ describe('Task 5: Reality Check & Historical Checkpoints Suite', () => {
         realPostTaxXirr: 0.082,
       });
       const nominalText = JSON.stringify(nominalCard);
-      expect(nominalText).toContain('Total Net Worth');
+      expect(nominalText).toContain('Current Net Worth');
       expect(nominalText).toContain('13,69,43,774');
       expect(nominalText).toContain('Total Gain (XIRR)');
 

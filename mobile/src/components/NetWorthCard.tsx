@@ -5,8 +5,12 @@
 
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import type { PerformanceMode } from '@portfolio/core-view';
-import { formatInr, formatPct } from '../services/portfolio-service';
+import {
+  formatIndianRupee,
+  UI_LABELS,
+  type PerformanceMode,
+} from '@portfolio/core-view';
+import { formatPct } from '../services/portfolio-service';
 import { PerformanceModeToggle } from './Common/PerformanceModeToggle';
 
 /**
@@ -130,6 +134,10 @@ function resolveReturnLabel(
   return 'Total Gain (ABS)';
 }
 
+function formatInrWhole(amount: number): string {
+  return formatIndianRupee(amount, { compact: false, decimals: 0 });
+}
+
 function resolveDisplayedNetWorth(
   realityCheckMode: boolean | undefined,
   totalCurrentValue: number,
@@ -137,37 +145,41 @@ function resolveDisplayedNetWorth(
 ): { title: string; value: number } {
   if (realityCheckMode) {
     return {
-      title: 'Net Realizable Wealth',
+      title: UI_LABELS.NET_REALIZABLE_WEALTH,
       value: netRealizableValue ?? totalCurrentValue,
     };
   }
-  return { title: 'Total Net Worth', value: totalCurrentValue };
+  return { title: UI_LABELS.CURRENT_NET_WORTH, value: totalCurrentValue };
 }
 
 function resolveDisplayedReturn(props: NetWorthCardProps): { label: string; formatted: string } {
   if (props.realityCheckMode && props.realPostTaxXirr !== undefined && props.realPostTaxXirr !== null) {
     return {
-      label: 'Real Post-Tax XIRR',
+      label: UI_LABELS.REAL_POST_TAX_XIRR,
       formatted: `${formatPct(props.realPostTaxXirr * 100)}`,
     };
   }
   const returnPct = resolveReturnPct(props.performanceMode, props.overallXirr, props.unrealizedGainPct);
   const label = resolveReturnLabel(props.performanceMode, props.overallXirr);
-  return { label, formatted: `${formatInr(props.unrealizedGain)} (${formatPct(returnPct)})` };
+  if (props.performanceMode === 'XIRR' && props.overallXirr !== undefined) {
+    return { label, formatted: formatPct(returnPct) };
+  }
+  const sign = props.unrealizedGain > 0 ? '+' : '';
+  return { label, formatted: `${sign}${formatInrWhole(props.unrealizedGain)} (${formatPct(returnPct)})` };
 }
 
 function renderSubValueRow(props: NetWorthCardProps): React.ReactElement | null {
   if (props.realityCheckMode && props.estimatedTax !== undefined) {
     return (
       <Text style={styles.subValueRow}>
-        Gross: {formatInr(props.totalCurrentValue)} · Est. Tax: -{formatInr(props.estimatedTax)}
+        Gross: {formatInrWhole(props.totalCurrentValue)} · Est. Tax: -{formatInrWhole(props.estimatedTax)}
       </Text>
     );
   }
   if (!props.realityCheckMode && typeof props.postTaxTotalValue === 'number') {
     return (
       <Text style={styles.subValueRow}>
-        After-Tax: {formatInr(props.postTaxTotalValue)}
+        After-Tax: {formatInrWhole(props.postTaxTotalValue)}
       </Text>
     );
   }
@@ -206,14 +218,14 @@ export function NetWorthCard(props: NetWorthCardProps): React.ReactElement {
         ) : null}
       </View>
       <View>
-        <Text style={styles.value}>{formatInr(value)}</Text>
+        <Text style={styles.value}>{formatInrWhole(value)}</Text>
         {renderSubValueRow(props)}
       </View>
 
       <View style={styles.metricsRow}>
         <View style={styles.metricBlock}>
           <Text style={styles.metricLabel}>Invested Cost</Text>
-          <Text style={styles.metricValue}>{formatInr(totalInvestedCost)}</Text>
+          <Text style={styles.metricValue}>{formatInrWhole(totalInvestedCost)}</Text>
         </View>
 
         <View style={styles.metricBlock}>

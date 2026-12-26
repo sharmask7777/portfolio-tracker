@@ -59,8 +59,8 @@ const SingleTile: React.FC<SingleTileProps> = ({
   onTileKeyDown,
 }) => {
   const { node } = rect;
-  const isTier1 = rect.width >= 80 && rect.height >= 52;
-  const isTier2 = !isTier1 && rect.width >= 50 && rect.height >= 32;
+  const isTier1 = rect.width >= 120 && rect.height >= 52;
+  const isTier2 = !isTier1 && rect.width >= 56 && rect.height >= 34;
   const isInteractive = (node.children && node.children.length > 0) || node.depth === 'stock';
   const weightPct = (node.metrics.weightOfParent * 100).toFixed(1);
   const denomination = node.depth === 'stock' ? '% of Sector' : '% of Portfolio';
@@ -137,7 +137,7 @@ const SingleTile: React.FC<SingleTileProps> = ({
             opacity="0.8"
             className="pointer-events-none"
           >
-            {weightPct}{denomination}
+            {isTier1 ? `${weightPct}${denomination}` : `${weightPct}%`}
           </text>
         </g>
       )}

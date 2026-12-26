@@ -56,9 +56,9 @@
 
 .family-selector-container {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.75rem;
-  overflow-x: auto;
-  padding-bottom: 0.5rem;
+  padding-bottom: 0.25rem;
   min-width: 0;
   flex: 1;
 }

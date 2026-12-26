@@ -36,7 +36,7 @@ export const DashboardHeaderBar: React.FC<DashboardHeaderBarProps> = ({
 
   return (
     <header className="header">
-      <div className="logo">
+      <div className="logo" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
         <LayoutDashboard size={24} />
         <span>Portfolio Tracker</span>
       </div>
