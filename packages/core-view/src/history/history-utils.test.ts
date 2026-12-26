@@ -29,6 +29,16 @@ describe('history-utils', () => {
     expect(filterHistoryByRange(sample, '5Y', ref)).toHaveLength(4);
   });
 
+  it('clamps month-end dates without overflowing into the next month', () => {
+    const ref = new Date('2026-03-31T00:00:00Z');
+    const points = [
+      { date: '2026-02-28', value: 1 },
+      { date: '2026-03-01', value: 2 },
+      { date: '2026-03-31', value: 3 },
+    ];
+    expect(filterHistoryByRange(points, '1M', ref)).toHaveLength(3);
+  });
+
   it('downsamples long series while preserving final point', () => {
     const longSeries = Array.from({ length: 1000 }, (_, i) => ({ date: `2026-01-${i}`, value: i }));
     const sampled = sampleHistoryPoints(longSeries, 100);

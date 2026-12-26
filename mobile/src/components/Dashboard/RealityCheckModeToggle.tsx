@@ -129,7 +129,7 @@ function RealityButton({
     >
       <Zap size={14} color={active ? '#f59e0b' : '#71717a'} />
       <Text style={[styles.toggleText, active && styles.toggleTextActiveReality]}>
-        Reality Check
+        {UI_LABELS.REALITY_CHECK}
       </Text>
     </TouchableOpacity>
   );

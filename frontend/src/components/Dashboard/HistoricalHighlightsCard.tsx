@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { formatDisplayDate, formatIndianRupee } from '@portfolio/core-view';
+import { formatDisplayDate, formatIndianRupee, parseCurrency } from '@portfolio/core-view';
 import api, { API_ENDPOINTS } from '../../api';
 import { Trophy, TrendingUp, Calendar } from 'lucide-react';
 import type { PortfolioStatsResponse, YearlyStatDto } from '../../types/generated';
@@ -39,8 +39,8 @@ export const HistoricalHighlightsCard: React.FC<HistoricalHighlightsCardProps> =
 
   const formatCurrency = (val: number | string | null | undefined) => {
     if (val === null || val === undefined) return '₹0';
-    const num = typeof val === 'number' ? val : parseFloat(val);
-    if (isNaN(num)) return '₹0';
+    const num = typeof val === 'number' ? val : parseCurrency(val);
+    if (!Number.isFinite(num)) return '₹0';
     return formatIndianRupee(num, { compact: false, decimals: 0 });
   };
 
