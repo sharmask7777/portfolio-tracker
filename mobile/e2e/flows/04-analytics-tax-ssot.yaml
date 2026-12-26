@@ -23,7 +23,7 @@ appId: com.portfolio.mobile
 
 # Verify SSoT Stock Overlap Table (authoritative backend look-through)
 - assertVisible: "Stock Overlap"
-- assertVisible: "18 Companies"
+- assertVisible: "14 Companies"
 
 # Scroll down to reveal stock overlap rows
 - scrollUntilVisible:

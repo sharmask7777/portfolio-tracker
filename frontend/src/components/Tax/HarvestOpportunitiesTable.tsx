@@ -12,7 +12,7 @@ export const HarvestOpportunitiesTable: React.FC<HarvestOpportunitiesTableProps>
   onSimulateHarvest,
   formatCurrency,
 }) => (
-  <div className="table-container" style={{ marginTop: '0.75rem', maxHeight: '260px', overflowY: 'auto' }}>
+  <div className="table-container" style={{ marginTop: '0.75rem', overflowY: 'auto' }}>
     <table className="data-table" style={{ fontSize: '0.75rem' }}>
       <thead>
         <tr>
@@ -64,11 +64,11 @@ export const HarvestOpportunitiesTable: React.FC<HarvestOpportunitiesTableProps>
                   ) : null}
                 </div>
               </td>
-              <td style={{ textAlign: 'right', fontFamily: 'monospace', fontWeight: 600 }}>
+              <td style={{ textAlign: 'right', fontFamily: 'monospace', fontWeight: 600, whiteSpace: 'nowrap' }}>
                 {unitsStr} units
               </td>
-              <td style={{ textAlign: 'right' }}>{formatCurrency(op.currentValue ?? 0)}</td>
-              <td style={{ textAlign: 'right', color: 'var(--success-color)', fontWeight: 600 }}>
+              <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>{formatCurrency(op.currentValue ?? 0)}</td>
+              <td style={{ textAlign: 'right', color: 'var(--success-color)', fontWeight: 600, whiteSpace: 'nowrap' }}>
                 +{formatCurrency(op.unrealizedGain ?? 0)}
               </td>
               {onSimulateHarvest && (

@@ -52,7 +52,7 @@ describe('chart-geometry interactive extensions', () => {
     });
 
     it('handles invalid date strings gracefully', () => {
-      expect(formatDate('invalid-date')).toBe('Invalid Date');
+      expect(formatDate('invalid-date')).toBe('invalid-date');
     });
   });
 

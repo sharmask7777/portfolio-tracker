@@ -15,7 +15,7 @@ export default function RootLayout(): React.ReactElement {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <StatusBar style="auto" />
+      <StatusBar style="light" />
       <Stack
         screenOptions={{
           headerShown: false,

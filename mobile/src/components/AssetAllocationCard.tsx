@@ -1,5 +1,6 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { ALLOCATION_COLORS } from '@portfolio/core-view';
 import { formatInr, type AssetAllocationItem } from '../services/portfolio-calculations';
 
 /**
@@ -77,15 +78,8 @@ const styles = StyleSheet.create({
   },
 });
 
-/** Standard hex color map for canonical asset classes. */
-export const ASSET_CLASS_COLORS: Record<string, string> = {
-  Equity: '#38bdf8',
-  Debt: '#10b981',
-  Arbitrage: '#ec4899',
-  Gold: '#f59e0b',
-  Cash: '#06b6d4',
-  Other: '#71717a',
-};
+/** Standard hex color map for canonical asset classes (sourced from @portfolio/core-view). */
+export const ASSET_CLASS_COLORS: Readonly<Record<string, string>> = ALLOCATION_COLORS;
 
 function renderAllocationRow(item: AssetAllocationItem): React.ReactElement {
   const color = item.color || ASSET_CLASS_COLORS[item.name] || '#71717a';

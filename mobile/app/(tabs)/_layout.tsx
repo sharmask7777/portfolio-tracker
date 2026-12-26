@@ -19,15 +19,18 @@ const screenOptions = {
   tabBarActiveTintColor: '#3b82f6',
   tabBarInactiveTintColor: '#71717a',
   tabBarLabelStyle: {
-    fontSize: 12,
+    fontSize: 10,
     fontWeight: '500' as const,
+  },
+  tabBarItemStyle: {
+    paddingHorizontal: 0,
   },
 };
 
 const TAB_CONFIG = [
-  { name: 'index', title: 'Dashboard', Icon: LayoutDashboard },
+  { name: 'index', title: 'Home', Icon: LayoutDashboard },
   { name: 'holdings', title: 'Holdings', Icon: Briefcase },
-  { name: 'analytics', title: 'Analytics', Icon: PieChart },
+  { name: 'analytics', title: 'X-Ray', Icon: PieChart },
   { name: 'tax', title: 'Tax', Icon: ReceiptIndianRupee },
   { name: 'insights', title: 'Goals', Icon: Target },
   { name: 'upload', title: 'Upload', Icon: UploadCloud },

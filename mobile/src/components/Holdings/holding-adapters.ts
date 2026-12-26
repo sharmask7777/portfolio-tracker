@@ -3,16 +3,20 @@
  * @description Helper functions to adapt mobile database entities and portfolio holdings into FolioInput for @portfolio/core-view.
  */
 
-import type { FolioInput, FolioMetricsInput } from '@portfolio/core-view';
+import {
+  normalizeAssetClass as normalizeCanonicalAssetClass,
+  type FolioInput,
+  type FolioMetricsInput,
+} from '@portfolio/core-view';
 import type { EnrichedHolding } from '../../services/portfolio-service';
 import type { FolioEntity } from '../../services/family-service';
 
-function normalizeAssetClass(raw?: string | null): 'EQUITY' | 'DEBT' | 'HYBRID' | 'GOLD' {
-  const upper = (raw || 'EQUITY').toUpperCase();
-  if (upper === 'COMMODITY' || upper === 'GOLD') return 'GOLD';
-  if (upper === 'DEBT' || upper === 'LIQUID' || upper === 'FIXED_INCOME') return 'DEBT';
-  if (upper === 'HYBRID') return 'HYBRID';
-  return 'EQUITY';
+function resolveHoldingAssetType(holding: EnrichedHolding): string {
+  const canonical = normalizeCanonicalAssetClass(
+    `${holding.scheme_name} ${holding.asset_class || ''}`,
+    holding.asset_category
+  );
+  return canonical.toUpperCase();
 }
 
 /**
@@ -105,7 +109,7 @@ export function adaptHoldingToFolioInput(
     asset: {
       id: holding.id,
       name: holding.scheme_name,
-      type: normalizeAssetClass(holding.asset_class),
+      type: resolveHoldingAssetType(holding),
       isin: holding.isin || undefined,
       amfiCode: holding.amfi_code || undefined,
       schemeCode: holding.amfi_code || undefined,

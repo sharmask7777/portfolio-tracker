@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { User, Edit2, Users, Trash2 } from 'lucide-react';
+import { computeCorpusSharePct, computeScopeBreakdowns } from '@portfolio/core-view';
 import type { PanBreakdownDto } from '../../types/generated/PanBreakdownDto';
 
 export interface ManagedProfile {
@@ -28,45 +29,15 @@ export const FamilySelector: React.FC<FamilySelectorProps> = ({
   panBreakdowns,
   totalFolios
 }) => {
-  // Compute total corpus valuation across panBreakdowns to derive share percentages
-  const totalValuation = useMemo(() => {
-    if (!panBreakdowns || panBreakdowns.length === 0) return 0;
-    return panBreakdowns.reduce((sum, item) => sum + (item.currentValue > 0 ? item.currentValue : 0), 0);
-  }, [panBreakdowns]);
-
-  // Map PAN (uppercase) to breakdown for fast lookup
-  const breakdownByPan = useMemo(() => {
-    const map = new Map<string, PanBreakdownDto>();
-    if (panBreakdowns) {
-      for (const b of panBreakdowns) {
-        if (b.pan) {
-          map.set(b.pan.trim().toUpperCase(), b);
-        }
-      }
-    }
-    return map;
-  }, [panBreakdowns]);
-
-  // Aggregate count of folios across all PANs or from totalFolios prop
-  const totalCount = useMemo(() => {
-    if (typeof totalFolios === 'number') return totalFolios;
-    if (panBreakdowns && panBreakdowns.length > 0) {
-      return panBreakdowns.reduce((sum, item) => sum + item.folioCount, 0);
-    }
-    return undefined;
-  }, [totalFolios, panBreakdowns]);
-
-  const uniquePanCount = useMemo(() => {
-    if (panBreakdowns && panBreakdowns.length > 0) {
-      return panBreakdowns.length;
-    }
-    const pans = new Set(
-      profiles
-        .map(p => (p.pan ? p.pan.trim().toUpperCase() : ''))
-        .filter(Boolean)
-    );
-    return pans.size;
-  }, [panBreakdowns, profiles]);
+  const {
+    totalValuation,
+    breakdownByPan,
+    totalFolioCount: totalCount,
+    uniquePanCount,
+  } = useMemo(
+    () => computeScopeBreakdowns(panBreakdowns, profiles, totalFolios),
+    [panBreakdowns, profiles, totalFolios]
+  );
 
   return (
     <div className="family-selector-container">
@@ -109,9 +80,7 @@ export const FamilySelector: React.FC<FamilySelectorProps> = ({
       {profiles.map((profile) => {
         const panKey = profile.pan ? profile.pan.trim().toUpperCase() : '';
         const breakdown = panKey ? breakdownByPan.get(panKey) : undefined;
-        const corpusShare = totalValuation > 0 && breakdown && breakdown.currentValue > 0
-          ? Math.round((breakdown.currentValue / totalValuation) * 100)
-          : null;
+        const corpusShare = computeCorpusSharePct(breakdown, totalValuation);
 
         return (
           <div key={profile.id} style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>

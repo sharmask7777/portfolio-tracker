@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { formatDisplayDate, formatIndianRupee } from '@portfolio/core-view';
 import api, { API_ENDPOINTS } from '../../api';
 import { Trophy, TrendingUp, Calendar } from 'lucide-react';
 import type { PortfolioStatsResponse, YearlyStatDto } from '../../types/generated';
@@ -40,17 +41,11 @@ export const HistoricalHighlightsCard: React.FC<HistoricalHighlightsCardProps> =
     if (val === null || val === undefined) return '₹0';
     const num = typeof val === 'number' ? val : parseFloat(val);
     if (isNaN(num)) return '₹0';
-    return new Intl.NumberFormat('en-IN', {
-      style: 'currency',
-      currency: 'INR',
-      maximumFractionDigits: 0,
-    }).format(num);
+    return formatIndianRupee(num, { compact: false, decimals: 0 });
   };
 
-  const formatDate = (str: string | null | undefined) => {
-    if (!str) return 'N/A';
-    return new Date(str).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
-  };
+  const formatDate = (str: string | null | undefined) =>
+    formatDisplayDate(str, { yearFormat: 'numeric', fallback: 'N/A' });
 
   const getYearlyPeakValue = (y: YearlyStatDto): number => {
     return y.maxValue ?? 0;

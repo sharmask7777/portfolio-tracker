@@ -362,7 +362,7 @@ describe('Agent-Driven Comprehensive UAT Suite: Mobile (Android & iOS)', () => {
     await waitFor(() => {
       expect(screen.getByText('Dashboard')).toBeDefined();
       expect(screen.getByTestId('net-worth-card')).toBeDefined();
-      expect(screen.getByText('Total Net Worth')).toBeDefined();
+      expect(screen.getByText('Current Net Worth')).toBeDefined();
       expect(screen.getByTestId('reality-check-mode-toggle-card')).toBeDefined();
     });
 

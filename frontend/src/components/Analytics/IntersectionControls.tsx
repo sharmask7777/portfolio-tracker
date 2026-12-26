@@ -76,7 +76,7 @@ const SearchBar: React.FC<{
   searchQuery: string;
   onSearchChange: (q: string) => void;
 }> = ({ searchQuery, onSearchChange }) => (
-  <div style={{ position: 'relative', flex: 1, minWidth: '200px' }}>
+  <div style={{ position: 'relative', flex: 1, minWidth: '260px' }}>
     <Search
       size={16}
       style={{

@@ -16,7 +16,11 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Users, User } from 'lucide-react-native';
-import type { PortfolioScope } from '@portfolio/core-view';
+import {
+  computeCorpusSharePct,
+  computeScopeBreakdowns,
+  type PortfolioScope,
+} from '@portfolio/core-view';
 import type { PanBreakdownDto } from '../../types/generated';
 import type { FamilyProfile } from '../../services/family-service';
 
@@ -168,35 +172,15 @@ function useScopeBreakdowns(
   profiles: FamilyProfile[],
   totalFolios: number | undefined
 ) {
-  const totalValuation = useMemo(() => {
-    if (!panBreakdowns || panBreakdowns.length === 0) return 0;
-    return panBreakdowns.reduce((sum, item) => sum + (item.currentValue > 0 ? item.currentValue : 0), 0);
-  }, [panBreakdowns]);
-
-  const breakdownByPan = useMemo(() => {
-    const map = new Map<string, PanBreakdownDto>();
-    if (panBreakdowns) {
-      for (const b of panBreakdowns) {
-        if (b.pan) map.set(b.pan.trim().toUpperCase(), b);
-      }
-    }
-    return map;
-  }, [panBreakdowns]);
-
-  const totalCount = useMemo(() => {
-    if (typeof totalFolios === 'number') return totalFolios;
-    if (panBreakdowns && panBreakdowns.length > 0) {
-      return panBreakdowns.reduce((sum, item) => sum + item.folioCount, 0);
-    }
-    return undefined;
-  }, [totalFolios, panBreakdowns]);
-
-  const uniquePanCount = useMemo(() => {
-    if (panBreakdowns && panBreakdowns.length > 0) return panBreakdowns.length;
-    return new Set(profiles.map((p) => p.pan.trim().toUpperCase()).filter(Boolean)).size;
-  }, [panBreakdowns, profiles]);
-
-  return { totalValuation, breakdownByPan, totalCount, uniquePanCount };
+  return useMemo(() => {
+    const summary = computeScopeBreakdowns(panBreakdowns, profiles, totalFolios);
+    return {
+      totalValuation: summary.totalValuation,
+      breakdownByPan: summary.breakdownByPan,
+      totalCount: summary.totalFolioCount,
+      uniquePanCount: summary.uniquePanCount,
+    };
+  }, [panBreakdowns, profiles, totalFolios]);
 }
 
 /**
@@ -239,8 +223,7 @@ export function ScopeSelectorHeader({
         />
         {profiles.map((p) => {
           const breakdown = breakdownByPan.get(p.pan.trim().toUpperCase());
-          const share = totalValuation > 0 && breakdown && breakdown.currentValue > 0
-            ? Math.round((breakdown.currentValue / totalValuation) * 100) : null;
+          const share = computeCorpusSharePct(breakdown, totalValuation);
           return (
             <MemberChipItem
               key={p.id}

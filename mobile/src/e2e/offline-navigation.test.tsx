@@ -202,7 +202,7 @@ describe('Maestro Flow 02: Offline Navigation Simulation', () => {
     await waitFor(() => {
       expect(screen.getByText('Dashboard')).toBeDefined();
       expect(screen.getByTestId('net-worth-card')).toBeDefined();
-      expect(screen.getByText('Total Net Worth')).toBeDefined();
+      expect(screen.getByText('Current Net Worth')).toBeDefined();
       expect(screen.getByTestId('asset-allocation-card')).toBeDefined();
       expect(screen.getByText('Asset Allocation')).toBeDefined();
       expect(screen.getByTestId('day-return-banner')).toBeDefined();

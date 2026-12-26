@@ -38,8 +38,9 @@ describe('AssetAllocationCard', () => {
   });
 
   it('provides canonical colors in ASSET_CLASS_COLORS map', () => {
-    expect(ASSET_CLASS_COLORS['Equity']).toBe('#38bdf8');
+    expect(ASSET_CLASS_COLORS['Equity']).toBe('#3b82f6');
     expect(ASSET_CLASS_COLORS['Debt']).toBe('#10b981');
+    expect(ASSET_CLASS_COLORS['Hybrid']).toBe('#8b5cf6');
     expect(ASSET_CLASS_COLORS['Arbitrage']).toBe('#ec4899');
     expect(ASSET_CLASS_COLORS['Gold']).toBe('#f59e0b');
     expect(ASSET_CLASS_COLORS['Cash']).toBe('#06b6d4');

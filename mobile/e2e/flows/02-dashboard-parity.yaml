@@ -13,7 +13,7 @@ appId: com.portfolio.mobile
 
 # 1. Scope Selector & Status Bar Ergonomics
 - assertVisible: "Dashboard"
-- assertVisible: "Total Net Worth"
+- assertVisible: "Current Net Worth"
 
 # Verify Scope Selector Header is present
 - assertVisible:

@@ -1,5 +1,6 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
+import { getRecentFinancialYears } from '@portfolio/core-view';
 import type { TaxCalculationsResult } from '../../services/tax-harvesting';
 import { formatInr } from '../../services/portfolio-service';
 import {
@@ -49,7 +50,7 @@ export function TaxSummaryCard({
   taxResult,
   remainingExemption,
   onFYChange,
-  availableFYs = ['2024-25', '2023-24'],
+  availableFYs = getRecentFinancialYears(4),
   onExportScheduleCg,
 }: TaxSummaryCardProps): React.ReactElement {
   return (
